@@ -117,10 +117,10 @@ footer{color:var(--dim);font-size:12px;border-top:1px solid var(--line);margin-t
 <tr><td>Tox</td><td>媒体交给外部播放器/程序（<code>fxqe open</code>、通话外部采集/播放），媒体流仍走自己的加密会话</td></tr>
 </table></div>
 
-<div class="box ok"><b>3.1.0 内测版更新（三端同步）：</b>① <b>拉好友进群</b>：群主在群成员面板（网页）、Windows 原生窗口「拉友进群」按钮、Android「更多 → 拉好友进群（勾选自己的好友）」里从自己的好友列表勾选，一次把多位好友拉进当前群；群主重新按名册包裹群密钥并在线推送签名群资料 + 群密钥，对方立即入群并能收发群消息（接口 <code>POST /api/groups/add_members</code>）。② <b>Windows 便携版 + Linux 版合并</b>：同一个压缩包 <code>fxqe-pc.zip</code> 同时含 <code>FXQE.exe</code>、<code>FXQE-linux-x64</code>、两套内置 EasyTier 与数据目录；在 PowerShell 窗口运行 <code>.\Start-FXQE.ps1</code>（或双击 <code>Start-FXQE.cmd</code>）自动识别系统并启动对应版本，其余参数原样传给 FXQE。③ <b>纯净源码包</b>：<code>fxqe-src.zip</code> 只含 Rust 源码、Android/iOS/Harmony/macOS 工程文件、构建脚本与文档，不含 exe/APK/EasyTier 二进制/数据库/密钥/jar 等杂物，可直接上传开源网站；Android 构建脚本缺少 ZXing 时会自动从 Maven 下载。④ Windows 仍只有便携版，无安装器。</div>
-<div class="box ok"><b>3.1.0 新增（全平台）：</b>图片 / 视频 / 表情包发送（走已有加密文件通道，SHA-256 + 签名校验 + 分片续传）；图片/视频在网页内联预览，并可交给系统外部关联程序打开（网页/Windows 用本机默认程序，Android 用系统图片/视频播放器通过 <code>content://top.fxqe.app.files</code> 打开）；语音通话、视频通话、观看对方屏幕三个入口进入网页顶栏、Windows 原生窗口第二行按钮、Android 输入栏与「更多」菜单，媒体流仍走 FXQE 已加密 link 会话，采集/播放交给外部 ffmpeg/ffplay 或自配命令；Android 与 Windows 可在界面里配置 <code>call_player</code> / <code>call_capture</code> / <code>screen_capture</code>。</div>
-<div class="box ok"><b>3.1.0 新增（全平台补齐）：</b>① <b>群聊升级</b>：群内发图片/视频/表情/文件（群主或群成员发送时逐个分发给群成员）；群改名/公告/模式 A-B 切换/管理员/敏感词（<code>POST /api/groups/update</code>）；移出成员（<code>/api/groups/kick</code>，被踢者本地立即删群并收到签名踢人帧）；转让群主（<code>/api/groups/transfer</code>，群主签名移交）；② <b>文件库与共享</b>：本机文件库（<code>GET /api/files</code> / <code>POST /api/file/delete</code>），网页「文件」标签页可查看已收文件并一键转发给好友/群；聊天文件消息带直接下载/外部打开按钮；③ <b>真实远控</b>：除了看屏，新增系统级鼠标键盘输入注入（Windows 原生 Win32 <code>SetCursorPos/mouse_event/keybd_event/SendInput</code>，Linux 用 <code>xdotool</code> 或自定义 <code>remote_input_cmd</code>），支持点击/右键/移动/滚轮/按键/输入文字；网页与 Windows 新增「远控」面板（生成邀请复制、粘贴邀请建立会话、会话列表、触控板、文字/按键）；Android 新增群管理/群成员/文件库/远控入口。</div>
-<div class="box ok"><b>3.1.0 新增（三端同一水平线）：</b>① <b>文件发送</b>（点对点传文件：对方本地立即收到完整文件进入文件库/聊天，选择「保存到本地」即可落盘；网页端支持右键文件→保存/另存为，以及<b>直接从窗口拖到桌面或文件夹</b>保存；Windows 原生窗口新增「文件库」独立窗口，左键把文件<b>拖出窗口</b>到桌面即可保存，<b>右键文件→保存文件到本地…</b>弹出系统另存为对话框，也可发送到当前会话；Android 文件库/聊天文件点开可选「保存到本机」，走系统文件选择器保存）。② <b>文件夹共享</b>（与文件发送不同：把本机某个文件夹按只读/可读写共享给好友，对方可<b>远程浏览、下载、上传、新建文件夹、改名、删除</b>里面的内容，全部走加密 link 会话并限制在共享根目录内，拒绝 .. 越界与只读修改）。网页新增「文件共享」标签页与文件夹浏览器；Windows 原生窗口第三行新增「文件夹共享」命令面板；Android「更多 → 文件夹共享」可创建共享、浏览并远程修改对方文件夹。③ <b>Windows 取消安装版</b>：只提供便携版（解压即用，数据在 data\ 目录；原 FXQE-setup 安装器已移除）。</div>
+<div class="box ok"><b>3.1.1 内测版更新（三端同步）：</b>① <b>拉好友进群</b>：群主在群成员面板（网页）、Windows 原生窗口「拉友进群」按钮、Android「更多 → 拉好友进群（勾选自己的好友）」里从自己的好友列表勾选，一次把多位好友拉进当前群；群主重新按名册包裹群密钥并在线推送签名群资料 + 群密钥，对方立即入群并能收发群消息（接口 <code>POST /api/groups/add_members</code>）。② <b>Windows 便携版 + Linux 版合并</b>：同一个压缩包 <code>fxqe-pc.zip</code> 同时含 <code>FXQE.exe</code>、<code>FXQE-linux-x64</code>、两套内置 EasyTier 与数据目录；在 PowerShell 窗口运行 <code>.\Start-FXQE.ps1</code>（或双击 <code>Start-FXQE.cmd</code>）自动识别系统并启动对应版本，其余参数原样传给 FXQE。③ <b>纯净源码包</b>：<code>fxqe-src.zip</code> 只含 Rust 源码、Android/iOS/Harmony/macOS 工程文件、构建脚本与文档，不含 exe/APK/EasyTier 二进制/数据库/密钥/jar 等杂物，可直接上传开源网站；Android 构建脚本缺少 ZXing 时会自动从 Maven 下载。④ Windows 仍只有便携版，无安装器。</div>
+<div class="box ok"><b>3.1.1 新增（全平台）：</b>图片 / 视频 / 表情包发送（走已有加密文件通道，SHA-256 + 签名校验 + 分片续传）；图片/视频在网页内联预览，并可交给系统外部关联程序打开（网页/Windows 用本机默认程序，Android 用系统图片/视频播放器通过 <code>content://top.fxqe.app.files</code> 打开）；语音通话、视频通话、观看对方屏幕三个入口进入网页顶栏、Windows 原生窗口第二行按钮、Android 输入栏与「更多」菜单，媒体流仍走 FXQE 已加密 link 会话，采集/播放交给外部 ffmpeg/ffplay 或自配命令；Android 与 Windows 可在界面里配置 <code>call_player</code> / <code>call_capture</code> / <code>screen_capture</code>。</div>
+<div class="box ok"><b>3.1.1 新增（全平台补齐）：</b>① <b>群聊升级</b>：群内发图片/视频/表情/文件（群主或群成员发送时逐个分发给群成员）；群改名/公告/模式 A-B 切换/管理员/敏感词（<code>POST /api/groups/update</code>）；移出成员（<code>/api/groups/kick</code>，被踢者本地立即删群并收到签名踢人帧）；转让群主（<code>/api/groups/transfer</code>，群主签名移交）；② <b>文件库与共享</b>：本机文件库（<code>GET /api/files</code> / <code>POST /api/file/delete</code>），网页「文件」标签页可查看已收文件并一键转发给好友/群；聊天文件消息带直接下载/外部打开按钮；③ <b>真实远控</b>：除了看屏，新增系统级鼠标键盘输入注入（Windows 原生 Win32 <code>SetCursorPos/mouse_event/keybd_event/SendInput</code>，Linux 用 <code>xdotool</code> 或自定义 <code>remote_input_cmd</code>），支持点击/右键/移动/滚轮/按键/输入文字；网页与 Windows 新增「远控」面板（生成邀请复制、粘贴邀请建立会话、会话列表、触控板、文字/按键）；Android 新增群管理/群成员/文件库/远控入口。</div>
+<div class="box ok"><b>3.1.1 新增（三端同一水平线）：</b>① <b>文件发送</b>（点对点传文件：对方本地立即收到完整文件进入文件库/聊天，选择「保存到本地」即可落盘；网页端支持右键文件→保存/另存为，以及<b>直接从窗口拖到桌面或文件夹</b>保存；Windows 原生窗口新增「文件库」独立窗口，左键把文件<b>拖出窗口</b>到桌面即可保存，<b>右键文件→保存文件到本地…</b>弹出系统另存为对话框，也可发送到当前会话；Android 文件库/聊天文件点开可选「保存到本机」，走系统文件选择器保存）。② <b>文件夹共享</b>（与文件发送不同：把本机某个文件夹按只读/可读写共享给好友，对方可<b>远程浏览、下载、上传、新建文件夹、改名、删除</b>里面的内容，全部走加密 link 会话并限制在共享根目录内，拒绝 .. 越界与只读修改）。网页新增「文件共享」标签页与文件夹浏览器；Windows 原生窗口第三行新增「文件夹共享」命令面板；Android「更多 → 文件夹共享」可创建共享、浏览并远程修改对方文件夹。③ <b>Windows 取消安装版</b>：只提供便携版（解压即用，数据在 data\ 目录；原 FXQE-setup 安装器已移除）。</div>
 
 <h2 id="crypto">2. 加密与身份模型</h2>
 <h3>2.1 身份与启动口令</h3>
@@ -250,7 +250,7 @@ pwsh ./Start-FXQE.ps1 run --name 我的昵称</code></pre>
 <li><b>命令行</b>：<code>fxqe run --public</code>（开启内置公共组网）、<code>fxqe run --no-public</code>（关闭）、<code>fxqe run --public --web</code>；<code>Start-FXQE.cmd menu</code> 第 28/29 项分别「公网直连 GUI」「公网直连网页」。</li>
 <li><b>诚实边界</b>：公共 EasyTier 组网依赖第三方公共节点可达性与你本机创建 TUN 虚拟网卡的权限，本环境无法替你验证你的网络/防火墙是否放行；<b>Android 端已内置 arm64 版 <code>easytier-core</code>（v2.6.4，打包为 <code>libeasytier-core.so</code>）</b>：APK 启动时默认把 <code>public_mesh</code> 置 1 并在后台自动拉起，无需手动点开关；<b>已切换为免 root 的「无 TUN」模式</b>（<code>--no-tun</code>，配置写入 <code>no_tun=true</code>，不依赖 <code>/dev/net/tun</code>），并在本机回环地址开启 SOCKS5 出口（端口 21000–29999 按网络 ID 推导，只监听 <code>127.0.0.1</code>）。FXQE 主动连接其他节点（<code>10.126.*</code> 公网直连地址）时自动经该 SOCKS5 走 EasyTier 虚拟网；其他节点也可通过虚拟 IP 访问本机。运行日志在应用数据目录 <code>easytier.log</code>；若端口被占用可在设置里关闭再开启公网直连，跨网仍可加配汇聚服务器兜底。跨公网加好友/聊天 ≠ 导入 QQ 账号或聊天记录：QQ 无官方开放接口，FXQE 只做 QQ 风格的交互与「只发一个 ID 就能加人聊天」的无缝体验，好友名单/记录不互通。</li>
 <li><b>安卓被控端（第三阶段）</b>：安卓 App 内置被控端，不依赖外部 RustDesk APK。远控弹窗新增「开启安卓被控 / 停止被控 / 开启无障碍（控制）」；<code>FxqeScreenService</code>（mediaProjection 前台服务）用 MediaProjection + VirtualDisplay + ImageReader 抓屏（长边 ≤1280），RGBA 帧经 JNI 交给 Rust 内置引擎；<code>FxqeAccessibilityService</code> 用无障碍手势执行点击/滚动，用 ACTION_SET_TEXT/IME Enter 输入文字，全局动作处理 Esc/Home；剪贴板走系统 ClipboardManager。新增 FOREGROUND_SERVICE_MEDIA_PROJECTION 权限与无障碍资源配置；70 项单元测试通过、APK 编译与 JNI 符号/Manifest 资源检查通过、Chromium 模拟安卓桥验证按钮调用；真机录屏/无障碍/剪贴板尚未实测（当前环境无真机/KVM 模拟器）。官方 hbbs/hbbr rendezvous/中继互通仍未做。</li>
-<li><b>远控默认改为应用内内置（3.1.0 最新）</b>：默认 <code>remote_engine_mode = internal</code>，不再默认启动随包 <code>rustdesk/rustdesk.exe</code>；远控面板在应用内，生成/输入 6 位码联机，联机后整屏观看，右上角「× 关闭 (Esc)」一次即退出并结束会话（详见第 29 节）。官方 RustDesk 仅作为可选兼容模式（显式设为 <code>external</code> 才使用）。</li>
+<li><b>远控默认改为应用内内置（3.1.1 最新）</b>：默认 <code>remote_engine_mode = internal</code>，不再默认启动随包 <code>rustdesk/rustdesk.exe</code>；远控面板在应用内，生成/输入 6 位码联机，联机后整屏观看，右上角「× 关闭 (Esc)」一次即退出并结束会话（详见第 29 节）。官方 RustDesk 仅作为可选兼容模式（显式设为 <code>external</code> 才使用）。</li>
 <li><b>Wine 验证（Wine 9.0 64 位 prefix + 文泉驿正黑中文字体）</b>：FXQE 原生 Win32 窗口中文正常；「远控」按钮、<code>FXQE.exe rustdesk</code>、<code>Start-FXQE.cmd rustdesk</code> 都能拉起随包内置 RustDesk，并由 FXQE 把主窗口设为无边框 1920×1080 全屏（约 17~22 秒，便携版首次解压较慢，超时上限 45 秒）。Wine 9 下 RustDesk 官方 1.5.5 的 Flutter 内容区黑屏（Wine d3d11 <code>CheckFormatSupport</code> 部分 stub，属兼容层限制），RustDesk 实际界面/远控画面需真实 Windows 验证；FXQE 自身窗口与中文显示在 Wine 下已验证。</li>
 <li><b>RustDesk 远控源码（方案 B）</b>：源码内置 <code>third_party/rustdesk-1.5.5/</code>（AGPL-3.0）。已接入：① <code>rd::proto</code>（RustDesk Message/VideoFrame/KeyEvent/MouseEvent protobuf 子集 + BytesCodec 帧头）；② <code>rd::input</code> 输入注入（Win32/xdotool）；③ <code>rd::capture</code> 内置抓屏（Windows GDI / Linux X11，无需 ffmpeg）；④ <b>编码帧通道</b>：<code>rd::stream</code> 连续抓屏（约 8 帧/秒）→ ffmpeg libvpx 编成 VP8 → 装入 RustDesk <code>Message.video_frame.vp8s</code> protobuf，主控端 <code>POST /api/rc/fr</code> 轮询取帧，浏览器 WebCodecs <code>VideoDecoder</code> 解码到 canvas；实测 800×450 连续逐帧下发（关键帧 + delta）。浏览器不支持 WebCodecs 时「连看」自动退回内置 BMP 轮询（约 1 秒/帧）。编码连看需被控端有带 libvpx 的 ffmpeg（查找顺序：<code>FXQE_FFMPEG</code> → <code>FXQE.exe</code> 同目录的 <code>ffmpeg.exe</code> → PATH）；首次启动最多等 3 秒让编码器就绪，页面显示「正在启动编码器…」，没有 ffmpeg 时网页自动退回内置抓屏 BMP 连看并显示回退原因。⑤ <b>短邀请码</b>：被控端点「生成邀请码」得到 6 位码（如 <code>K7M2QX</code>），对方在「对方的邀请码」填码点「连接看屏」，客户端经加密链路向主机取回签名邀请并自动建会话，不再复制长串 JSON。旧长邀请 JSON 接口 <code>/api/rc/req</code> 仍兼容。⑥ <b>远控剪贴板</b>：<code>POST /api/remote/clip</code>（短路径 <code>/api/rc/clip</code>）<code>{session, op:"get"|"set", text?}</code> 读写被控端剪贴板文本（上限 64KB）；网页远控面板新增剪贴板文本框与「读取被控端 / 发送到被控端」按钮。读取需有效会话，写入遵循三档权限。Windows 用 Win32 API，Linux 用 <code>xclip/xsel/wl-clipboard</code>，macOS 用 <code>pbcopy/pbpaste</code>，Android 作为被控端暂不支持。⑦ <b>安全与结构</b>：远控输入/截屏/编码帧/剪贴板统一经 <code>Store::remote_session</code> 读会话并校验 <code>guest_peer</code> 与有效期；<code>ui_server</code> 抽出 <code>remote_target_addr</code>、<code>accept_remote_session</code> 去重。已在本机 Linux 与 Wine 6（最新 Windows 版 exe，不设 WINEPATH）双实例实测：短码加入、GDI 抓屏、VP8 连续编码帧、剪贴板读写通过（Linux xclip 与 Windows/Wine Win32 剪贴板中文/Emoji 往返一致，仅观看写入被拒，Chromium 页面按钮往返通过）；仅靠 exe 同目录 <code>ffmpeg.exe</code> 自动发现，首轮 <code>/api/rc/fr</code> 约 2-3 秒返回关键帧；被控端缺 ffmpeg 时自动退回内置抓屏 BMP 800×450 并显示回退原因。核心测试 64 项通过。Android WebView 顶栏已按系统状态栏高度下移（已编入最新 APK）。RustDesk 官方客户端互通/登录握手/中继/硬件编码尚未接入。</li>
 </ul>
@@ -281,7 +281,7 @@ pwsh ./Start-FXQE.ps1 run --name 我的昵称</code></pre>
 <ul>
 <li><b>建群</b>：界面「建群」按钮（Windows 原生窗口 / Android 菜单）或网页「加群 → 建群」；命令行 <code>fxqe group create --id g1 --name 群名 [--mode A|B]</code>；API <code>POST /api/group</code>。</li>
 <li><b>加群</b>：扫/粘贴群二维码 <code>fxqe://group/&lt;群ID&gt;?addr=ip:port</code>，或 API <code>POST /api/groups/join</code>。</li>
-<li><b>拉好友进群</b>（仅群主，3.1.0）：选一个群聊后，网页在「成员」面板点「＋ 拉好友进群」，Windows 原生窗口点第三行「拉友进群」，Android 在「更多 → 拉好友进群（勾选自己的好友）」；三端都会列出你的好友（自动排除已在群里的），多选提交 <code>POST /api/groups/add_members {group, peers:[好友ID或前几位]}</code>。群主校验自己是群主后把好友加入名册、重新包裹群密钥，并主动连接在线好友推送 <code>group_invite</code>（签名群资料 + 名册 + 该好友专属包裹的群密钥）；好友确认后本地即出现该群且可直接解密群消息。若好友尚未交换过 X448 包裹公钥会先自动握一次手，仍失败则逐人返回原因。群聊里也可以直接发图片/视频/表情/文件给所有成员。</li>
+<li><b>拉好友进群</b>（仅群主，3.1.1）：选一个群聊后，网页在「成员」面板点「＋ 拉好友进群」，Windows 原生窗口点第三行「拉友进群」，Android 在「更多 → 拉好友进群（勾选自己的好友）」；三端都会列出你的好友（自动排除已在群里的），多选提交 <code>POST /api/groups/add_members {group, peers:[好友ID或前几位]}</code>。群主校验自己是群主后把好友加入名册、重新包裹群密钥，并主动连接在线好友推送 <code>group_invite</code>（签名群资料 + 名册 + 该好友专属包裹的群密钥）；好友确认后本地即出现该群且可直接解密群消息。若好友尚未交换过 X448 包裹公钥会先自动握一次手，仍失败则逐人返回原因。群聊里也可以直接发图片/视频/表情/文件给所有成员。</li>
 <li><b>群权限模式</b>：模式 A 仅群主可改；模式 B 管理员可改非核心字段。核心字段（敏感词、管理员名单、群主移交、撤回计时、模式切换）任何变更强制群主签名（ML-DSA-87）。</li>
 <li><b>禁言</b>：群主/管理员在「成员」面板点禁言（可设分钟数，0 为一直禁到手动解除）→ 签名指令 <code>mute_order</code> 通知在线成员 → 对方验签落库，被禁言者本地发群消息被拦。</li>
 <li><b>群密钥</b>：建群时生成随机 <code>content_key</code>，通过 X448 密封盒按成员名册逐人包裹（<code>/api/groups</code> 返回 <code>key_ready</code>、<code>key_wraps</code>）；成员加群后取回并解开，得到同一把群钥匙。</li>
@@ -328,7 +328,7 @@ pwsh ./Start-FXQE.ps1 run --name 我的昵称</code></pre>
 <li><b>断点续传</b>：文件 ID = 内容 SHA-256 前 16 位 + 会话哈希（同文件重发同 ID）；每片写 <code>files/.part/&lt;ID&gt;/&lt;片号&gt;.bin</code> 并记进度表，重启不丢；下次 <code>file_meta</code> 接收方回 <code>have:[已有片号]</code>，发送方跳过（实测 20MB / 77 片半途断线后续传 cmp 一致）。</li>
 <li><b>多源</b>：<code>--alt</code> 可挂多个备用地址，主地址失败自动换下一个。</li>
 <li><b>用外部程序打开</b>：<code>fxqe open &lt;文件名或绝对路径&gt;</code> 调系统默认程序（Windows <code>start</code>、macOS <code>open</code>、Linux <code>xdg-open</code>）；相对文件名会在收到文件的目录里找。</li>
-<li><b>3.1.0 图片/视频/表情包界面入口</b>：网页聊天输入框上方「🖼 图片」「🎬 视频」「😀 表情」；Windows 原生窗口第二行「发图片/视频/表情」；Android 输入栏「🖼 / 🎬 / 😀」。图片/视频通过 <code>POST /api/file/send</code>（本地路径）或 <code>POST /api/file/upload?conv=&amp;name=</code>（网页原始字节上传）走加密文件通道；不是本地文件的输入会按 emoji/表情文本发送。收到的图片消息在网页内联显示并可点击外部打开；视频/音频内联播放并可「外部播放器打开」；Android 点消息里的蓝色文件名用系统外部应用打开；Windows 用「打开收到的文件」输入原文件名后调系统外部程序打开。文件读取接口 <code>GET /api/file/get?name=</code>，外部打开接口 <code>POST /api/file/open</code>。图片/视频/表情文件消息目前仅支持好友直连（群聊仍为文本）。</li>
+<li><b>3.1.1 图片/视频/表情包界面入口</b>：网页聊天输入框上方「🖼 图片」「🎬 视频」「😀 表情」；Windows 原生窗口第二行「发图片/视频/表情」；Android 输入栏「🖼 / 🎬 / 😀」。图片/视频通过 <code>POST /api/file/send</code>（本地路径）或 <code>POST /api/file/upload?conv=&amp;name=</code>（网页原始字节上传）走加密文件通道；不是本地文件的输入会按 emoji/表情文本发送。收到的图片消息在网页内联显示并可点击外部打开；视频/音频内联播放并可「外部播放器打开」；Android 点消息里的蓝色文件名用系统外部应用打开；Windows 用「打开收到的文件」输入原文件名后调系统外部程序打开。文件读取接口 <code>GET /api/file/get?name=</code>，外部打开接口 <code>POST /api/file/open</code>。图片/视频/表情文件消息目前仅支持好友直连（群聊仍为文本）。</li>
 </ul>
 
 <h2 id="call">13. 语音 / 视频通话</h2>
@@ -350,7 +350,7 @@ pwsh ./Start-FXQE.ps1 run --name 我的昵称</code></pre>
 <h3>13.3 实测与边界</h3>
 <ul>
 <li>已实测：用 <code>cat 文件</code> 冒充采集、<code>cat &gt; 文件</code> 冒充播放，50000 字节随机数据经加密会话传输后逐字节一致。</li>
-<li>界面入口（3.1.0）：网页聊天上方「🎙 语音通话 / 📹 视频通话 / 🖥 看对方屏幕」→ <code>POST /api/call {conv, media: audio|video|screen}</code>；Windows 原生窗口第二行「语音通话 / 视频通话 / 看对方屏幕」；Android「更多」菜单同名三项。服务端在独立大栈线程里调用 <code>call::run_call</code>，与 CLI <code>fxqe call</code> 同一套加密媒体流；<code>screen</code> 复用 <code>call_open/call_chunk/call_end</code>，采集命令默认改为抓屏（Linux <code>x11grab</code> / Windows <code>gdigrab</code>），接收端用播放器窗口显示，相当于「观看对方屏幕」。</li>
+<li>界面入口（3.1.1）：网页聊天上方「🎙 语音通话 / 📹 视频通话 / 🖥 看对方屏幕」→ <code>POST /api/call {conv, media: audio|video|screen}</code>；Windows 原生窗口第二行「语音通话 / 视频通话 / 看对方屏幕」；Android「更多」菜单同名三项。服务端在独立大栈线程里调用 <code>call::run_call</code>，与 CLI <code>fxqe call</code> 同一套加密媒体流；<code>screen</code> 复用 <code>call_open/call_chunk/call_end</code>，采集命令默认改为抓屏（Linux <code>x11grab</code> / Windows <code>gdigrab</code>），接收端用播放器窗口显示，相当于「观看对方屏幕」。</li>
 <li>外部程序设置：<code>POST /api/settings {call_player, call_capture, screen_capture}</code> 保存到本地数据库，接收端 <code>call_open</code> 优先用 <code>call_player</code>，发起端优先用 <code>call_capture</code> / <code>screen_capture</code>；也可用环境变量 <code>FXQE_CALL_PLAYER</code>。Windows 窗口第二行「通话/外部程序设置」输入 <code>player=...;capture=...;screen=...</code>；Android「更多 → 通话/外部程序设置」。手机端若没有 ffmpeg/ffplay，需要安装带 ffmpeg 的环境或在设置里指向可用命令；本次未在安卓真机验证真实音视频采集。</li>
 <li>限制：当前仍是<b>单向推流</b>（发起方采集、接收方播放），不是双向同时语音；需要本机安装 ffmpeg/ffplay 或自备命令；<b>未用真实麦克风/摄像头/屏幕做端到端真机验证</b>（仅验证接口受理、加密会话与文本流回环；无 ffplay 环境会被对方拒绝/报错）。</li>
 </ul>
@@ -415,7 +415,7 @@ FXQE.exe run --name B --home D:\fxqe\b --port 8802 --listen 12402</code></pre>
 # 查看 / 断开
 ./fxqe remote list
 ./fxqe remote end --to 10.144.144.3:12000 --session 会话ID</code></pre>
-<p><b>3.1.0 观看屏幕：</b>聊天界面的「看对方屏幕」按钮使用通话媒体通道（<code>/api/call {media:"screen"}</code>），由对方或其他一端发起屏幕采集流并在接收方外部播放器窗口显示；不依赖浏览器 WebRTC。真正的鼠标键盘注入（<code>remote_input</code>）仍只有权限计数校验与信令骨架，<b>未实现系统级输入注入</b>，本版本请以「观看屏幕」为准。</p>
+<p><b>3.1.1 观看屏幕：</b>聊天界面的「看对方屏幕」按钮使用通话媒体通道（<code>/api/call {media:"screen"}</code>），由对方或其他一端发起屏幕采集流并在接收方外部播放器窗口显示；不依赖浏览器 WebRTC。真正的鼠标键盘注入（<code>remote_input</code>）仍只有权限计数校验与信令骨架，<b>未实现系统级输入注入</b>，本版本请以「观看屏幕」为准。</p>
 <p>邀请本身是签名凭证，篡改任何字段验签失败；邀请过期即失效；被控端随时可断。<code>rtc_offer / rtc_answer / rtc_ice</code> 信令走同一条加密链路（只中转、不解析媒体），媒体流交给系统浏览器/客户端；<code>remote_bye</code> 优雅断开。网页远控面板操作；短 API：<code>/api/rc/inv</code>、<code>/api/rc/join</code>、<code>/api/rc/fr</code>、<code>/api/rc/shot</code>、<code>/api/rc/sess</code>、<code>/api/rc/end</code>。</p>
 
 <h2 id="backup">18. 备份、迁移与销毁</h2>
@@ -634,7 +634,7 @@ bash packaging/android/build-apk.sh</code></pre>
 <li>通话是单向推流（发起方采集）；窗口和 Android 暂无通话按钮，请用命令行。</li>
 <li>macOS / iOS 二进制未提供（需 Mac + Xcode，iOS 还需 Apple 开发者签名）；鸿蒙仅工程骨架（ArkTS Web 页 + 权限声明，需 DevEco + 华为签名）。</li>
 <li>蓝牙 / Wi-Fi Direct 传输未做；数据库暂不做版本迁移；中继文件托管未做（文件走已加密会话直连通道）。</li>
-<li>3.1.0 已补：文件发送的本地保存（网页拖拽/右键保存、Windows 文件库窗口 OLE 拖出+右键另存为、Android 系统保存对话框）与文件夹共享（只读/可读写、远程浏览/下载/上传/新建/改名/删除）。未验证：Windows 文件库 OLE 拖出与右键另存为仅完成 MinGW 编译，未在真机 Windows 验证；Android 文件夹共享与保存对话框仅编译验证，未在真机逐项点击；文件夹共享不做断点续传与离线中转（要求共享端在线）。</li>
+<li>3.1.1 已补：文件发送的本地保存（网页拖拽/右键保存、Windows 文件库窗口 OLE 拖出+右键另存为、Android 系统保存对话框）与文件夹共享（只读/可读写、远程浏览/下载/上传/新建/改名/删除）。未验证：Windows 文件库 OLE 拖出与右键另存为仅完成 MinGW 编译，未在真机 Windows 验证；Android 文件夹共享与保存对话框仅编译验证，未在真机逐项点击；文件夹共享不做断点续传与离线中转（要求共享端在线）。</li>
 <li>公共 EasyTier 节点 2026-12-14 实测全部不可用（见第 14 节），稳定跨网段请自建节点。</li>
 </ul>
 
@@ -692,7 +692,7 @@ bash packaging/android/build-apk.sh</code></pre>
 </ul>
 
 <footer>
-FXQE 3.1.0 使用说明 · 本文档由源码、命令帮助与实测结果整理；未测项已在第 23 节逐条标注。软件内旧文档 <code>docs/使用说明.md</code> 仍随源码保留。<br>
+FXQE 3.1.1 使用说明 · 本文档由源码、命令帮助与实测结果整理；未测项已在第 23 节逐条标注。软件内旧文档 <code>docs/使用说明.md</code> 仍随源码保留。<br>
 <span style="color:#0099ff;font-weight:600">软件开发者 xhy · QQ3623149967@qq.com · QQ3623149967 · 有问题请联系我 QQ</span>
 </footer>
 </main>
@@ -742,7 +742,7 @@ FXQE 3.1.0 使用说明 · 本文档由源码、命令帮助与实测结果整�
 </script>
 
 <section id="v231">
-<h2 id="v231-title">27. 3.1.0 增补：三端形态、虚拟网参数、一起玩游戏、通话全屏与源码仓库</h2>
+<h2 id="v231-title">27. 3.1.1 增补：三端形态、虚拟网参数、一起玩游戏、通话全屏与源码仓库</h2>
 <ul>
 <li><b>Android 去掉网页（WebView）</b>：只保留原生主界面；新增「联机与虚拟网」「登记开服」「虚拟网参数」「安卓被控：开始/停止共享本机屏幕」「摄像头查看（全屏）」。</li>
 <li><b>Windows 原生窗口与网页版同一水平线</b>：虚拟网页面新增「一起玩游戏 / 扫描开服 / 登记开服 / 虚拟网参数 / 退出联机」；菜单新增「看对方摄像头（全屏）」。搜索/小程序/日历/话题/Matrix 仍通过「更多 → 完整功能面板（网页版）」使用（同一核心与数据）。</li>
@@ -756,7 +756,7 @@ FXQE 3.1.0 使用说明 · 本文档由源码、命令帮助与实测结果整�
 </section>
 
 <section id="v231call">
-<h2>28. 3.1.0 通话修复与升级（语音 / 视频 / 看屏 / 摄像头）</h2>
+<h2>28. 3.1.1 通话修复与升级（语音 / 视频 / 看屏 / 摄像头）</h2>
 <ul>
 <li><b>播放端黑屏/闪退修复</b>：ffplay 读管道流显式指定 <code>-f mpegts -probesize 32 -analyzeduration 0 -fflags nobuffer -flags low_delay</code>；采集端 <code>libx264 -preset ultrafast -tune zerolatency -g 15 -muxdelay 0 -flush_packets 1</code>，延迟接近实时。</li>
 <li><b>设备自动探测</b>：Windows 通过 <code>ffmpeg -list_devices dshow</code> 自动选摄像头/麦克风；Linux 用 <code>/dev/video*</code> 与 <code>pulse</code>/<code>alsa</code>；macOS 用 <code>avfoundation</code>；也可用 <code>FXQE_CAMERA</code>/<code>FXQE_MIC</code> 指定。</li>
