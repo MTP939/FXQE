@@ -1,2 +1,186 @@
-# FXQE
-仿QQ式的未完成聊天软件
+# FXQE · 开源去中心化聊天与联机工具
+
+> 纯 Rust 核心 · 端到端加密 · 内置 EasyTier 虚拟局域网 · QQ 风格界面 · Windows / Linux / Android 三端
+>
+> 版本 **2.3.1** · 许可证 **AGPL-3.0**（见 `LICENSE`）· 第三方组件见 `NOTICE.md`
+
+FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务器，身份是本机生成的密钥对（32 位网络 ID），好友之间直接加密通信；跨公网加好友依靠汇聚服务器或虚拟局域网地址自动推导，双方同时在线即可互发消息、传文件、语音/视频/看屏/摄像头、远控和一起玩游戏联机。
+
+> 说明：本项目是开源实验项目，**自研密码协议未经第三方安全审计**；详见 `SECURITY.md`。
+
+---
+
+## 一、功能总览
+
+### 聊天与账号
+- 本机身份：X448 + ML-DSA-87；启动口令（Argon2 派生）加密私钥，可用 Windows 图形弹窗 / 命令行 / 环境变量输入。
+- 好友、群聊（群主/管理员/禁言/踢人/转让/拉好友进群）、群文件与文件夹共享、SOS 位置播报。
+- 单聊完整版 Double Ratchet（前向保密）；群聊群密钥。
+- **离线消息**：对方下线时消息先存本机，双方同时在线后自动同步。
+- 话题线程、日历（本地日程）、富文本 Markdown、阅后即焚（按会话设置 TTL）、Matrix 联邦互联入口。
+- 全局搜索（会话/消息关键词）、个人昵称与头像（头像同步为软件图标）、二维码加好友/加群。
+- 一次性邀请码、无账号跨公网加好友（汇聚服务器 + 地址推导；也可双方各开虚拟局域网互相交换配置）。
+
+### 虚拟局域网与一起玩游戏
+- 每台电脑拥有**自己的** EasyTier 虚拟局域网；加好友后自动交换配置（用本机私钥加密保存，不存明文），启动时同时拉起「自己的网络 + 好友的网络」。
+- 首次启动可选配置 EasyTier 参数；虚拟网面板可查看/改名/开关，并调节 **P2P、UDP/TCP 打洞、IPv6、协议（tcp/udp/ws/wss/quic）、MTU、UPnP、延迟优先、仅 P2P、UDP 广播中继** 等。
+- **默认不启用 UPnP、不转发任何公网端口**，靠 EasyTier P2P/UDP 打洞或中继通信。
+- **一起玩游戏**：点「一起玩」选好友即邀请双方进入同一虚拟局域网；对方开服后扫描发现其游戏地址（Minecraft、Terraria、CS、Palworld、Stardew Valley、Valheim、Rust 等常见端口自动识别，支持手动登记任意端口）。入口：网页顶栏「🎮 一起玩」/ Windows 原生虚拟网页面按钮 / Android「更多 → 联机与虚拟网」/ CLI `fxqe lan`、`fxqe game`。
+
+### 音视频通话与远控
+- 语音 / 视频 / 观看对方屏幕 / 查看对方摄像头：媒体流走 FXQE 已加密会话；本机 `ffmpeg` 采集，对方 `ffplay` **全屏播放**；可在设置里自定义采集/播放命令。
+- 缺 FFmpeg 时立刻提示真实原因；`/api/call/status` 可查通话状态与最近错误。
+- 远控（RustDesk 方向）：协议/抓屏/输入注入子集移植 + 内置面板（6 位邀请码、连续抓屏、剪贴板、键鼠注入、全屏观看），并可切换官方 RustDesk 1.5.5 可执行内核；官方 hbbs/hbbr 中转与完整客户端互通尚未接入（见「已知限制」）。
+
+### 小程序（对标微信小程序能力）
+- 微信小程序式能力：中心、添加/管理、沙箱权限、事件总线、本地存储、页面渲染。
+- **WASM 高性能小程序**：支持 Rust / C / C++ 编译的 WASM 模块运行；内置可执行小程序执行前会给出谨慎运行提示与权限防护。
+- 非 WASM 原生小程序需要显式确认风险后才可运行。
+
+### 三端形态（2.3.1 起）
+| 端 | 形态 | 说明 |
+| --- | --- | --- |
+| **Windows** | 原生 QQ 风格 GUI 窗口（便携版 `FXQE.exe`） | 双击即用、无控制台；设置/添加/修改/虚拟网/联机/通话/远控/群管理全部 GUI；网页版作为补齐搜索/小程序/日历/话题/Matrix 的同功能面板 |
+| **Linux** | 网页版（`fxqe run` / `fxqe web`，默认自动打开浏览器）+ **全能 CLI** | 网页与 Windows 网页版同一套 UI；CLI 覆盖聊天/群/文件/通话/远控/节点/修复/虚拟网/联机/备份/导出等 |
+| **Android** | **纯原生应用界面（已去掉 WebView/网页）** | 好友/群聊/节点三标签、加好友/扫码/群管理、文件、通话、远控、联机与虚拟网参数、安卓被控端（MediaProjection 录屏 + 无障碍输入）等 |
+| Windows 网页版 | `http://127.0.0.1:8737/` | 与原生窗口同源，搜索/小程序/日历/话题/Matrix 等网页面板可直接使用 |
+
+> 三端启动都会先显示 5 秒「软件开发者 / xhy / QQ3623149967@qq.com / QQ3623149967」信息卡；点「帮助」再显示一次并多一行「有问题请联系我 QQ」。
+
+---
+
+## 二、快速开始
+
+### Windows（便携版）
+1. 解压合并便携包，保持 `FXQE.exe`、`easytier\`、`easytier-linux\`、`Start-FXQE.cmd` 在同一目录。
+2. 双击 `FXQE.exe`：首次用图形窗口设置启动口令（至少 6 位），以后每次输入口令进入。
+3. 首次启动会引导设置 EasyTier 虚拟网参数（也可直接跳过，用默认值）。
+4. 加好友：把「我的二维码 / 32 位网络 ID」给好友；可配合汇聚服务器或双方虚拟局域网。
+5. 虚拟网/联机：左侧「虚拟网」→「一起玩游戏」/「扫描开服」/「虚拟网参数」。
+6. 首次开启虚拟网/好友组网需**管理员权限创建虚拟网卡**，保存后重启 FXQE 生效。
+
+> 便携包内不包含 FFmpeg；语音/视频/看屏/摄像头需要自行安装 FFmpeg（含 `ffmpeg.exe`、`ffplay.exe`）并加入 PATH，或在设置里填写自定义命令。
+
+### Linux（网页版 + CLI）
+```bash
+# 网页版（与 Windows 网页同款界面）
+./FXQE-linux-x64 run --port 8737
+# 或 fxqe web
+
+# 常用 CLI（全部子命令见 fxqe help）
+fxqe init                         # 初始化身份
+fxqe id                           # 查看我的网络 ID / 二维码
+fxqe add <ID> [地址]               # 加好友
+fxqe send <好友> "你好"            # 发消息
+fxqe contacts / groups / status   # 联系人 / 群 / 状态
+fxqe lan status|on|off|rename 新名|params --p2p on --udp on --ipv6 on --protocol tcp --mtu 1380
+fxqe game status|scan|start <好友>|stop|add --game Minecraft --port 25565 --proto tcp|rm --port 25565
+fxqe call --to <ip:端口> --media audio|video|screen|camera
+fxqe remote <好友> | rustdesk status | nodes / heal
+fxqe doc --out 使用说明.html
+```
+> CLI 与网页版共用同一核心库；`fxqe web` 等价于 `fxqe run`，网页端功能与 Windows 网页版一致。
+
+### Android
+- 安装 `FXQE-2.3.1-arm64.apk`（arm64-v8a，Android 8+；内置 `libfxqe.so` 与 EasyTier arm64 可执行文件）。
+- 启动：开发者信息卡 5 秒 → 首次设置启动密码/之后输入密码 → 原生主界面。
+- 内置 EasyTier 启动时自动拉起（无 TUN 模式），首次启动同时配置启动密码与 EasyTier 参数。
+- 「更多」菜单包含：联机与虚拟网、扫码/加好友/加群、群管理/成员/拉好友、节点、文件库、语音/视频/看屏/摄像头、通话设置、远控邀请/连接、文件夹共享、一次性邀请码、**安卓被控：开始/停止共享本机屏幕**、昵称、汇聚、同步、帮助。
+- 安卓没有 WebView 网页界面，所有功能走原生控件。
+
+---
+
+## 三、从源码构建
+
+环境：Rust stable（`cargo`）、C 编译器（Linux `gcc` / Windows `x86_64-w64-mingw32-gcc` 或 MSVC）。
+
+```bash
+# Linux 本机
+cargo build --release -p fxqe
+# 产物：target/release/fxqe
+
+# Windows（Linux 下交叉编译 GNU 目标）
+export CC_x86_64_pc_windows_gnu=x86_64-w64-mingw32-gcc
+export AR_x86_64_pc_windows_gnu=x86_64-w64-mingw32-ar
+cargo build --release -p fxqe --target x86_64-pc-windows-gnu
+# 产物：target/x86_64-pc-windows-gnu/release/fxqe.exe
+
+# 核心测试（ML-DSA 密钥加载需要大栈）
+RUST_MIN_STACK=33554432 cargo test -p fxqe-core
+
+# Android（需 Android SDK、NDK、JDK 17；脚本会按需下载 ZXing 与 EasyTier arm64）
+bash packaging/android/build-apk.sh
+# 产物：dist/android/FXQE-2.3.1-arm64.apk
+```
+
+> 源码包/仓库不含 `target/`、`dist/`、APK、exe、EasyTier 二进制、数据库与身份私钥；运行 `cargo test` 或构建脚本时按需下载依赖。
+
+---
+
+## 四、目录结构
+
+```
+p2p-im/
+├─ Cargo.toml / Cargo.lock           工作区（crates/core、apps/cli、apps/android/rust）
+├─ crates/core/                      核心库（所有平台共用）
+│  ├─ src/main.rs                    启动入口/CLI 主流程（run/web/ui 等）
+│  ├─ src/easytier.rs                EasyTier v2.6 配置生成与 EtFlags（默认不转发）
+│  ├─ src/lan.rs                     虚拟局域网（自有网络 + 加密保存的好友网络 + 参数）
+│  ├─ src/gamelan.rs                 一起玩游戏/开服发现（UDP 25788 播报 + 端口扫描）
+│  ├─ src/call.rs                    语音/视频/看屏/摄像头（ffmpeg/ffplay 全屏）
+│  ├─ src/sync.rs / link.rs / proto.rs / ratchet.rs / simplex.rs   加密会话与同步帧
+│  ├─ src/group_rules.rs             多语言自然语言群规则解析与拦截
+│  ├─ src/miniapp* / wasm*           小程序与 WASM 沙箱
+│  ├─ src/rd/                        RustDesk 协议/抓屏/输入/连续帧移植子集
+│  ├─ src/rdengine.rs / remote.rs    远控引擎切换与权限
+│  ├─ src/ui_server.rs               本机界面 HTTP API（127.0.0.1:8737）
+│  └─ src/ui.html                    QQ 风格网页界面（单文件，内嵌帮助手册）
+├─ apps/cli/                         命令行 + Windows 原生 GUI
+│  ├─ src/main.rs                    全部 CLI 命令
+│  ├─ src/gui_win.rs                 Windows 原生 QQ 风格窗口（Win32 自绘）
+│  └─ src/splash.rs / ...
+├─ apps/android/                     安卓原生壳（Java + JNI）
+│  ├─ java/top/fxqe/app/MainActivity.java
+│  ├─ AndroidManifest.xml / res/
+│  └─ rust/                          Android JNI 与 nativeStart
+├─ packaging/                        各平台打包脚本（android/windows/macos/ios/harmony）
+├─ docs/                             使用说明.md / 使用说明.html
+├─ examples/                         小程序示例（WASM/C/C++/Rust）
+├─ third_party/rustdesk-1.5.5/       RustDesk 1.5.5 原样源码（AGPL-3.0）
+└─ .github/workflows/build-all.yml   桌面端 CI 构建
+```
+
+---
+
+## 五、数据与隐私
+
+- 默认数据目录：`~/.fxqe`（Windows `%USERPROFILE%\.fxqe`；便携版可用启动脚本指定到程序目录 `data`）。
+- 身份私钥用启动口令加密保存；密码不落盘。
+- 界面服务只监听 `127.0.0.1:8737`（可用 `--port` 修改）；不要把该端口映射到公网。
+- 虚拟网配置中好友网络密钥用本机私钥加密保存，界面不显示明文。
+- 聊天记录存本机 SQLite（`fxqe.db`）；卸载/删除数据目录即不可恢复。
+
+---
+
+## 六、已知限制（如实说明）
+
+- **自研密码协议未经第三方审计**。
+- **RustDesk 完整互通未完成**：已移植协议/抓屏/键鼠注入/剪贴板/VP8 连续帧等子集，并支持切换官方 1.5.5 内核；但官方 hbbs/hbbr rendezvous/中继、账号登录、与官方客户端双向互通、DXGI 硬件编码等尚未接入，不能声称“整体继承 RustDesk 全部能力”。
+- **Android**：当前环境无硬件虚拟化（无 `/dev/kvm`），APK 已编译、签名与静态检查，但未在模拟器/真机上逐项点测；安卓被控端的 MediaProjection 录屏与无障碍注入需真机权限授权后验证。安卓端已去掉 WebView，网页版的高级面板（WASM 小程序、日历、话题线程、Matrix）尚未全部移植到安卓原生控件。
+- **Windows 原生窗口 vs 网页版**：原生窗口已覆盖聊天、群管理、文件、通话、远控、虚拟网、联机、群规则、头像、帮助等主流程；搜索、小程序、日历、话题线程、Matrix 等复杂面板目前通过同包网页版（`更多 → 完整功能面板`）使用，尚未全部重画进 Win32 原生窗口。
+- **通话/看屏/摄像头**依赖外部 FFmpeg/ffplay（不随包分发）；未安装时会明确报错。摄像头设备名因系统而异，可用环境变量 `FXQE_CAMERA` 或设置中的 `camera_capture` 指定。
+- **EasyTier 配置**已按 v2.6 schema 修正（`[network_identity]` / `[[peer]]` / `[flags]`），并以 `fxqe-core` 单元测试与 Linux 本机实例核对；真实双机跨公网打洞与 Wine 下新配置的 EasyTier 拉起仍需在更多网络环境验证。
+- macOS/iOS/Harmony 仅有打包目录/占位脚本，未在本轮验证。
+
+---
+
+## 七、文档
+
+- `docs/使用说明.md`：完整文字版使用说明（26 节 + 2.3.1 增补）。
+- `docs/使用说明.html`：图文版手册（同时编译进程序，网页 `/help` 可看）。
+- `third_party/README.md`：RustDesk 源码引入记录与边界说明。
+- `SECURITY.md` / `NOTICE.md` / `CONTRIBUTING.md`。
+
+---
+
+软件开发者 **xhy** · QQ3623149967@qq.com · QQ3623149967 · 有问题请联系我 QQ
