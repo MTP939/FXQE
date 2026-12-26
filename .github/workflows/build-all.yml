@@ -21,9 +21,9 @@ jobs:
             artifact: fxqe
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.sha }}
+      - name: Checkout (git clone)
+        shell: bash
+        run: git clone --depth 1 "https://github.com/${{ github.repository }}.git" .
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
