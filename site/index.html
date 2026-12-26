@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="./favicon.svg">
+<title>FXQE 下载与安装 · 开源去中心化聊天与联机工具</title>
+<meta name="description" content="FXQE 2.3.1 官方下载页：Windows 便携版、Linux 版、Android APK 与源码包。开源、端到端加密、内置 EasyTier 虚拟局域网、QQ 风格界面。">
+<style>
+:root{--bg:#0f1216;--panel:#171c23;--panel2:#1e252e;--text:#e6edf3;--dim:#9aa7b4;--line:#2a3440;--acc:#4ea1ff;--acc2:#33d69f;--warn:#ffb454;--code:#0b0f13}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.75 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+header{position:sticky;top:0;z-index:20;background:rgba(15,18,22,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.nav{max-width:1080px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.nav .logo{font-weight:800;font-size:20px;letter-spacing:1px;color:var(--acc2)}
+.nav a{color:var(--dim);font-size:14px}
+.nav a:hover{color:var(--text);text-decoration:none}
+.nav .sp{margin-left:auto}
+.hero{max-width:1080px;margin:0 auto;padding:56px 20px 30px;display:grid;grid-template-columns:1.2fr .8fr;gap:28px;align-items:center}
+.hero h1{font-size:40px;line-height:1.25;margin:0 0 12px}
+.hero h1 span{color:var(--acc)}
+.hero p.lead{color:var(--dim);font-size:17px;margin:0 0 20px}
+.ver{display:inline-block;background:#123;border:1px solid #255;color:var(--acc2);border-radius:99px;padding:2px 12px;font-size:13px;margin-bottom:14px}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0 10px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:10px;font-weight:600;border:1px solid var(--line);background:var(--panel2);color:var(--text)}
+.btn:hover{text-decoration:none;border-color:var(--acc)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#06111f}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.green{background:var(--acc2);border-color:var(--acc2);color:#04241a}
+.meta{color:var(--dim);font-size:13px}
+.shot{background:linear-gradient(160deg,#1b2230,#121821);border:1px solid var(--line);border-radius:16px;padding:18px;font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#cfe3ff;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.shot b{color:var(--acc2)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 70px}
+h2{font-size:24px;margin:46px 0 14px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:16px;margin:22px 0 8px;color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card b{display:block;margin-bottom:4px;color:#fff}
+.card span{color:var(--dim);font-size:13.5px}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:middle}
+th{color:var(--dim);font-weight:500}
+td.name{color:#fff;font-weight:600}
+.badge{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 7px;color:var(--dim);margin-left:6px;white-space:nowrap}
+.steps{counter-reset:st;list-style:none;padding:0}
+.steps li{counter-increment:st;position:relative;padding:8px 0 8px 42px;border-bottom:1px dashed var(--line)}
+.steps li::before{content:counter(st);position:absolute;left:0;top:8px;width:26px;height:26px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--acc)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+code{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:13px}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;font-size:13px}
+.note{background:#14202b;border:1px solid #24435c;border-radius:10px;padding:12px 16px;color:#cfe3ff;font-size:14px;margin:14px 0}
+.warn{background:#241c10;border-color:#5a4420;color:#ffd9a0}
+footer{border-top:1px solid var(--line);color:var(--dim);font-size:13px;text-align:center;padding:26px 20px 40px}
+footer b{color:var(--text)}
+@media(max-width:760px){.hero{grid-template-columns:1fr;padding-top:34px}.hero h1{font-size:30px}.shot{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <span class="logo">FXQE</span>
+    <a href="#features">功能</a>
+    <a href="#download">下载</a>
+    <a href="#install">安装步骤</a>
+    <a href="#faq">常见问题</a>
+    <a href="./help.html">使用帮助</a>
+    <a class="sp" href="https://github.com/MTP939/FXQE">GitHub 源码</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div>
+    <div class="ver">最新版 v2.3.1 · 开源免费 · AGPL-3.0</div>
+    <h1>FXQE · 开源<span>去中心化</span>聊天与联机工具</h1>
+    <p class="lead">纯 Rust 核心 · 端到端加密 · 内置 EasyTier 虚拟局域网 · QQ 风格界面。<br>不依赖中心账号服务器，Windows / Linux / Android 三端同一水平线。</p>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-pc.zip">⬇ 下载 Windows / Linux 便携包</a>
+      <a class="btn green" href="https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-arm64.apk">⬇ 下载 Android APK</a>
+    </div>
+    <div class="btns" style="margin-top:4px">
+      <a class="btn" href="./help.html">📖 使用帮助（完整版手册）</a>
+      <a class="btn" href="https://github.com/MTP939/FXQE/releases/tag/v2.3.1">🧾 查看 Release 更新说明</a>
+    </div>
+    <div class="meta">安装包托管在 GitHub Releases（10 万次下载内免费）；国内访问慢时可直接点上面的“全套压缩包”或使用镜像。</div>
+  </div>
+  <div class="shot">
+<b>$ 你</b>：生成 6 位连接码<br>
+→ 远端连接码：<b>ZNFEJ4</b><br><br>
+<b>$ 好友</b>：输入地址 + 6 位码<br>
+→ 已联机：整屏观看中…<br><br>
+<b>[挂载]</b> 好友共享“资料” → Z:\ 盘<br>
+<b>[同步]</b> 拉取 3 · 上传 1 · 0 冲突<br>
+<b>[组网]</b> EasyTier P2P 已打通
+  </div>
+</section>
+
+<div class="wrap">
+<h2 id="features">一、这一版能做什么</h2>
+<div class="grid">
+  <div class="card"><b>端到端加密聊天</b><span>X448 + ML-DSA-87 身份签名，单聊完整版 Double Ratchet；对方离线也能先发，双方同时在线自动同步。</span></div>
+  <div class="card"><b>应用内内置远控</b><span>联机前在应用内生成/输入 6 位码，联机后整屏观看；分块增量帧（32×32 RGB565）、鼠标键盘文字剪贴板，右上角 × 或 Esc 一次关闭。</span></div>
+  <div class="card"><b>共享文件夹挂载到本地</b><span>把好友共享的文件夹镜像到本地目录，Windows 自动映射盘符（如 Z:\），每 15 秒巡检自动双向同步。</span></div>
+  <div class="card"><b>虚拟局域网 · 一起玩游戏</b><span>每台设备拥有自己的 EasyTier 网络，好友配置用本机私钥加密保存；点“一起玩”双方进入同一虚拟局域网，对方开服即可扫描发现。</span></div>
+  <div class="card"><b>语音 / 视频 / 看屏 / 摄像头</b><span>媒体流走已加密会话，本机 ffmpeg 采集、对方 ffplay 全屏播放；拿不到设备时明确提示中文原因。</span></div>
+  <div class="card"><b>小程序（WASM 沙箱）</b><span>支持 Rust / C / C++ 编译的 WASM 小程序，执行前谨慎提示与权限防护；对标微信小程序能力，不要求相同生态。</span></div>
+</div>
+
+<h2 id="download">二、下载</h2>
+<table>
+  <thead><tr><th>文件</th><th>平台 / 内容</th><th>大小</th><th>下载</th></tr></thead>
+  <tbody>
+  <tr>
+    <td class="name">FXQE-2.3.1-pc.zip<span class="badge">推荐</span></td>
+    <td>Windows 便携版（FXQE.exe，无需安装、双击即用）+ Linux 版（FXQE-linux-x64）+ 内置 EasyTier</td>
+    <td>约 47 MB</td>
+    <td><a class="btn" href="https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-pc.zip">下载</a></td>
+  </tr>
+  <tr>
+    <td class="name">FXQE-2.3.1-arm64.apk</td>
+    <td>Android 8.0+（arm64-v8a）纯原生界面，内置 EasyTier 无 TUN 模式</td>
+    <td>约 10 MB</td>
+    <td><a class="btn green" href="https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-arm64.apk">下载</a></td>
+  </tr>
+  <tr>
+    <td class="name">FXQE-2.3.1-all.zip</td>
+    <td>全套：使用说明 + APK + PC 便携包 + 源码包</td>
+    <td>约 64 MB</td>
+    <td><a class="btn" href="https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-all.zip">下载</a></td>
+  </tr>
+  <tr>
+    <td class="name">FXQE-2.3.1-src.zip</td>
+    <td>纯净源码包（Rust 源码、三端工程、构建脚本、文档；不含编译产物与密钥）</td>
+    <td>约 9 MB</td>
+    <td><a class="btn" href="https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-src.zip">下载</a></td>
+  </tr>
+  <tr>
+    <td class="name">FXQE-2.3.1-manual.html / .md</td>
+    <td>使用说明（HTML 完整版 / Markdown 文字版）</td>
+    <td>—</td>
+    <td><a href="./help.html">在线查看</a> · <a href="https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-manual.md">MD</a></td>
+  </tr>
+  </tbody>
+</table>
+<div class="note">如果你在 GitHub Release 页面找不到资产或下载失败，回到本页点按钮即可；全部文件也都在 <a href="https://github.com/MTP939/FXQE/releases/tag/v2.3.1">Release v2.3.1</a>。</div>
+
+<h2 id="install">三、安装步骤</h2>
+<div class="cols">
+  <div>
+    <h3>Windows 11 / 10（64 位）</h3>
+    <ol class="steps">
+      <li>下载 <b>FXQE-2.3.1-pc.zip</b>，右键“全部解压缩”到任意文件夹（建议英文路径，如 <code>D:\FXQE</code>）。</li>
+      <li>保持 <code>FXQE.exe</code>、<code>easytier\</code>、<code>easytier-linux\</code>、<code>Start-FXQE.cmd</code> 在同一目录。</li>
+      <li>双击 <code>FXQE.exe</code>：先显示 5 秒开发者信息卡，再设置启动口令（至少 6 位）。</li>
+      <li>首次启动按向导设置 EasyTier 虚拟网参数（也可跳过）。</li>
+      <li>要开虚拟局域网/联机时，需在弹出 UAC 时点“是”（创建虚拟网卡）。</li>
+    </ol>
+    <div class="note warn">便携包不含 FFmpeg：语音/视频/看屏/摄像头需自行安装 FFmpeg 并加入 PATH（不影响聊天、文件、远控、挂载）。</div>
+  </div>
+  <div>
+    <h3>Android（arm64）</h3>
+    <ol class="steps">
+      <li>下载 <b>FXQE-2.3.1-arm64.apk</b>。</li>
+      <li>点开安装；系统提示“未知来源应用”时选择允许本次安装。</li>
+      <li>启动后等 5 秒信息卡 → 设置启动口令与 EasyTier 参数。</li>
+      <li>远控被控端：在“更多 → 远控”里点“开启安卓被控”并允许录屏；键鼠控制还需开启无障碍服务。</li>
+    </ol>
+    <h3>Linux（x86_64）</h3>
+    <ol class="steps">
+      <li>解压后给执行权限：<code>chmod +x FXQE-linux-x64</code>。</li>
+      <li>运行：<code>./FXQE-linux-x64 run --port 8737</code>。</li>
+      <li>浏览器打开 <code>http://127.0.0.1:8737</code>；全部命令见 <code>./FXQE-linux-x64 help</code>。</li>
+    </ol>
+  </div>
+</div>
+
+<h2 id="faq">四、常见问题</h2>
+<h3>远控需要另装 RustDesk 吗？</h3>
+<p>不需要。2.3.1 默认使用应用内内置远控：一方点“生成 6 位连接码”，另一方填对方地址 + 6 位码即可；联机成功后整屏观看，右上角“× 关闭 (Esc)”点一次即退出。</p>
+<h3>共享文件夹会占满我的硬盘吗？</h3>
+<p>挂载是镜像同步：只把共享目录里的文件下载到本地挂载目录，远端删除只读共享中的文件时本地也会同步移除。取消挂载默认保留本地已下载的文件。</p>
+<h3>没有公网 IP 能加好友吗？</h3>
+<p>可以。双方各有一个 EasyTier 虚拟局域网，加好友后配置会加密交换并互相加入对方网络；也可用汇聚服务器。具体见 <a href="./help.html">使用帮助</a>。</p>
+<h3>Windows 提示缺少 DLL / 打不开？</h3>
+<p>请完整解压压缩包（不要直接在压缩包里双击），并确认杀软没有拦截。Windows 端为便携版，不写注册表，删除文件夹即可卸载（数据在 <code>%USERPROFILE%\.fxqe</code> 或包内 <code>data\</code>）。</p>
+<h3>代码在哪里？可以自己编译吗？</h3>
+<p>源码在 <a href="https://github.com/MTP939/FXQE">github.com/MTP939/FXQE</a>，使用 Rust 构建：<code>cargo build --release -p fxqe</code>；Android 使用 <code>bash packaging/android/build-apk.sh</code>。</p>
+
+<div class="note">安全说明：本项目为开源实验项目，自研密码协议<strong>未经第三方安全审计</strong>；请勿用于存放高敏感数据。详见仓库 <code>SECURITY.md</code>。</div>
+</div>
+
+<footer>
+  <b>FXQE</b> · 开源去中心化聊天与联机工具 · AGPL-3.0<br>
+  软件开发者 xhy · QQ3623149967@qq.com · QQ3623149967 · 有问题请联系我 QQ<br>
+  <a href="https://github.com/MTP939/FXQE">源码仓库</a> · <a href="./help.html">使用帮助</a> · <a href="https://github.com/MTP939/FXQE/releases">全部版本</a>
+</footer>
+</body>
+</html>

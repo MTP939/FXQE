@@ -1,5 +1,10 @@
 # FXQE · 开源去中心化聊天与联机工具
 
+[![Release](https://img.shields.io/badge/release-v2.3.1-4ea1ff)](https://github.com/MTP939/FXQE/releases/tag/v2.3.1)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-33d69f)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android-9aa7b4)](#下载与安装)
+[![下载页](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%E5%AE%89%E8%A3%85%E9%A1%B5-mtp939.github.io%2FFXQE-ffb454)](https://mtp939.github.io/FXQE/)
+
 > 纯 Rust 核心 · 端到端加密 · 内置 EasyTier 虚拟局域网 · QQ 风格界面 · Windows / Linux / Android 三端
 >
 > 版本 **2.3.1** · 许可证 **AGPL-3.0**（见 `LICENSE`）· 第三方组件见 `NOTICE.md`
@@ -7,6 +12,22 @@
 FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务器，身份是本机生成的密钥对（32 位网络 ID），好友之间直接加密通信；跨公网加好友依靠汇聚服务器或虚拟局域网地址自动推导，双方同时在线即可互发消息、传文件、语音/视频/看屏/摄像头、远控和一起玩游戏联机。
 
 > 说明：本项目是开源实验项目，**自研密码协议未经第三方安全审计**；详见 `SECURITY.md`。
+
+---
+
+## 下载与安装
+
+> 图形化下载页：**https://mtp939.github.io/FXQE/** · 在线帮助手册：**https://mtp939.github.io/FXQE/help.html**
+
+| 平台 | 文件 | 说明 |
+| --- | --- | --- |
+| Windows 11/10 x64 + Linux x64 | [FXQE-2.3.1-pc.zip](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-pc.zip) | 便携版，解压后双击 `FXQE.exe` 即用（无安装器、无控制台）；含 Linux 版 `FXQE-linux-x64` 与内置 EasyTier |
+| Android 8+ (arm64) | [FXQE-2.3.1-arm64.apk](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-arm64.apk) | 纯原生界面，内置 EasyTier 无 TUN 模式 |
+| 全套 | [FXQE-2.3.1-all.zip](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-all.zip) | 使用说明 + APK + PC 包 + 源码包 |
+| 源码 | [FXQE-2.3.1-src.zip](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-src.zip) | 纯净源码快照（等同于本仓库 `main` 分支） |
+| 手册 | [help.html](https://mtp939.github.io/FXQE/help.html) · [manual.md](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-manual.md) | 完整使用说明 |
+
+**安装要点（Windows）**：完整解压 → 保持 `FXQE.exe`、`easytier\`、`easytier-linux\`、`Start-FXQE.cmd` 同目录 → 双击 `FXQE.exe` → 5 秒开发者信息卡 → 设置启动口令 → 按向导配置 EasyTier（可跳过）。首次开虚拟局域网时 UAC 选“是”。便携包不含 FFmpeg（仅语音/视频/看屏/摄像头需要）。
 
 ---
 
@@ -30,7 +51,9 @@ FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务
 ### 音视频通话与远控
 - 语音 / 视频 / 观看对方屏幕 / 查看对方摄像头：媒体流走 FXQE 已加密会话；本机 `ffmpeg` 采集，对方 `ffplay` **全屏播放**；可在设置里自定义采集/播放命令。
 - 缺 FFmpeg 时立刻提示真实原因；`/api/call/status` 可查通话状态与最近错误。
-- 远控（RustDesk 方向）：协议/抓屏/输入注入子集移植 + 内置面板（6 位邀请码、连续抓屏、剪贴板、键鼠注入、全屏观看），并可切换官方 RustDesk 1.5.5 可执行内核；官方 hbbs/hbbr 中转与完整客户端互通尚未接入（见「已知限制」）。
+- **内置远控（默认，应用内）**：联机前在应用内生成 6 位连接码 / 输入对方地址 + 6 位码；联机后整屏观看（Windows 无边框置顶全屏窗口，右上角「× 关闭 (Esc)」一次即退出并结束会话）；纯 Rust 抓屏 + 32×32 块 RGB565 增量帧（`rc_dfr` / `POST /api/remote/tiles`），支持鼠标/键盘/文字/剪贴板注入。不启动外部 RustDesk 窗口。
+- **共享文件夹挂载到本地**：好友共享的文件夹可一键挂载为本地目录（Windows 自动 `subst` 盘符，如 `Z:\`），每 15 秒巡检、30 秒未同步自动同步；只读共享同步远端删除，可读写共享回传本地新增/改动，下载原子写入并校验大小。
+- **官方 RustDesk 兼容（可选）**：`remote_engine_mode=external` 时才启动随包 `rustdesk/rustdesk.exe`；官方 hbbs/hbbr 中转与完整客户端互通尚未接入（见「已知限制」）。
 
 ### 小程序（对标微信小程序能力）
 - 微信小程序式能力：中心、添加/管理、沙箱权限、事件总线、本地存储、页面渲染。
@@ -145,6 +168,7 @@ p2p-im/
 │  └─ rust/                          Android JNI 与 nativeStart
 ├─ packaging/                        各平台打包脚本（android/windows/macos/ios/harmony）
 ├─ docs/                             使用说明.md / 使用说明.html
+├─ site/                             文档站源码（下载安装页 index.html + 帮助 help.html），发布到 gh-pages 分支
 ├─ examples/                         小程序示例（WASM/C/C++/Rust）
 ├─ third_party/rustdesk-1.5.5/       RustDesk 1.5.5 原样源码（AGPL-3.0）
 └─ .github/workflows/build-all.yml   桌面端 CI 构建
@@ -165,7 +189,7 @@ p2p-im/
 ## 六、已知限制（如实说明）
 
 - **自研密码协议未经第三方审计**。
-- **RustDesk 完整互通未完成**：已移植协议/抓屏/键鼠注入/剪贴板/VP8 连续帧等子集，并支持切换官方 1.5.5 内核；但官方 hbbs/hbbr rendezvous/中继、账号登录、与官方客户端双向互通、DXGI 硬件编码等尚未接入，不能声称“整体继承 RustDesk 全部能力”。
+- **RustDesk 完整互通未完成**：默认远控已是应用内内置引擎（6 位码 + 分块增量帧 + 键鼠注入 + 剪贴板 + 整屏观看）；官方 RustDesk 仅作可选兼容，但官方 hbbs/hbbr rendezvous/中继、账号登录、与官方客户端双向互通、DXGI 硬件编码等尚未接入，不能声称“整体继承 RustDesk 全部能力”。
 - **Android**：当前环境无硬件虚拟化（无 `/dev/kvm`），APK 已编译、签名与静态检查，但未在模拟器/真机上逐项点测；安卓被控端的 MediaProjection 录屏与无障碍注入需真机权限授权后验证。安卓端已去掉 WebView，网页版的高级面板（WASM 小程序、日历、话题线程、Matrix）尚未全部移植到安卓原生控件。
 - **Windows 原生窗口 vs 网页版**：原生窗口已覆盖聊天、群管理、文件、通话、远控、虚拟网、联机、群规则、头像、帮助等主流程；搜索、小程序、日历、话题线程、Matrix 等复杂面板目前通过同包网页版（`更多 → 完整功能面板`）使用，尚未全部重画进 Win32 原生窗口。
 - **通话/看屏/摄像头**依赖外部 FFmpeg/ffplay（不随包分发）；未安装时会明确报错。摄像头设备名因系统而异，可用环境变量 `FXQE_CAMERA` 或设置中的 `camera_capture` 指定。
@@ -176,7 +200,9 @@ p2p-im/
 
 ## 七、文档
 
-- `docs/使用说明.md`：完整文字版使用说明（26 节 + 2.3.1 增补）。
+- 在线文档站（GitHub Pages）：https://mtp939.github.io/FXQE/ （下载安装页）· https://mtp939.github.io/FXQE/help.html （使用帮助）
+- `site/`：文档站源码（`index.html` 下载安装页、`help.html` 使用帮助、`favicon.svg`），发布在 `gh-pages` 分支。
+- `docs/使用说明.md`：完整文字版使用说明（29 节）。
 - `docs/使用说明.html`：图文版手册（同时编译进程序，网页 `/help` 可看）。
 - `third_party/README.md`：RustDesk 源码引入记录与边界说明。
 - `SECURITY.md` / `NOTICE.md` / `CONTRIBUTING.md`。
