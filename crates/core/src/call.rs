@@ -77,10 +77,174 @@ pub fn status_json() -> serde_json::Value {
     })
 }
 
+// ---------------------------------------------------------------------------
+// FFmpeg 工具定位与一键安装（不要求用户手动装/配 PATH）
+// 查找顺序：环境变量 FXQE_FFMPEG_DIR → 程序同目录 ffmpeg/ → 数据目录 ffmpeg/ → 系统 PATH
+// ---------------------------------------------------------------------------
+fn ff_dirs() -> Vec<std::path::PathBuf> {
+    let mut v = Vec::new();
+    if let Ok(d) = std::env::var("FXQE_FFMPEG_DIR") { if !d.trim().is_empty() { v.push(std::path::PathBuf::from(d)); } }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() { v.push(dir.join("ffmpeg")); v.push(dir.join("ffmpeg").join("bin")); }
+    }
+    if let Ok(h) = std::env::var("FXQE_HOME") { if !h.trim().is_empty() { v.push(std::path::PathBuf::from(h).join("ffmpeg")); } }
+    if let Ok(up) = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")) {
+        if !up.trim().is_empty() { v.push(std::path::PathBuf::from(up).join(".fxqe").join("ffmpeg")); }
+    }
+    v
+}
+
+/// 找到内置/已下载的 ffmpeg 或 ffplay 绝对路径
+pub fn tool_exe(name: &str) -> Option<std::path::PathBuf> {
+    let file = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    for d in ff_dirs() {
+        let p = d.join(&file);
+        if p.is_file() { return Some(p); }
+        if let Ok(rd) = std::fs::read_dir(&d) {
+            for e in rd.flatten() {
+                let c = e.path().join(&file);
+                if c.is_file() { return Some(c); }
+            }
+        }
+    }
+    None
+}
+
+fn on_path(name: &str) -> bool {
+    if cfg!(windows) {
+        Command::new("cmd").args(["/C", "where", name]).stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+    } else {
+        Command::new("sh").args(["-c", &format!("command -v {} >/dev/null 2>&1", name)]).status().map(|s| s.success()).unwrap_or(false)
+    }
+}
+
+/// 命令首词是 ffmpeg/ffplay 时，优先替换成找到的绝对路径（引号包裹以兼容空格）
+pub fn resolve_cmd(cmd: &str) -> String {
+    let t = cmd.trim_start();
+    for name in ["ffmpeg", "ffplay"] {
+        if let Some(rest) = t.strip_prefix(name) {
+            if rest.is_empty() || rest.starts_with(char::is_whitespace) {
+                if let Some(p) = tool_exe(name) {
+                    let ps = p.to_string_lossy().to_string();
+                    let quoted = if cfg!(windows) { format!("\"{ps}\"") } else { format!("'{}'", ps.replace('\'', "'\\''")) };
+                    return format!("{quoted}{rest}");
+                }
+            }
+        }
+    }
+    cmd.to_string()
+}
+
+/// 工具状态（给 /api/call/ffmpeg 与界面显示）
+pub fn tools_json() -> serde_json::Value {
+    let f = tool_exe("ffmpeg"); let p = tool_exe("ffplay");
+    let f_ok = f.is_some() || on_path("ffmpeg");
+    let p_ok = p.is_some() || on_path("ffplay");
+    serde_json::json!({
+        "ffmpeg": f_ok, "ffplay": p_ok,
+        "bundled": f.is_some() && p.is_some(),
+        "ffmpeg_path": f.map(|x| x.to_string_lossy().to_string()).unwrap_or_default(),
+        "ffplay_path": p.map(|x| x.to_string_lossy().to_string()).unwrap_or_default(),
+        "platform": if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "linux" },
+    })
+}
+
+fn install_cell() -> &'static Mutex<(bool, String)> {
+    static CELL: OnceLock<Mutex<(bool, String)>> = OnceLock::new();
+    CELL.get_or_init(|| Mutex::new((false, String::new())))
+}
+pub fn install_state_json() -> serde_json::Value {
+    let g = install_cell().lock().unwrap_or_else(|e| e.into_inner());
+    serde_json::json!({"running": g.0, "message": g.1})
+}
+fn set_install(running: bool, msg: impl Into<String>) {
+    let mut g = install_cell().lock().unwrap_or_else(|e| e.into_inner());
+    g.0 = running; g.1 = msg.into();
+}
+
+/// 一键下载并安装 FFmpeg 到 <home>/ffmpeg（后台线程；下载源 BtbN/FFmpeg-Builds 官方 GitHub Release）
+pub fn start_ffmpeg_install(home: &std::path::Path) -> Result<(), String> {
+    {
+        let g = install_cell().lock().unwrap_or_else(|e| e.into_inner());
+        if g.0 { return Err("FFmpeg 正在安装中，请稍候".into()); }
+    }
+    let dir = home.join("ffmpeg");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建目录失败：{e}"))?;
+    set_install(true, "准备下载 FFmpeg（约 80~160MB，取决于平台）…");
+    let dir2 = dir.clone();
+    std::thread::Builder::new().name("fxqe-ffmpeg-install".into()).spawn(move || {
+        let r = install_ffmpeg_blocking(&dir2);
+        match r {
+            Ok(m) => set_install(false, format!("安装完成：{m}")),
+            Err(e) => set_install(false, format!("安装失败：{e}")),
+        }
+    }).map_err(|e| format!("启动安装线程失败：{e}"))?;
+    Ok(())
+}
+
+fn install_ffmpeg_blocking(dir: &std::path::Path) -> Result<String, String> {
+    let (url, file) = if cfg!(windows) {
+        ("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip", "ffmpeg-dl.zip")
+    } else if cfg!(target_os = "macos") {
+        return Err("macOS 请用 Homebrew 安装：brew install ffmpeg".into());
+    } else if cfg!(target_arch = "aarch64") {
+        ("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linuxarm64-gpl.tar.xz", "ffmpeg-dl.tar.xz")
+    } else {
+        ("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz", "ffmpeg-dl.tar.xz")
+    };
+    let dl = dir.join(file);
+    let st = Command::new("curl").args(["-L", "--fail", "--retry", "2", "--connect-timeout", "20", "-sS", "-o", &dl.to_string_lossy(), url]).status().map_err(|e| format!("无法运行 curl：{e}"))?;
+    if !st.success() { return Err("下载失败（请检查网络后重试）".into()); }
+    set_install(true, "下载完成，正在解压…");
+    let ext = if cfg!(windows) { "zip" } else { "tar.xz" };
+    let _ = ext;
+    let st2 = if cfg!(windows) {
+        Command::new("tar").args(["-xf", &dl.to_string_lossy(), "-C", &dir.to_string_lossy()]).status()
+    } else {
+        Command::new("tar").args(["-xJf", &dl.to_string_lossy(), "-C", &dir.to_string_lossy()]).status()
+    }.map_err(|e| format!("无法运行 tar：{e}"))?;
+    if !st2.success() { return Err("解压失败".into()); }
+    let _ = std::fs::remove_file(&dl);
+    // 在解压目录里找 ffmpeg/ffplay，复制到 <dir> 根下
+    let want = ["ffmpeg", "ffplay"];
+    let mut found = 0;
+    fn walk(dir: &std::path::Path, depth: usize, want: &[&str], out: &mut Vec<(String, std::path::PathBuf)>) {
+        if depth > 4 { return; }
+        let Ok(rd) = std::fs::read_dir(dir) else { return; };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() { walk(&p, depth + 1, want, out); continue; }
+            let fname = p.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+            for w in want {
+                let base = if cfg!(windows) { format!("{w}.exe") } else { w.to_string() };
+                if fname == base && p != dir.join(&base) { out.push((base.clone(), p.clone())); }
+            }
+        }
+    }
+    let mut hits = Vec::new();
+    walk(dir, 0, &want, &mut hits);
+    for (base, src) in hits {
+        let dst = dir.join(&base);
+        if std::fs::copy(&src, &dst).is_ok() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&dst, std::fs::Permissions::from_mode(0o755));
+            }
+            found += 1;
+        }
+    }
+    if tool_exe("ffmpeg").is_none() || tool_exe("ffplay").is_none() {
+        return Err(format!("解压后没有找到 ffmpeg/ffplay（已找到 {found} 个）"));
+    }
+    Ok(format!("已安装到 {}", dir.display()))
+}
+
 /// 检查一条外部命令的首个程序是否可用；找不到时返回中文提示
 pub fn check_cmd(cmd: &str) -> Result<(), String> {
-    let prog = cmd.split_whitespace().next().unwrap_or("");
+    let prog = cmd.trim_start().split_whitespace().next().unwrap_or("");
     if prog.is_empty() { return Err("命令为空".into()); }
+    if (prog == "ffmpeg" || prog == "ffplay") && tool_exe(prog).is_some() { return Ok(()); }
     let ok = if cfg!(windows) {
         Command::new("cmd").args(["/C", "where", prog]).stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
     } else {
@@ -88,7 +252,7 @@ pub fn check_cmd(cmd: &str) -> Result<(), String> {
     };
     if ok { Ok(()) } else {
         let pkg = if prog.contains("ffplay") { "ffplay" } else if prog.contains("ffmpeg") { "ffmpeg" } else { prog };
-        Err(format!("未找到 {pkg}（命令：{cmd}）。请安装 FFmpeg（含 ffmpeg 与 ffplay）并加入 PATH，或在「设置 → 外部程序」里填写自己的采集/播放命令；也可以先用不依赖 FFmpeg 的「内置看屏」。"))
+        Err(format!("未找到 {pkg}（命令：{cmd}）。可在「设置 → 一键安装 FFmpeg」里自动下载安装；也可以先用不依赖 FFmpeg 的「内置看屏」。"))
     }
 }
 
@@ -100,7 +264,8 @@ fn cached(slot: &'static OnceLock<Option<String>>, probe: impl FnOnce() -> Optio
 }
 
 fn run_out(prog: &str, args: &[&str]) -> String {
-    match Command::new(prog).args(args).stdin(Stdio::null()).output() {
+    let resolved = tool_exe(prog).map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|| prog.to_string());
+    match Command::new(&resolved).args(args).stdin(Stdio::null()).output() {
         Ok(o) => {
             let mut s = String::from_utf8_lossy(&o.stdout).to_string();
             s.push_str(&String::from_utf8_lossy(&o.stderr));
@@ -310,6 +475,8 @@ pub struct Proc {
 
 /// 起外部命令；stderr 用线程收着，出错时能告诉用户真实原因
 pub fn spawn_proc(cmd: &str, pipe_stdin: bool, pipe_stdout: bool) -> Option<Proc> {
+    let resolved = resolve_cmd(cmd);
+    let cmd = resolved.as_str();
     let mut c = if cfg!(windows) {
         let mut c = Command::new("cmd");
         c.args(["/C", cmd]);

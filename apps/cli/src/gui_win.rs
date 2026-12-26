@@ -336,6 +336,11 @@ const ID_GAME_REG: usize = 243;
 const ID_GAME_PARAMS: usize = 244;
 const ID_GAME_STOP: usize = 245;
 const ID_CAMERA: usize = 246;
+const ID_NSEARCH: usize = 270;
+const ID_NCAL: usize = 271;
+const ID_NMINI: usize = 272;
+const ID_NMTX: usize = 273;
+const ID_NTHREAD: usize = 274;
 const WM_PAINT: u32 = 0x000F;
 const WM_ERASEBKGND: u32 = 0x0014;
 const WS_EX_TOPMOST: u32 = 0x0000_0008;
@@ -906,6 +911,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 ID_KICK => show_prompt(st, 10, "移出群成员：填成员网络 ID 或前几位"),
                 ID_TRANSFER => show_prompt(st, 11, "转让群主：填成员网络 ID 或前几位（仅群主可操作）"),
                 ID_REMOTE => { show_rd_menu(st); }
+                ID_NSEARCH => show_prompt(st, 25, "🔍 全局搜索：输入关键词，回车搜索全部好友/群会话消息"),
+                ID_NCAL => ncal_open(st),
+                ID_NMINI => nmini_list(st),
+                ID_NMTX => nmtx_open(st),
+                ID_NTHREAD => nth_open(st),
                 ID_RDM_CODE | ID_RDM_JOIN | ID_RDM_VIEW | ID_RDM_END => rd_menu_action(st, id),
                 ID_SHARE => show_prompt(st, 13, "文件夹共享：share <本机文件夹> [ro|rw] [允许好友ID前缀,..] ｜ shares ｜ del <共享ID> ｜ list <好友> ｜ ls <好友> <共享ID> [路径] ｜ get <好友> <共享ID> <远程路径> ｜ put <好友> <共享ID> <远程目录> <本地文件> ｜ mkdir/rm/mv ｜ mount <好友> <共享ID>（挂载到本地盘符）｜ mounts ｜ sync <挂载ID> ｜ unmount <挂载ID>"),
                 ID_FILES => open_files_window(st),
@@ -1701,7 +1711,12 @@ unsafe fn show_qq_menu(st: *mut State, kind: u8) {
         append_menu(menu, "转群主", ID_TRANSFER);
         AppendMenuW(menu, 0x800, 0, std::ptr::null());
         append_menu(menu, "虚拟局域网（查看 / 改名）", ID_LAN);
-        append_menu(menu, "完整功能面板（搜索 / 小程序 / 话题 / 日历等网页版）", ID_WEBUI);
+        append_menu(menu, "🔍 全局搜索（原生）", ID_NSEARCH);
+        append_menu(menu, "📅 日历日程（原生）", ID_NCAL);
+        append_menu(menu, "🧩 小程序中心（原生）", ID_NMINI);
+        append_menu(menu, "🧵 话题线程回复（原生）", ID_NTHREAD);
+        append_menu(menu, "🌐 Matrix 联邦互通（原生）", ID_NMTX);
+        append_menu(menu, "完整功能面板（网页版 · 全部面板可视化）", ID_WEBUI);
         AppendMenuW(menu, 0x800, 0, std::ptr::null());
         append_menu(menu, "同步好友 / 群列表", ID_SYNC);
         append_menu(menu, "帮助", ID_HELP);
@@ -2428,6 +2443,122 @@ unsafe fn open_group_rules_prompt(st: *mut State) {
     }
 }
 
+
+fn pct_encode(s: &str) -> String {
+    let mut o = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.' || b == b'~' { o.push(b as char); }
+        else { o.push_str(&format!("%{:02X}", b)); }
+    }
+    o
+}
+
+/// 原生全局搜索：调用 /api/search 并在消息框列出命中结果
+unsafe fn native_search(st: *mut State, kw: &str) {
+    let kw = kw.trim();
+    if kw.is_empty() { return; }
+    let port = sref(st).port;
+    let path = format!("/api/search?q={}", pct_encode(kw));
+    let Some(v) = http(port, "GET", &path, None) else { msgbox(st, "搜索失败：连不上本机界面服务"); return; };
+    if !v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) { msgbox(st, &format!("搜索失败：{}", jget(&v, "error"))); return; }
+    let items = v.get("items").and_then(|x| x.as_array()).cloned().unwrap_or_default();
+    if items.is_empty() { msgbox(st, &format!("没有找到包含「{kw}」的消息")); return; }
+    let mut out = String::new();
+    for it in items.iter().take(20) {
+        let txt: String = jget(it, "text").chars().take(60).collect();
+        out.push_str(&format!("【{}】{}：{}\n", jget(it, "conv_name"), jget(it, "sender_name"), txt));
+    }
+    msgbox(st, &format!("🔍 找到 {} 条包含「{kw}」的消息（显示前 {} 条；要看全部/点击跳转请用完整功能面板）：\n\n{}", items.len(), items.len().min(20), out));
+}
+
+/// 日历：先列出全部日程（消息框），再弹出输入框新建
+unsafe fn ncal_store(st: *mut State) -> Vec<serde_json::Value> {
+    let port = sref(st).port;
+    http(port, "GET", "/api/calendar", None).and_then(|v| v.get("items").and_then(|x| x.as_array()).cloned()).unwrap_or_default()
+}
+unsafe fn ncal_list(st: *mut State) {
+    let items = ncal_store(st);
+    if items.is_empty() { msgbox(st, "📅 日历：还没有日程。\n接下来在弹出的输入框里按格式新建：\n标题 | YYYY-MM-DD | HH:MM(可空) | 备注(可空)\n例如：体检 | 2026-12-28 | 09:00 | 带身份证"); }
+    else {
+        let mut out = String::new();
+        for e in items.iter().take(40) {
+            out.push_str(&format!("📅 {} {}  {}  {}\n", jget(e, "date"), jget(e, "time"), jget(e, "title"), jget(e, "note")));
+        }
+        msgbox(st, &format!("📅 日历日程（共 {} 条，显示前 {} 条）：\n\n{}\n接下来在弹出的输入框里新建：标题 | YYYY-MM-DD | HH:MM(可空) | 备注(可空)", items.len(), items.len().min(40), out));
+    }
+}
+unsafe fn ncal_open(st: *mut State) { ncal_list(st); show_prompt(st, 26, "新建日程：标题 | YYYY-MM-DD | HH:MM（可空=全天）| 备注（可空）"); }
+
+/// 小程序中心：列出已安装小程序（标注 WASM 高性能模块）
+unsafe fn nmini_list(st: *mut State) {
+    let port = sref(st).port;
+    let Some(v) = http(port, "GET", "/api/miniapps", None) else { msgbox(st, "读取小程序失败：连不上本机界面服务"); return; };
+    let apps = v.get("apps").and_then(|x| x.as_array()).cloned().unwrap_or_default();
+    if apps.is_empty() {
+        msgbox(st, "🧩 小程序中心：还没有小程序。\n可在「完整功能面板（网页版）」里导入/管理，或调用 POST /api/miniapps/register 注册。\nWASM 高性能小程序支持 Rust / C / C++ 编译的 .wasm，运行前会弹出谨慎运行提示与权限防护。");
+        return;
+    }
+    let mut out = String::new();
+    for m in apps.iter() {
+        out.push_str(&format!("{} {} v{} {} — {}\n", if m.get("has_wasm").and_then(|x| x.as_bool()).unwrap_or(false) { "⚙" } else { "🧩" }, jget(m, "name"), jget(m, "version"), if m.get("builtin").and_then(|x| x.as_bool()).unwrap_or(false) { "（内置）" } else { "" }, jget(m, "description")));
+    }
+    msgbox(st, &format!("🧩 小程序中心（共 {} 个）：\n\n{}\nWASM 高性能小程序支持 Rust / C / C++；运行非 WASM/可执行小程序前会弹出风险确认。页面渲染类小程序请在完整功能面板中运行。", apps.len(), out));
+}
+
+/// Matrix 联邦互通：先显示配置状态，再弹输入框（config|... 保存配置 / clear 清空 / 直接输入文字=发送到已配置房间）
+unsafe fn nmtx_open(st: *mut State) {
+    let port = sref(st).port;
+    let sub = match http(port, "GET", "/api/matrix", None) {
+        Some(v) => format!("服务器：{}\n账号：{}\n房间：{}\nToken：{}", jget(&v, "homeserver"), jget(&v, "user_id"), jget(&v, "room_id"), if v.get("token_set").and_then(|x| x.as_bool()).unwrap_or(false) { "已保存" } else { "未设置" }),
+        None => "读取状态失败".to_string(),
+    };
+    let opts = [
+        ("保存配置…", 30u8), ("测试连接（whoami）", 31), ("加入房间…", 32), ("发送消息…", 33), ("拉取新消息（sync）", 34), ("查看历史消息", 35), ("清空配置", 36),
+    ];
+    // 轻量原生菜单
+    let _ = &opts;
+    msgbox(st, &format!("🌐 Matrix 联邦互通当前状态：\n{sub}\n\n提示：在下一步输入框里可用：\n· config|homeserver|token|user_id|room_id 保存配置\n· clear 清空\n· 其它任意文字 = 发送到已配置房间\n（测试连接/加入房间/同步/历史 请用 完整功能面板）"));
+    show_prompt(st, 28, "Matrix：config|homeserver|token|user_id|room_id 保存配置；clear 清空；或直接输入要发送的文字");
+}
+
+/// 话题线程：读取当前会话消息（在输入框里填「回复内容 | 根消息uuid」，uuid 可空=最后一条）
+unsafe fn nth_open(st: *mut State) {
+    let s = &mut *st;
+    if s.conv.is_empty() { msgbox(st, "先在左侧选中一个好友或群，再回复话题"); return; }
+    let conv = s.conv.clone();
+    let port = s.port;
+    let path = format!("/api/messages?conv={}", pct_encode(&conv));
+    let msgs = http(port, "GET", &path, None).and_then(|v| v.get("messages").and_then(|x| x.as_array()).cloned()).unwrap_or_default();
+    if msgs.is_empty() { msgbox(st, "当前会话还没有消息"); return; }
+    let mut out = String::new();
+    for m in msgs.iter().rev().take(6) {
+        let th = jget(m, "thread");
+        let txt: String = jget(m, "text").chars().take(32).collect();
+        out.push_str(&format!("{} {}\n   uuid：{}\n", if th.is_empty() { "💬" } else { "↪ 话题回复" }, txt, jget(m, "uuid")));
+    }
+    msgbox(st, &format!("🧵 话题线程（当前会话最近 6 条，最新在上）：\n\n{}\n下一步输入：回复内容 | 根消息uuid\n（uuid 留空 = 回复最后一条消息；可在完整功能面板里按话题浏览全部回复）", out));
+    show_prompt(st, 29, "话题回复：回复内容 | 根消息uuid（uuid 可留空=最新一条）");
+}
+unsafe fn nth_send(st: *mut State, text: &str, uuid_in: &str) {
+    let s = &mut *st;
+    if text.trim().is_empty() { return; }
+    let conv = s.conv.clone(); let port = s.port;
+    let mut root = uuid_in.trim().to_string();
+    if root.is_empty() {
+        let path = format!("/api/messages?conv={}", pct_encode(&conv));
+        if let Some(v) = http(port, "GET", &path, None) {
+            if let Some(last) = v.get("messages").and_then(|x| x.as_array()).and_then(|a| a.last()) { root = jget(last, "uuid").to_string(); }
+        }
+    }
+    if root.is_empty() { msgbox(st, "没找到可回复的消息 uuid"); return; }
+    let body = serde_json::json!({"conv": conv, "text": text, "thread": root}).to_string();
+    match http(port, "POST", "/api/send", Some(&body)) {
+        Some(v) if v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) => { s.last_chat.clear(); load_messages(st); msgbox(st, "已回复到话题"); }
+        Some(v) => msgbox(st, &format!("话题回复失败：{}", jget(&v, "error"))),
+        None => msgbox(st, "话题回复失败：连不上本机界面服务"),
+    }
+}
+
 unsafe fn submit_prompt(st: *mut State) {
     let s = &mut *st;
     let kind = s.prompt_kind;
@@ -2842,6 +2973,55 @@ unsafe fn submit_prompt(st: *mut State) {
             }
         }
         _ => {}
+        25 => native_search(st, &input),
+        26 => {
+            // 新建日程：标题 | YYYY-MM-DD | HH:MM（可空）| 备注（可空）
+            let parts: Vec<&str> = input.split('|').map(|x| x.trim()).collect();
+            let title = parts.first().copied().unwrap_or("");
+            let date = parts.get(1).copied().unwrap_or("");
+            let time = parts.get(2).copied().unwrap_or("");
+            let note = parts.get(3).copied().unwrap_or("");
+            let body = serde_json::json!({"title": title, "date": date, "time": time, "note": note}).to_string();
+            match http(s.port, "POST", "/api/calendar/add", Some(&body)) {
+                Some(v) if v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) => { ncal_list(st); }
+                Some(v) => msgbox(st, &format!("保存日程失败：{}", jget(&v, "error"))),
+                None => msgbox(st, "保存日程失败：连不上本机界面服务"),
+            }
+        }
+        27 => nmini_list(st),
+        28 => {
+            // Matrix：config|homeserver|token|user_id|room_id  或直接输入文字=发到已配置房间；schedule 清空：clear
+            let t = input.trim();
+            if let Some(rest) = t.strip_prefix("config|") {
+                let p: Vec<&str> = rest.split('|').map(|x| x.trim()).collect();
+                let body = serde_json::json!({"homeserver": p.first().copied().unwrap_or(""), "token": p.get(1).copied().unwrap_or(""), "user_id": p.get(2).copied().unwrap_or(""), "room_id": p.get(3).copied().unwrap_or("")}).to_string();
+                match http(s.port, "POST", "/api/matrix/config", Some(&body)) {
+                    Some(v) if v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) => msgbox(st, "Matrix 配置已保存"),
+                    Some(v) => msgbox(st, &format!("保存失败：{}", jget(&v, "error"))),
+                    None => msgbox(st, "保存失败：连不上本机界面服务"),
+                }
+            } else if t == "clear" {
+                match http(s.port, "POST", "/api/matrix/clear", Some("{}")) {
+                    Some(v) if v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) => msgbox(st, "已清空 Matrix 配置与历史"),
+                    _ => msgbox(st, "清空失败"),
+                }
+            } else {
+                let cfg = http(s.port, "GET", "/api/matrix", None);
+                let room = cfg.as_ref().map(|v| jget(v, "room_id").to_string()).unwrap_or_default();
+                if room.is_empty() { msgbox(st, "还没配置 Matrix 房间：先输入 config|homeserver|token|user_id|room_id 保存"); return; }
+                let body = serde_json::json!({"room": room, "text": t}).to_string();
+                match http(s.port, "POST", "/api/matrix/send", Some(&body)) {
+                    Some(v) if v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) => msgbox(st, "已发送到 Matrix 房间"),
+                    Some(v) => msgbox(st, &format!("发送失败：{}", jget(&v, "error"))),
+                    None => msgbox(st, "发送失败：连不上本机界面服务"),
+                }
+            }
+        }
+        29 => {
+            // 话题回复：回复内容 | 根消息 uuid（uuid 留空=回复当前会话最后一条）
+            let (text, uuid_in) = match input.split_once('|') { Some((a, b)) => (a.trim().to_string(), b.trim().to_string()), None => (input.clone(), String::new()) };
+            nth_send(st, &text, &uuid_in);
+        }
     }
 }
 

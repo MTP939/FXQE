@@ -188,7 +188,7 @@ footer b{color:var(--text)}
 <h3>代码在哪里？可以自己编译吗？</h3>
 <p>源码在 <a href="https://github.com/MTP939/FXQE">github.com/MTP939/FXQE</a>，使用 Rust 构建：<code>cargo build --release -p fxqe</code>；Android 使用 <code>bash packaging/android/build-apk.sh</code>。</p>
 
-<div class="note">安全说明：本项目为开源实验项目，自研密码协议<strong>未经第三方安全审计</strong>；请勿用于存放高敏感数据。详见仓库 <code>SECURITY.md</code>。</div>
+<div class="note">安全设计：X448 + ML-DSA-87 身份签名、完整版 Double Ratchet、Argon2id 口令保护私钥，本机界面只监听 127.0.0.1；威胁模型与漏洞报告方式详见仓库 <code>SECURITY.md</code>。</div>
 </div>
 
 <footer>

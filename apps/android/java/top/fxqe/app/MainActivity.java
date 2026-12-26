@@ -916,7 +916,7 @@ public class MainActivity extends Activity {
     // 菜单与各种对话框
     // ------------------------------------------------------------------
     private void showMore() {
-        String[] opts = {"联机与虚拟网（一起玩游戏/扫描开服/参数）", "扫一扫加好友", "加好友", "加群", "创建群聊", "群管理（改名/公告/模式/管理员）", "群成员（禁言/移出/转让群主）", "拉好友进群（勾选自己的好友）", "加节点", "探测节点在线", "我的二维码", "文件库（发送/保存到本机/打开）", "语音通话", "视频通话", "观看对方屏幕", "摄像头查看（全屏）", "通话/外部程序设置", "远控：生成邀请", "远控：连接与控制", "文件夹共享（我的共享/浏览对方文件夹）", "一次性邀请码", "安卓被控：开始共享本机屏幕", "安卓被控：停止共享", "修改昵称", "汇聚设置", "同步", "帮助", "刷新"};
+        String[] opts = {"联机与虚拟网（一起玩游戏/扫描开服/参数）", "扫一扫加好友", "加好友", "加群", "创建群聊", "群管理（改名/公告/模式/管理员）", "群成员（禁言/移出/转让群主）", "拉好友进群（勾选自己的好友）", "加节点", "探测节点在线", "我的二维码", "文件库（发送/保存到本机/打开）", "语音通话", "视频通话", "观看对方屏幕", "摄像头查看（全屏）", "通话/外部程序设置", "远控：生成邀请", "远控：连接与控制", "文件夹共享（我的共享/浏览对方文件夹）", "一次性邀请码", "安卓被控：开始共享本机屏幕", "安卓被控：停止共享", "修改昵称", "汇聚设置", "同步", "帮助", "刷新", "🔍 全局搜索聊天记录", "📅 日历日程", "🧩 小程序（WASM 沙箱）", "🌐 Matrix 联邦互通", "🧵 话题线程（查看 / 回复话题）", "⬇ 通话工具：检查 / 一键安装 FFmpeg"};
         new AlertDialog.Builder(this)
             .setTitle("FXQE 更多功能")
             .setItems(opts, (d, which) -> {
@@ -948,6 +948,12 @@ public class MainActivity extends Activity {
                     case 24: rendezvousDialog(); break;
                     case 25: doSync(); break;
                     case 26: helpDialog(); break;
+                    case 28: searchDialog(); break;
+                    case 29: calendarDialog(); break;
+                    case 30: miniappsDialog(); break;
+                    case 31: matrixDialog(); break;
+                    case 32: threadsDialog(); break;
+                    case 33: ffmpegDialog(); break;
                     default: lastSig = ""; refresh(); break;
                 }
             })
@@ -2655,6 +2661,254 @@ public class MainActivity extends Activity {
             .setMessage(help)
             .setPositiveButton("知道了", null)
             .show();
+    }
+
+    // ------------------------------------------------------------------
+    // 高级面板（与网页版 / Windows 完整功能面板同一水平线，全部原生控件）
+    // ------------------------------------------------------------------
+    private EditText fieldHint(String hint) { EditText e = new EditText(this); e.setHint(hint); return e; }
+    private EditText fieldVal(String hint, String value) { EditText e = new EditText(this); e.setHint(hint); e.setText(value == null ? "" : value); return e; }
+
+    /** 全局搜索：本机解密后按关键词搜索全部会话消息，点结果直接跳转到对应会话 */
+    private void searchDialog() {
+        final EditText q = fieldHint("输入关键词（全部好友/群聊消息，本机解密后搜索）");
+        new AlertDialog.Builder(this).setTitle("🔍 全局搜索聊天记录").setView(q)
+            .setPositiveButton("搜索", (d, w) -> {
+                String kw = q.getText().toString().trim();
+                if (kw.isEmpty()) return;
+                String ek; try { ek = URLEncoder.encode(kw, "UTF-8"); } catch (Throwable t) { ek = kw; }
+                toast("搜索中…");
+                api("GET", "/api/search?q=" + ek, null, r -> {
+                    if (r == null || !r.optBoolean("ok")) { toast("搜索失败：连不上本机服务"); return; }
+                    JSONArray items = r.optJSONArray("items");
+                    final int n = items == null ? 0 : items.length();
+                    if (n == 0) { toast("没有找到包含「" + kw + "」的消息"); return; }
+                    String[] labels = new String[n];
+                    for (int i = 0; i < n; i++) {
+                        JSONObject it = items.optJSONObject(i);
+                        labels[i] = "【" + jstr(it, "conv_name") + "】" + jstr(it, "sender_name") + "：" + jstr(it, "text");
+                    }
+                    new AlertDialog.Builder(this).setTitle("找到 " + n + " 条结果 · 点一条跳转到会话").setItems(labels, (dd, i) -> {
+                        JSONObject it = items.optJSONObject(i);
+                        if (it == null) return;
+                        conv = jstr(it, "conv"); lastChat = "";
+                        loadMessages(); toast("已切换到会话：" + jstr(it, "conv_name"));
+                    }).setNegativeButton("关闭", null).show();
+                });
+            }).setNegativeButton("取消", null).show();
+    }
+
+    /** 日历：列出全部日程，可新建、查看、删除 */
+    private void calendarDialog() {
+        api("GET", "/api/calendar", null, r -> {
+            JSONArray arr = r == null ? null : r.optJSONArray("items");
+            final JSONArray items = arr == null ? new JSONArray() : arr;
+            final int n = items.length();
+            String[] labels = new String[n + 1];
+            labels[0] = "＋ 新建日程";
+            for (int i = 0; i < n; i++) {
+                JSONObject e = items.optJSONObject(i);
+                String t = jstr(e, "time");
+                labels[i + 1] = "📅 " + jstr(e, "date") + (t.isEmpty() ? " 全天" : " " + t) + "  " + jstr(e, "title") + (jstr(e, "note").isEmpty() ? "" : "（" + jstr(e, "note") + "）");
+            }
+            new AlertDialog.Builder(this).setTitle("📅 日历日程（" + n + " 条）").setItems(labels, (d, i) -> {
+                if (i == 0) calendarAddDialog(); else calendarEventDetail(items.optJSONObject(i - 1));
+            }).setNegativeButton("关闭", null).show();
+        });
+    }
+    private void calendarAddDialog() {
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+        final EditText title = fieldHint("日程标题（必填）");
+        final EditText date = fieldHint("日期 YYYY-MM-DD（留空=今天）");
+        final EditText time = fieldHint("时间 HH:MM（留空=全天）");
+        final EditText note = fieldHint("备注（可空）");
+        box.addView(title); box.addView(date); box.addView(time); box.addView(note);
+        new AlertDialog.Builder(this).setTitle("新建日程").setView(box)
+            .setPositiveButton("保存", (d, w) -> {
+                String t = title.getText().toString().trim();
+                if (t.isEmpty()) { toast("标题不能为空"); return; }
+                String dt = date.getText().toString().trim();
+                if (dt.isEmpty()) dt = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
+                try {
+                    JSONObject b = new JSONObject();
+                    b.put("title", t); b.put("date", dt); b.put("time", time.getText().toString().trim()); b.put("note", note.getText().toString().trim());
+                    api("POST", "/api/calendar/add", b, rr -> {
+                        toast(rr != null && rr.optBoolean("ok") ? "已保存日程" : "保存失败：" + (rr == null ? "连不上服务" : jstr(rr, "error")));
+                        if (rr != null && rr.optBoolean("ok")) calendarDialog();
+                    });
+                } catch (Throwable x) {}
+            }).setNegativeButton("取消", null).show();
+    }
+    private void calendarEventDetail(JSONObject e) {
+        if (e == null) return;
+        String msg = jstr(e, "date") + (jstr(e, "time").isEmpty() ? " 全天" : " " + jstr(e, "time")) + "\n\n" + jstr(e, "note")
+            + (jstr(e, "conv").isEmpty() ? "" : "\n\n关联会话：" + jstr(e, "conv"));
+        new AlertDialog.Builder(this).setTitle("📅 " + jstr(e, "title")).setMessage(msg)
+            .setPositiveButton("删除", (d, w) -> {
+                try {
+                    JSONObject b = new JSONObject(); b.put("id", jstr(e, "id"));
+                    api("POST", "/api/calendar/remove", b, rr -> { toast("已删除日程"); calendarDialog(); });
+                } catch (Throwable x) {}
+            }).setNegativeButton("关闭", null).show();
+    }
+
+    /** 小程序中心：列出已安装小程序（标注是否含 WASM），可查看详情/权限、删除 */
+    private void miniappsDialog() {
+        api("GET", "/api/miniapps", null, r -> {
+            if (r == null || !r.optBoolean("ok")) { toast("读取小程序列表失败"); return; }
+            JSONArray arr = r.optJSONArray("apps");
+            final int n = arr == null ? 0 : arr.length();
+            if (n == 0) { toast("还没有小程序：可在电脑端完整功能面板导入，或调用 POST /api/miniapps/register"); }
+            String[] labels = new String[n + 1];
+            labels[0] = "ℹ 小程序说明（WASM 沙箱 / 谨慎运行提示）";
+            for (int i = 0; i < n; i++) {
+                JSONObject m = arr.optJSONObject(i);
+                labels[i + 1] = (m != null && m.optBoolean("has_wasm") ? "⚙ " : "🧩 ") + jstr(m, "name") + "  v" + jstr(m, "version") + (m != null && m.optBoolean("builtin") ? "（内置）" : "");
+            }
+            new AlertDialog.Builder(this).setTitle("🧩 小程序（" + n + " 个）").setItems(labels, (d, i) -> {
+                if (i == 0) {
+                    new AlertDialog.Builder(this).setTitle("小程序说明").setMessage(
+                        "FXQE 小程序对标微信小程序能力：中心管理、沙箱权限、本地存储、事件总线、页面渲染。\n\n"
+                        + "· WASM 高性能小程序：支持 Rust / C / C++ 编译的 .wasm 模块。\n"
+                        + "· 可执行 / 非 WASM 小程序运行前会弹出风险确认，请只运行信任来源的小程序。\n"
+                        + "· 安卓端可查看/管理已安装小程序；页面渲染类小程序建议在电脑端完整功能面板运行。").setPositiveButton("知道了", null).show();
+                    return;
+                }
+                JSONObject m = arr.optJSONObject(i - 1);
+                if (m == null) return;
+                String info = "ID：" + jstr(m, "id") + "\n版本：" + jstr(m, "version") + "\n作者：" + jstr(m, "author")
+                    + "\n描述：" + jstr(m, "description") + "\n入口：" + jstr(m, "entry")
+                    + "\n" + (m.optBoolean("has_wasm") ? "含 WASM 高性能模块" : "普通小程序") + "\n权限：" + m.optJSONArray("permissions");
+                new AlertDialog.Builder(this).setTitle("🧩 " + jstr(m, "name")).setMessage(info)
+                    .setPositiveButton("删除", (dd, ww) -> {
+                        try {
+                            JSONObject b = new JSONObject(); b.put("id", jstr(m, "id"));
+                            api("POST", "/api/miniapps/remove", b, rr -> toast(rr != null && rr.optBoolean("ok") ? "已删除小程序" : "删除失败"));
+                        } catch (Throwable x) {}
+                    }).setNegativeButton("关闭", null).show();
+            }).setNegativeButton("关闭", null).show();
+        });
+    }
+
+    /** Matrix 联邦互通：配置、测试、加入房间、发送、同步、查看历史、清空 */
+    private void matrixDialog() {
+        api("GET", "/api/matrix", null, cfg -> {
+            String[] opts = {"⚙ 配置 / 修改（Homeserver / Token / UserID / RoomID）", "🔌 测试连接（whoami）", "🚪 加入房间（#alias:server 或 !roomid）",
+                "✉ 发送消息到房间", "🔄 拉取新消息（sync）", "📜 查看历史消息", "🧹 清空 Matrix 配置"};
+            String sub = cfg == null ? "读取失败" : ("服务器：" + jstr(cfg, "homeserver") + "\n账号：" + jstr(cfg, "user_id") + "\n房间：" + jstr(cfg, "room_id") + "\nToken：" + (cfg.optBoolean("token_set") ? "已保存" : "未设置"));
+            new AlertDialog.Builder(this).setTitle("🌐 Matrix 联邦互通").setMessage(sub).setItems(opts, (d, which) -> {
+                if (which == 0) matrixConfigDialog(cfg);
+                else if (which == 1) api("POST", "/api/matrix/test", new JSONObject(), r -> toast(r != null && r.optBoolean("ok") ? ("连接正常，账号：" + jstr(r, "user_id")) : ("连接失败：" + (r == null ? "连不上服务" : jstr(r, "error")))));
+                else if (which == 2) matrixInputDialog("加入房间", "房间别名或 ID（如 #room:matrix.org）", txt -> {
+                    try { JSONObject b = new JSONObject(); b.put("room", txt); api("POST", "/api/matrix/join", b, r -> toast(r != null && r.optBoolean("ok") ? ("已加入：" + jstr(r, "room_id")) : ("加入失败：" + (r == null ? "连不上服务" : jstr(r, "error"))))); } catch (Throwable x) {}
+                });
+                else if (which == 3) matrixInputDialog("发送到房间", "消息内容（发到已配置房间）", txt -> {
+                    try { JSONObject b = new JSONObject(); b.put("room", cfg == null ? "" : jstr(cfg, "room_id")); b.put("text", txt); api("POST", "/api/matrix/send", b, r -> toast(r != null && r.optBoolean("ok") ? "已发送到 Matrix" : ("发送失败：" + (r == null ? "连不上服务" : jstr(r, "error"))))); } catch (Throwable x) {}
+                });
+                else if (which == 4) api("GET", "/api/matrix/sync", null, r -> {
+                    if (r == null || !r.optBoolean("ok")) { toast("同步失败：" + (r == null ? "连不上服务" : jstr(r, "error"))); return; }
+                    toast("Matrix 同步完成"); matrixHistoryDialog();
+                });
+                else if (which == 5) matrixHistoryDialog();
+                else if (which == 6) api("POST", "/api/matrix/clear", new JSONObject(), r -> toast(r != null && r.optBoolean("ok") ? "已清空 Matrix 配置与历史" : "清空失败"));
+            }).setNegativeButton("关闭", null).show();
+        });
+    }
+    private interface StrCb { void on(String s); }
+    private void matrixInputDialog(String title, String hint, StrCb cb) {
+        final EditText e = fieldHint(hint);
+        new AlertDialog.Builder(this).setTitle(title).setView(e)
+            .setPositiveButton("确定", (d, w) -> { String t = e.getText().toString(); if (!t.isEmpty()) cb.on(t); })
+            .setNegativeButton("取消", null).show();
+    }
+    private void matrixConfigDialog(JSONObject cfg) {
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+        final EditText hs = fieldVal("Homeserver，如 https://matrix.org", jstr(cfg, "homeserver"));
+        final EditText tk = fieldHint("Access Token（留空=保持原 Token）");
+        final EditText uid = fieldVal("UserID，如 @xhy:matrix.org", jstr(cfg, "user_id"));
+        final EditText rid = fieldVal("RoomID，如 !abc:matrix.org", jstr(cfg, "room_id"));
+        box.addView(hs); box.addView(tk); box.addView(uid); box.addView(rid);
+        new AlertDialog.Builder(this).setTitle("Matrix 配置").setView(box)
+            .setPositiveButton("保存", (d, w) -> {
+                try {
+                    JSONObject b = new JSONObject();
+                    b.put("homeserver", hs.getText().toString().trim()); b.put("token", tk.getText().toString().trim());
+                    b.put("user_id", uid.getText().toString().trim()); b.put("room_id", rid.getText().toString().trim());
+                    api("POST", "/api/matrix/config", b, r -> toast(r != null && r.optBoolean("ok") ? "Matrix 配置已保存" : ("保存失败：" + (r == null ? "连不上服务" : jstr(r, "error")))));
+                } catch (Throwable x) {}
+            }).setNegativeButton("取消", null).show();
+    }
+    private void matrixHistoryDialog() {
+        api("GET", "/api/matrix/history", null, r -> {
+            JSONArray arr = r == null ? null : r.optJSONArray("items");
+            if (arr == null || arr.length() == 0) { toast("Matrix 历史暂无消息"); return; }
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject m = arr.optJSONObject(i);
+                if (m == null) continue;
+                sb.append(jstr(m, "sender")).append("：").append(jstr(m, "text")).append("\n");
+            }
+            new AlertDialog.Builder(this).setTitle("🌐 Matrix 历史消息").setMessage(sb.toString()).setPositiveButton("关闭", null).show();
+        });
+    }
+
+    /** 话题线程：列出当前会话全部消息，点一条即可在该消息下回复（发到同一话题） */
+    private void threadsDialog() {
+        if (conv.isEmpty()) { toast("先在好友/群聊页打开一个会话，再进入话题线程"); return; }
+        String e; try { e = URLEncoder.encode(conv, "UTF-8"); } catch (Throwable t) { e = conv; }
+        api("GET", "/api/messages?conv=" + e, null, r -> {
+            if (r == null || !r.optBoolean("ok")) { toast("读取消息失败"); return; }
+            JSONArray arr = r.optJSONArray("messages");
+            final int n = arr == null ? 0 : arr.length();
+            if (n == 0) { toast("当前会话还没有消息"); return; }
+            final JSONArray msgs = arr;
+            String[] labels = new String[n];
+            for (int i = 0; i < n; i++) {
+                JSONObject m = msgs.optJSONObject(i);
+                String th = jstr(m, "thread");
+                String txt = jstr(m, "text");
+                if (txt.length() > 40) txt = txt.substring(0, 40) + "…";
+                labels[i] = (th.isEmpty() ? "💬 " : "↪ 话题回复 · ") + nameOf(jstr(m, "sender")) + "：" + txt;
+            }
+            new AlertDialog.Builder(this).setTitle("🧵 话题线程（点一条消息 = 在该消息下回复）").setItems(labels, (d, i) -> {
+                JSONObject m = msgs.optJSONObject(i);
+                if (m == null) return;
+                final String root = jstr(m, "uuid");
+                String txt = jstr(m, "text");
+                final EditText reply = fieldHint("回复这个话题：" + (txt.length() > 20 ? txt.substring(0, 20) + "…" : txt));
+                new AlertDialog.Builder(this).setTitle("🧵 回复话题").setView(reply)
+                    .setPositiveButton("发送", (dd, ww) -> {
+                        String rt = reply.getText().toString().trim();
+                        if (rt.isEmpty()) return;
+                        try {
+                            JSONObject b = new JSONObject(); b.put("conv", conv); b.put("text", rt); b.put("thread", root);
+                            api("POST", "/api/send", b, rr -> {
+                                if (rr != null && rr.optBoolean("ok")) { toast("已回复到话题"); lastChat = ""; loadMessages(); }
+                                else toast("发送失败：" + (rr == null ? "连不上服务" : jstr(rr, "error")));
+                            });
+                        } catch (Throwable x) {}
+                    }).setNegativeButton("取消", null).show();
+            }).setNegativeButton("关闭", null).show();
+        });
+    }
+
+    /** 通话工具 FFmpeg：检查本机/内置状态，一键下载安装 */
+    private void ffmpegDialog() {
+        api("GET", "/api/call/ffmpeg", null, r -> {
+            String msg; boolean ok = false;
+            if (r == null || !r.optBoolean("ok")) msg = "读取状态失败";
+            else {
+                ok = r.optBoolean("ffmpeg") && r.optBoolean("ffplay");
+                JSONObject ins = r.optJSONObject("install");
+                msg = (ok ? "✅ FFmpeg 已就绪" + (r.optBoolean("bundled") ? "（内置/已下载：" + jstr(r, "ffmpeg_path") + "）" : "（使用系统 FFmpeg）")
+                          : "⚠ 未找到 FFmpeg：语音/视频/看屏/摄像头需要它，点“一键安装”自动下载到本机数据目录（约 80~160MB）。")
+                    + (ins != null && !jstr(ins, "message").isEmpty() ? "\n\n" + jstr(ins, "message") : "");
+            }
+            AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("⬇ 通话工具 FFmpeg").setMessage(msg).setNegativeButton("关闭", null);
+            if (!ok) b.setPositiveButton("一键安装", (d, w) -> api("POST", "/api/call/ffmpeg/install", new JSONObject(), rr ->
+                toast(rr != null && rr.optBoolean("ok") ? "已开始下载安装 FFmpeg，完成后重新打开本页查看" : ("启动失败：" + (rr == null ? "连不上服务" : jstr(rr, "error"))))));
+            b.show();
+        });
     }
 
     @Override

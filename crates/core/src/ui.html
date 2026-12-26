@@ -692,7 +692,12 @@
     <div class="field"><label>播放命令（call_player，留空=默认 ffplay）</label><input id="setPlay" placeholder="留空使用内置默认"></div>
     <div class="field"><label>看屏采集命令（screen_capture）</label><input id="setScreen"></div>
     <div class="field"><label>摄像头采集命令（camera_capture，留空=默认摄像头；可用 FXQE_CAMERA 指定设备名）</label><input id="setCam" placeholder="留空使用内置默认"></div>
-    <div class="hint" style="margin:-4px 0 8px">语音/视频/看屏/摄像头都需要本机安装 FFmpeg（ffmpeg + ffplay）；视频/看屏/摄像头接通后自动全屏播放，按 Q 或 Esc 退出全屏。</div>
+    <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
+      <label style="margin:0">通话工具 FFmpeg（语音/视频/看屏/摄像头）</label>
+      <div id="ffStatus" class="hint" style="margin:4px 0">检查中…</div>
+      <button class="btn" type="button" onclick="installFfmpeg()">⬇ 一键安装 FFmpeg（自动下载到本软件数据目录）</button>
+      <div class="hint" style="margin-top:4px">已装好系统 FFmpeg 会自动复用；没有也能一键安装，无需手动配 PATH。视频/看屏/摄像头接通后自动全屏播放，按 Q 或 Esc 退出全屏。</div>
+    </div>
     <div class="field"><label>被控端输入注入命令（remote_input_cmd，留空=内置 Win/Linux）</label><input id="setRemote"></div>
     <div class="err" id="setErr"></div>
     <div class="row"><button class="btn primary" onclick="saveSettings()">保存设置</button><button class="btn" onclick="closeAll()">关闭</button></div>
@@ -2279,6 +2284,7 @@ async function openSettings(){
     $('setRemote').value = r.remote_input_cmd || '';
   }
   $('mSettings').classList.add('on');
+  loadFfmpegStatus();
   try{
     const lan = await api('/api/lan');
     if(lan && lan.ok){
@@ -2290,6 +2296,29 @@ async function openSettings(){
       state.lan = lan;
     }
   }catch(e){}
+}
+let ffPollTimer = null;
+async function loadFfmpegStatus(){
+  try{
+    const r = await api('/api/call/ffmpeg');
+    const el = $('ffStatus'); if(!el || !r || !r.ok) return;
+    const ins = r.install || {};
+    if(ins.running){ el.textContent = '⏳ ' + (ins.message || '正在安装 FFmpeg…'); el.style.color = 'var(--accent)'; if(!ffPollTimer) ffPollTimer = setInterval(()=>{ loadFfmpegStatus(); }, 1500); return; }
+    if(ffPollTimer){ clearInterval(ffPollTimer); ffPollTimer = null; }
+    if(r.ffmpeg && r.ffplay){
+      el.textContent = '✅ 已就绪' + (r.bundled ? ('（内置/已下载：' + (r.ffmpeg_path || '') + '）') : '（使用系统 FFmpeg）') + (ins.message ? ' · ' + ins.message : '');
+      el.style.color = '#33d69f';
+    } else {
+      el.textContent = '⚠ 未找到 FFmpeg' + (ins.message ? ' · ' + ins.message : '') + '，点下面按钮一键安装';
+      el.style.color = 'var(--warn, #ffb454)';
+    }
+  }catch(e){}
+}
+async function installFfmpeg(){
+  const el = $('ffStatus'); if(el){ el.textContent = '⏳ 正在开始下载…'; el.style.color = 'var(--accent)'; }
+  const r = await api('/api/call/ffmpeg/install', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  if(r && r.ok){ toast('已开始安装 FFmpeg，完成后会自动显示'); loadFfmpegStatus(); }
+  else toast((r && r.error) || '启动安装失败');
 }
 async function renameLanWeb(){
   $('setErr').textContent='';

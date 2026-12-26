@@ -1170,6 +1170,19 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             "ok": true, "camera": crate::call::camera_device(), "mic": crate::call::mic_device(),
             "ffmpeg": crate::call::check_cmd("ffmpeg").is_ok(),
         })),
+        // 通话工具（内置/已下载的 FFmpeg）：状态查询 + 一键安装
+        ("GET", "/api/call/ffmpeg") => {
+            let mut st = crate::call::tools_json();
+            let ins = crate::call::install_state_json();
+            if let Some(o) = st.as_object_mut() { o.insert("install".into(), ins); o.insert("ok".into(), serde_json::json!(true)); }
+            json_ok(stream, st);
+        }
+        ("POST", "/api/call/ffmpeg/install") => {
+            match crate::call::start_ffmpeg_install(home) {
+                Ok(()) => json_ok(stream, serde_json::json!({"ok": true, "started": true})),
+                Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": e})),
+            }
+        }
         ("POST", "/api/sync") => {
             let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
             let addr = jstr(Some(&v), "addr");
