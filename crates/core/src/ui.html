@@ -324,6 +324,7 @@
   .bubble.md span.md-quote{display:block;border-left:3px solid #9bb8dd;padding-left:8px;color:#6b7d96}
   .bubble.md a{color:#0b6fd8;text-decoration:underline}
   html[data-theme="dark"] .bubble.md a{color:#7ec0ff}
+  .chat.drop-hover::after{content:"松开鼠标即可发送文件";position:absolute;inset:8px;border:2px dashed var(--brand);border-radius:14px;background:rgba(24,166,255,.08);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;color:var(--brand);pointer-events:none;z-index:15}
   .bubble.md{position:relative}
   .bubble-copy{position:absolute;top:-11px;right:10px;display:none;font-size:11px;line-height:1;padding:4px 8px;border-radius:8px;border:1px solid #dbe4f0;background:#fff;color:#345;cursor:pointer;box-shadow:0 2px 8px rgba(20,40,80,.14);white-space:nowrap;z-index:2}
   .msg:hover .bubble-copy{display:block}
@@ -488,7 +489,7 @@
         </div>
         <div id="emojiBar"></div>
         <div class="composer-row">
-          <textarea id="input" placeholder="输入消息（支持 **加粗**、*斜体*、`代码`、```代码块```、[链接](https://…)、### 标题），Enter 发送，Shift+Enter 换行，Ctrl+Enter 也可发送" onkeydown="onKey(event)" oninput="autoGrowInput(this);saveDraft();updateSendState()"></textarea>
+          <textarea id="input" placeholder="输入消息（支持 **加粗**、*斜体*、`代码`、```代码块```、[链接](https://…)、### 标题），Enter 发送，Shift+Enter 换行，可粘贴截图或拖入文件直接发送" onkeydown="onKey(event)" oninput="autoGrowInput(this);saveDraft();updateSendState()"></textarea>
           <button class="btn primary send-btn" id="sendBtn" onclick="send()" disabled title="输入内容后发送（Enter）">发送</button>
         </div>
       </div>
@@ -1544,17 +1545,52 @@ function toggleEmoji(){
   b.style.display = b.style.display==='none' ? 'block' : 'none';
 }
 function addEmoji(e){ const i=$('input'); i.value += e; i.focus(); }
-async function onPickFile(el){
-  const f=el.files && el.files[0]; if(!f) return;
-  if(!state.conv){ toast('先选一个好友或群'); return }
+async function sendUploadFile(f){
+  if(!f) return false;
+  if(!state.conv){ toast('先选一个好友或群'); return false }
   toast('正在加密发送 '+f.name+' …');
   try{
     const buf=await f.arrayBuffer();
     const r=await fetch('/api/file/upload?conv='+encodeURIComponent(state.conv)+'&name='+encodeURIComponent(f.name),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:buf});
     const j=await r.json();
-    if(j.ok){ toast('已发送：'+(j.name||f.name)); await loadMessages() } else toast(j.error||'发送失败');
-  }catch(e){ toast('发送失败：'+e) }
+    if(j.ok){ toast('已发送：'+(j.name||f.name)); await loadMessages(); return true; }
+    toast(j.error||'发送失败'); return false;
+  }catch(e){ toast('发送失败：'+e); return false }
 }
+async function onPickFile(el){
+  const f=el.files && el.files[0]; if(!f) return;
+  await sendUploadFile(f); el.value='';
+}
+function pastedImageName(file){
+  const d=new Date(), p=n=>String(n).padStart(2,'0');
+  const ts=''+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
+  const ext=(file.type==='image/jpeg'?'jpg':(file.type==='image/gif'?'gif':(file.type==='image/webp'?'webp':(file.type==='image/bmp'?'bmp':'png'))));
+  return '粘贴图片-'+ts+'.'+ext;
+}
+document.addEventListener('paste', e=>{
+  const cd=e.clipboardData; if(!cd || !cd.items) return;
+  let img=null;
+  for(const it of cd.items){ if(it.kind==='file' && String(it.type||'').startsWith('image/')){ img=it.getAsFile(); break; } }
+  if(!img) return;
+  e.preventDefault();
+  if(!state.conv){ toast('先选一个好友或群，再粘贴图片'); return }
+  const f=new File([img], pastedImageName(img), {type:img.type||'image/png'});
+  sendUploadFile(f);
+});
+(function(){
+  const chat=document.querySelector('.chat'); if(!chat) return;
+  const hasFiles=e=>{ try{ return e.dataTransfer && Array.from(e.dataTransfer.types||[]).includes('Files'); }catch(_){ return false; } };
+  chat.addEventListener('dragenter', e=>{ if(hasFiles(e)){ e.preventDefault(); chat.classList.add('drop-hover'); } });
+  chat.addEventListener('dragover', e=>{ if(hasFiles(e)){ e.preventDefault(); e.dataTransfer.dropEffect='copy'; chat.classList.add('drop-hover'); } });
+  chat.addEventListener('dragleave', e=>{ if(!chat.contains(e.relatedTarget)) chat.classList.remove('drop-hover'); });
+  chat.addEventListener('drop', async e=>{
+    if(!hasFiles(e)) return;
+    e.preventDefault(); chat.classList.remove('drop-hover');
+    const files=Array.from(e.dataTransfer.files||[]); if(!files.length) return;
+    if(!state.conv){ toast('先选一个好友或群，再拖入文件'); return }
+    for(const f of files){ const ok=await sendUploadFile(f); if(!ok) break; }
+  });
+})();
 async function openExternal(name){
   const r=await api('/api/file/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
   if(!r.ok) toast(r.error||'外部打开失败（手机端请在聊天里点文件名，由系统关联应用打开）');
