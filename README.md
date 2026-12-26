@@ -3,16 +3,18 @@
 > [!TIP]
 > **在线下载 / 安装 / 帮助**
 > 🌐 下载安装页：**<https://mtp939.github.io/FXQE/>** ｜ 📥 已构建版本：**<https://github.com/MTP939/FXQE/releases/latest>** ｜ 📖 在线帮助：**<https://mtp939.github.io/FXQE/help.html>**
-> 想直接下： [Windows/Linux 便携包](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-pc.zip) · [Android APK](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-arm64.apk) · [全套包](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-all.zip) · [源码包](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-src.zip)
+> 想直接下： [Windows/Linux 便携包](https://github.com/MTP939/FXQE/releases/download/v3.1.0/FXQE-3.1.0-pc.zip) · [Android APK](https://github.com/MTP939/FXQE/releases/download/v3.1.0/FXQE-3.1.0-arm64.apk) · [全套包](https://github.com/MTP939/FXQE/releases/download/v3.1.0/FXQE-3.1.0-all.zip) · [源码包](https://github.com/MTP939/FXQE/releases/download/v3.1.0/FXQE-3.1.0-src.zip)
 
-[![Release](https://img.shields.io/badge/release-v2.3.1-4ea1ff)](https://github.com/MTP939/FXQE/releases/tag/v2.3.1)
+[![Release](https://img.shields.io/badge/release-v3.1.0-4ea1ff)](https://github.com/MTP939/FXQE/releases/tag/v3.1.0)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-33d69f)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android-9aa7b4)](#下载与安装)
 [![下载页](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%E5%AE%89%E8%A3%85%E9%A1%B5-mtp939.github.io%2FFXQE-ffb454)](https://mtp939.github.io/FXQE/)
 
 > 纯 Rust 核心 · 端到端加密 · 内置 EasyTier 虚拟局域网 · QQ 风格界面 · Windows / Linux / Android 三端
 >
-> 版本 **2.3.1** · 许可证 **AGPL-3.0**（见 `LICENSE`）· 第三方组件见 `NOTICE.md`
+> 版本 **3.1.0** · 许可证 **AGPL-3.0**（见 `LICENSE`）· 第三方组件见 `NOTICE.md`
+
+> **v3.1.0 更新摘要**：发送按钮空文本自动置灰、发送后正确刷新状态；文字消息气泡悬停「⧉ 复制文字」一键复制原文；下载页修正体积并附 `SHA256SUMS.txt` 校验值；Windows/Android 原生补齐搜索、日历、小程序、话题线程、Matrix 互通入口；FFmpeg 自动定位与一键安装；修复编译器警告并统一版本号到 3.1.0。
 
 FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务器，身份是本机生成的密钥对（32 位网络 ID），好友之间直接加密通信；跨公网加好友依靠汇聚服务器或虚拟局域网地址自动推导，双方同时在线即可互发消息、传文件、语音/视频/看屏/摄像头、远控和一起玩游戏联机。
 
@@ -26,11 +28,11 @@ FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows 11/10 x64 + Linux x64 | [FXQE-2.3.1-pc.zip](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-pc.zip) | 便携版，解压后双击 `FXQE.exe` 即用（无安装器、无控制台）；含 Linux 版 `FXQE-linux-x64` 与内置 EasyTier |
-| Android 8+ (arm64) | [FXQE-2.3.1-arm64.apk](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-arm64.apk) | 纯原生界面，内置 EasyTier 无 TUN 模式 |
-| 全套 | [FXQE-2.3.1-all.zip](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-all.zip) | 使用说明 + APK + PC 包 + 源码包 |
-| 源码 | [FXQE-2.3.1-src.zip](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-src.zip) | 纯净源码快照（等同于本仓库 `main` 分支） |
-| 手册 | [help.html](https://mtp939.github.io/FXQE/help.html) · [manual.md](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-manual.md) | 完整使用说明 |
+| Windows 11/10 x64 + Linux x64 | [FXQE-3.1.0-pc.zip](https://github.com/MTP939/FXQE/releases/download/v3.1.0/FXQE-3.1.0-pc.zip) | 便携版，解压后双击 `FXQE.exe` 即用（无安装器、无控制台）；含 Linux 版 `FXQE-linux-x64` 与内置 EasyTier |
+| Android 8+ (arm64) | [FXQE-3.1.0-arm64.apk](https://github.com/MTP939/FXQE/releases/download/v3.1.0/FXQE-3.1.0-arm64.apk) | 纯原生界面，内置 EasyTier 无 TUN 模式 |
+| 全套 | [FXQE-3.1.0-all.zip](https://github.com/MTP939/FXQE/releases/download/v3.1.0/FXQE-3.1.0-all.zip) | 使用说明 + APK + PC 包 + 源码包 |
+| 源码 | [FXQE-3.1.0-src.zip](https://github.com/MTP939/FXQE/releases/download/v3.1.0/FXQE-3.1.0-src.zip) | 纯净源码快照（等同于本仓库 `main` 分支） |
+| 手册 | [help.html](https://mtp939.github.io/FXQE/help.html) · [manual.md](https://github.com/MTP939/FXQE/releases/download/v3.1.0/FXQE-3.1.0-manual.md) | 完整使用说明 |
 
 **安装要点（Windows）**：完整解压 → 保持 `FXQE.exe`、`easytier\`、`easytier-linux\`、`Start-FXQE.cmd` 同目录 → 双击 `FXQE.exe` → 5 秒开发者信息卡 → 设置启动口令 → 按向导配置 EasyTier（可跳过）。首次开虚拟局域网时 UAC 选“是”。便携包不含 FFmpeg（仅语音/视频/看屏/摄像头需要）。
 
@@ -65,7 +67,7 @@ FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务
 - **WASM 高性能小程序**：支持 Rust / C / C++ 编译的 WASM 模块运行；内置可执行小程序执行前会给出谨慎运行提示与权限防护。
 - 非 WASM 原生小程序需要显式确认风险后才可运行。
 
-### 三端形态（2.3.1 起）
+### 三端形态（3.1.0 起）
 | 端 | 形态 | 说明 |
 | --- | --- | --- |
 | **Windows** | 原生 QQ 风格 GUI 窗口（便携版 `FXQE.exe`） | 双击即用、无控制台；设置/添加/修改/虚拟网/联机/通话/远控/群管理全部 GUI；网页版作为补齐搜索/小程序/日历/话题/Matrix 的同功能面板 |
@@ -110,7 +112,7 @@ fxqe doc --out 使用说明.html
 > CLI 与网页版共用同一核心库；`fxqe web` 等价于 `fxqe run`，网页端功能与 Windows 网页版一致。
 
 ### Android
-- 安装 `FXQE-2.3.1-arm64.apk`（arm64-v8a，Android 8+；内置 `libfxqe.so` 与 EasyTier arm64 可执行文件）。
+- 安装 `FXQE-3.1.0-arm64.apk`（arm64-v8a，Android 8+；内置 `libfxqe.so` 与 EasyTier arm64 可执行文件）。
 - 启动：开发者信息卡 5 秒 → 首次设置启动密码/之后输入密码 → 原生主界面。
 - 内置 EasyTier 启动时自动拉起（无 TUN 模式），首次启动同时配置启动密码与 EasyTier 参数。
 - 「更多」菜单包含：联机与虚拟网、扫码/加好友/加群、群管理/成员/拉好友、节点、文件库、语音/视频/看屏/摄像头、通话设置、远控邀请/连接、文件夹共享、一次性邀请码、**安卓被控：开始/停止共享本机屏幕**、昵称、汇聚、同步、帮助。
@@ -138,7 +140,7 @@ RUST_MIN_STACK=33554432 cargo test -p fxqe-core
 
 # Android（需 Android SDK、NDK、JDK 17；脚本会按需下载 ZXing 与 EasyTier arm64）
 bash packaging/android/build-apk.sh
-# 产物：dist/android/FXQE-2.3.1-arm64.apk
+# 产物：dist/android/FXQE-3.1.0-arm64.apk
 ```
 
 > 源码包/仓库不含 `target/`、`dist/`、APK、exe、EasyTier 二进制、数据库与身份私钥；运行 `cargo test` 或构建脚本时按需下载依赖。
@@ -191,7 +193,7 @@ p2p-im/
 
 ---
 
-## 六、能力说明（2.3.1 已实现）
+## 六、能力说明（3.1.0 已实现）
 
 - **三端能力同一水平线**：网页版、Windows 原生 QQ 风格窗口、Android 原生界面共用同一核心库与同一套 HTTP API。搜索、日历、话题线程、小程序（WASM 沙箱）、Matrix 联邦互通、语音/视频/看屏/摄像头、内置远控、共享文件夹挂载、虚拟局域网与一起玩游戏，三端都内置了原生入口。
   - Windows 原生窗口：左侧/「更多」菜单新增「🔍 全局搜索（原生）」「📅 日历日程（原生）」「🧩 小程序中心（原生）」「🧵 话题线程回复（原生）」「🌐 Matrix 联邦互通（原生）」，与完整功能面板（网页版）同源。

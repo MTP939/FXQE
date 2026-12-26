@@ -178,7 +178,7 @@
     .top-actions .btn{padding:4px 8px;font-size:12px}
   }
 
-  /* ===== 2.3.1 视觉升级（清新蓝紫 + 玻璃拟态） ===== */
+  /* ===== 3.1.0 视觉升级（清新蓝紫 + 玻璃拟态） ===== */
   :root{
     --brand:#2f7df6; --brand2:#5b9cff; --brand-soft:#e6f0ff; --ok:#19b26b; --bad:#f04a4a;
     --shadow:0 18px 50px rgba(20,45,95,.14); --ring:0 0 0 3px rgba(47,125,246,.16);
@@ -401,7 +401,7 @@
 </div>
 <div class="app" id="app">
   <div class="topbar">
-    <div class="brand"><div class="logo">FXQE</div><b>FXQE</b><span class="ver">QQ 风格 · 2.3.1</span></div>
+    <div class="brand"><div class="logo">FXQE</div><b>FXQE</b><span class="ver">QQ 风格 · 3.1.0</span></div>
     <div class="top-actions">
       <button class="btn primary" onclick="openAddFriend()">＋ 加好友</button>
       <button class="btn ghost" onclick="openSearch()" title="搜索聊天记录 / 好友 / 群">🔍 搜索</button>
@@ -2141,7 +2141,7 @@ window.addEventListener('message', async (ev)=>{
     state.appCallTimes.push(now);
     const done=(data)=>{ appLogsPush('OK', method+(method==='send_message'&&p.to?' → '+String(p.to).slice(0,24):'')); reply(true,data); };
     if(method==='toast'){ toast(String(p.text||'')); return done({}); }
-    if(method==='host_info'){ return done({app:'FXQE', version:'2.3.1', api_version:'2.1', sdk_version:'2.1.0', app_id:app.id, app_version:app.version||'1.0.0', theme:document.documentElement.getAttribute('data-theme')||'light', platform:isAndroidUA()?'android':'desktop', permissions:perms, domains:app.domains||[], page:state.appPage}); }
+    if(method==='host_info'){ return done({app:'FXQE', version:'3.1.0', api_version:'2.1', sdk_version:'2.1.0', app_id:app.id, app_version:app.version||'1.0.0', theme:document.documentElement.getAttribute('data-theme')||'light', platform:isAndroidUA()?'android':'desktop', permissions:perms, domains:app.domains||[], page:state.appPage}); }
     if(method==='theme'){ return done(document.documentElement.getAttribute('data-theme')||'light'); }
     if(method==='me'){ const me=await api('/api/me'); return done(me); }
     if(method==='friends'){ if(!perms.includes('chat.read')) throw new Error('缺少权限 chat.read'); const r=await api('/api/friends'); return done({friends:r.friends||[]}); }
@@ -2180,7 +2180,7 @@ window.addEventListener('message', async (ev)=>{
     if(method==='nav_title'){ state.appPageTitle=String(p.title||'').slice(0,40); renderAppToolbar(); return done({}); }
     if(method==='navigate'){ const r=appNavigate(String(p.mode||'navigateTo'), String(p.url||''), Number(p.delta)||1); return done(r); }
     if(method==='route_info'){ return done({page:state.appPage||app.entry||'index.html', pages:(state.appStack&&state.appStack.length?state.appStack:[app.entry||'index.html']).slice()}); }
-    if(method==='system_info'){ return done({platform:isAndroidUA()?'android':'desktop', system:isAndroidUA()?'Android':'Desktop', windowWidth:window.innerWidth, windowHeight:window.innerHeight, screenWidth:screen.width, screenHeight:screen.height, pixelRatio:window.devicePixelRatio||1, language:navigator.language||'zh-CN', theme:document.documentElement.getAttribute('data-theme')||'light', SDKVersion:'2.0.0', hostVersion:'2.3.1', appId:app.id, appVersion:app.version||'1.0.0'}); }
+    if(method==='system_info'){ return done({platform:isAndroidUA()?'android':'desktop', system:isAndroidUA()?'Android':'Desktop', windowWidth:window.innerWidth, windowHeight:window.innerHeight, screenWidth:screen.width, screenHeight:screen.height, pixelRatio:window.devicePixelRatio||1, language:navigator.language||'zh-CN', theme:document.documentElement.getAttribute('data-theme')||'light', SDKVersion:'2.0.0', hostVersion:'3.1.0', appId:app.id, appVersion:app.version||'1.0.0'}); }
     if(method==='ui_preview'){ const urls=Array.isArray(p.urls)?p.urls.map(x=>String(x)).filter(Boolean):[]; if(!urls.length) throw new Error('urls 不能为空'); fxUiPreview(urls, String(p.current||'')); return done({}); }
     if(method==='clipboard_set'){ if(!perms.includes('clipboard')) throw new Error('缺少权限 clipboard'); const text=String(p.data==null?'':p.data); let ok=false; try{ if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); ok=true; } }catch(e){} if(!ok){ const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.left='-9999px'; document.body.appendChild(ta); ta.select(); try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); } if(!ok){ const r=await api('/api/clipboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})}); if(!r.ok) throw new Error(r.error||'写入剪贴板失败'); } return done({}); }
     if(method==='clipboard_get'){ if(!perms.includes('clipboard')) throw new Error('缺少权限 clipboard'); let text=''; let ok=false; if(navigator.clipboard&&navigator.clipboard.readText){ try{ text=await navigator.clipboard.readText(); ok=true; }catch(e){} } if(!ok){ const r=await api('/api/clipboard'); if(r.ok){ text=r.text||''; ok=true; } else throw new Error(r.error||'读取剪贴板失败'); } return done({data:String(text||'')}); }
@@ -2506,7 +2506,7 @@ async function runRulePreview(){
   out+='\n保存后会随群元数据签名，自动分发给所有成员，各端本地执行。';
   box.textContent=out;
 }
-// ===== 2.3.1 文件传输保存 / 文件夹共享 =====
+// ===== 3.1.0 文件传输保存 / 文件夹共享 =====
 function fileUrl(name){ return '/api/file/get?name='+encodeURIComponent(name) }
 function anchorDownload(name, orig){
   const a=document.createElement('a'); a.href=fileUrl(name); a.download=orig||name; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),1000);

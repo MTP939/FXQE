@@ -2977,7 +2977,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             store.log("info", "remote_end_ui", &format!("{sid} sent={sent}"));
             json_ok(stream, serde_json::json!({"ok": true, "sent": sent, "session": sid}));
         }
-        // ---------------- 2.3.1 文件夹共享（远控对方文件夹） ----------------
+        // ---------------- 3.1.0 文件夹共享（远控对方文件夹） ----------------
         ("GET", "/api/shares") => {
             let list: Vec<serde_json::Value> = store.shares().into_iter().map(|(sid, path, name, mode, allowed, ts)| {
                 let allowed_v: serde_json::Value = serde_json::from_str(&allowed).unwrap_or_else(|_| serde_json::json!([]));
@@ -3072,7 +3072,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": e})),
             }
         }
-        // ---------------- 2.3.1 共享文件夹挂载到本地 ----------------
+        // ---------------- 3.1.0 共享文件夹挂载到本地 ----------------
         ("GET", "/api/mounts") => {
             let list: Vec<serde_json::Value> = crate::mount::load(home).iter().map(crate::mount::view).collect();
             json_ok(stream, serde_json::json!({"ok": true, "mounts": list, "root": crate::mount::default_root(home).to_string_lossy()}));
