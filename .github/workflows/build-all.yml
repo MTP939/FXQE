@@ -1,0 +1,35 @@
+name: build-all
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  desktop:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            artifact: fxqe.exe
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            artifact: fxqe
+          - os: macos-14
+            target: aarch64-apple-darwin
+            artifact: fxqe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build
+        run: cargo build --release -p fxqe --target ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fxqe-${{ matrix.os }}
+          path: target/${{ matrix.target }}/release/${{ matrix.artifact }}
+
+  # Android / iOS 需要 SDK、NDK、Xcode 与开发者账号，见 packaging/android、packaging/ios。
