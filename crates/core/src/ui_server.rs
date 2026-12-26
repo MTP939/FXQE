@@ -303,10 +303,12 @@ fn try_join(
     // 告诉群主「我该用哪个地址被找到」。不给的话群主只能记住这次连接的临时端口，
     // 以后禁言、广播都发不到我。
     let hint = store.config_get("listen_addr").unwrap_or_default();
+    // gid 也可能是纯数字群号：同时带上 number，群主端优先按群 ID 找，找不到再按群号找
+    let num = if valid_group_number(gid) { gid } else { "" };
     session
         .send_value(&crate::proto::frame(
             "group_join",
-            serde_json::json!({"group": gid, "addr_hint": hint, "wp": crate::simplex::wrap_public_hex(id)}),
+            serde_json::json!({"group": gid, "number": num, "addr_hint": hint, "wp": crate::simplex::wrap_public_hex(id)}),
         ))
         .ok()?;
     for _ in 0..3 {
@@ -511,9 +513,65 @@ fn clear_offline_dial_failed(peer_id: &str) {
 
 /// 把单聊消息先存到本地待同步队列：消息状态 pending，对方离线也能发；
 /// 之后由后台自动同步（sync_push）在双方同时在线时送达，送达后状态改为 delivered。
-/// 字体标识清洗：只允许字母数字、-、_，最多 24 字符，避免注入任意 CSS/超长内容
+/// 字体标识清洗：只允许字母数字、-、_（内置 key / sys_<base64url> / ext_<id>），最多 120 字符
 fn clean_font(s: &str) -> String {
-    s.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(24).collect()
+    s.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(120).collect()
+}
+
+/// 群号：5-12 位纯数字、不以 0 开头
+fn valid_group_number(s: &str) -> bool {
+    let n = s.trim().len();
+    (5..=12).contains(&n) && s.trim().chars().all(|c| c.is_ascii_digit()) && !s.trim().starts_with('0')
+}
+fn group_numbers(store: &Store, except_gid: &str) -> Vec<String> {
+    store
+        .groups()
+        .into_iter()
+        .filter(|g| g.id != except_gid)
+        .filter_map(|g| serde_json::from_str::<crate::group::GroupMeta>(&g.meta_json).ok())
+        .map(|m| m.number)
+        .filter(|n| !n.is_empty())
+        .collect()
+}
+fn gen_group_number(store: &Store, except_gid: &str) -> String {
+    let used = group_numbers(store, except_gid);
+    for _ in 0..500 {
+        let n = 100_000_000u64 + (rand::random::<u32>() as u64 % 900_000_000u64);
+        let s = n.to_string();
+        if !used.contains(&s) {
+            return s;
+        }
+    }
+    let n = 100_000_000u64 + (crate::now() as u64 % 900_000_000u64);
+    n.to_string()
+}
+
+// ===== 3.2.0 外部字体文件（本机数据目录 fonts/，前端用 FontFace 加载） =====
+fn fonts_dir(home: &std::path::Path) -> std::path::PathBuf {
+    home.join("fonts")
+}
+fn clean_font_id(s: &str) -> String {
+    s.chars().filter(|c| c.is_ascii_alphanumeric()).take(24).collect()
+}
+fn fonts_list(home: &std::path::Path) -> Vec<serde_json::Value> {
+    let mut out = Vec::new();
+    let Ok(rd) = std::fs::read_dir(fonts_dir(home)) else { return out };
+    for ent in rd.flatten() {
+        let p = ent.path();
+        if p.extension().and_then(|x| x.to_str()) != Some("json") {
+            continue;
+        }
+        let Ok(txt) = std::fs::read_to_string(&p) else { continue };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt) else { continue };
+        let id = v.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let ext = v.get("ext").and_then(|x| x.as_str()).unwrap_or("ttf").to_string();
+        if id.is_empty() || !fonts_dir(home).join(format!("{id}.{ext}")).is_file() {
+            continue;
+        }
+        out.push(v);
+    }
+    out.sort_by_key(|v| v.get("ts").and_then(|x| x.as_i64()).unwrap_or(0));
+    out
 }
 
 fn queue_friend_message(
@@ -1300,6 +1358,21 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             } else {
                 gid
             };
+            // 群号（QQ 式群账号）：可自填 5-12 位数字，留空自动生成 9 位数字
+            let want_number = jstr(Some(&v), "number").trim().to_string();
+            let number = if want_number.is_empty() {
+                gen_group_number(&store, &gid)
+            } else {
+                if !valid_group_number(&want_number) {
+                    json_ok(stream, serde_json::json!({"ok": false, "error": "群号只能是 5-12 位数字，且不能以 0 开头"}));
+                    return;
+                }
+                if group_numbers(&store, &gid).contains(&want_number) {
+                    json_ok(stream, serde_json::json!({"ok": false, "error": "这个群号已被本机另一个群使用，换一个"}));
+                    return;
+                }
+                want_number
+            };
             let name = if name.is_empty() {
                 format!("群 {}", &gid[gid.len().saturating_sub(4)..])
             } else {
@@ -1322,7 +1395,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 sensitive_words: vec![],
                 revoke_clock: "member_delivery".into(),
                 admin_editable: vec!["name".into(), "notice".into(), "rules".into()],
-                notice: String::new(), rules: Default::default(),
+                notice: String::new(), rules: Default::default(), number: number.clone(),
             };
             let signature = id.sign_canonical(&meta);
             store
@@ -1355,7 +1428,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             crate::simplex::distribute_group_key(&store, id, &gid);
             store.log("info", "group_create_ui", &format!("{gid} v{version}"));
             json_ok(stream, serde_json::json!({
-                "ok": true, "id": gid, "name": name, "version": version, "mode": mode,
+                "ok": true, "id": gid, "number": number, "name": name, "version": version, "mode": mode,
                 "qr": format!("fxqe://group/{gid}?addr={my_addr}")
             }));
         }
@@ -1521,6 +1594,85 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 Some(b) => respond(stream, "200 OK", "image/bmp", &b),
                 None => respond(stream, "404 Not Found", "text/plain; charset=utf-8", "还没有设置头像".as_bytes()),
             }
+        }
+        // ===== 3.2.0 外部字体文件导入（存本机数据目录 fonts/，不发给对方） =====
+        ("GET", "/api/fonts") => {
+            json_ok(stream, serde_json::json!({"ok": true, "fonts": fonts_list(home)}));
+        }
+        ("POST", "/api/fonts/upload") => {
+            let raw_name = query
+                .split('&')
+                .find_map(|kv| kv.strip_prefix("name="))
+                .map(url_decode)
+                .unwrap_or_default();
+            let raw_name = raw_name.replace(['/', '\\', ':'], "_");
+            let ext = raw_name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+            if !["ttf", "otf", "woff", "woff2"].contains(&ext.as_str()) {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "只支持导入 .ttf / .otf / .woff / .woff2 字体文件"}));
+                return;
+            }
+            if body.is_empty() || body.len() < 256 {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "字体文件是空的或已损坏"}));
+                return;
+            }
+            if body.len() > 24 * 1024 * 1024 {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "字体文件超过 24MB，太大了，换一个小一点的字体"}));
+                return;
+            }
+            let mut disp: String = raw_name.chars().take(60).collect();
+            if disp.is_empty() { disp = "导入字体".into(); }
+            let id = format!("f{:08x}", rand::random::<u32>());
+            let dir = fonts_dir(&home);
+            if std::fs::create_dir_all(&dir).is_err() {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "无法创建字体目录"}));
+                return;
+            }
+            let file_name = format!("{id}.{ext}");
+            if let Err(e) = std::fs::write(dir.join(&file_name), &body) {
+                json_ok(stream, serde_json::json!({"ok": false, "error": format!("保存字体失败：{e}")}));
+                return;
+            }
+            let meta = serde_json::json!({
+                "id": id, "name": disp, "ext": ext, "file": file_name,
+                "size": body.len(), "ts": crate::now()
+            });
+            let _ = std::fs::write(dir.join(format!("{id}.json")), meta.to_string());
+            store.log("info", "font_import", &format!("{id} {}KB {disp}", body.len() / 1024));
+            json_ok(stream, serde_json::json!({"ok": true, "font": meta}));
+        }
+        ("GET", "/api/fonts/file") => {
+            let qv = |k: &str| query.split('&').find_map(|kv| kv.strip_prefix(&format!("{k}="))).map(url_decode).unwrap_or_default();
+            let id = clean_font_id(&qv("id"));
+            let hit = fonts_list(&home).into_iter().find(|v| v.get("id").and_then(|x| x.as_str()) == Some(id.as_str()));
+            let Some(v) = hit else {
+                respond(stream, "404 Not Found", "text/plain; charset=utf-8", "字体不存在".as_bytes());
+                return;
+            };
+            let ext = v.get("ext").and_then(|x| x.as_str()).unwrap_or("ttf");
+            let mime = match ext {
+                "otf" => "font/otf",
+                "woff" => "font/woff",
+                "woff2" => "font/woff2",
+                _ => "font/ttf",
+            };
+            match std::fs::read(fonts_dir(&home).join(format!("{id}.{ext}"))) {
+                Ok(data) => respond(stream, "200 OK", mime, &data),
+                Err(_) => respond(stream, "404 Not Found", "text/plain; charset=utf-8", "字体文件丢失".as_bytes()),
+            }
+        }
+        ("POST", "/api/fonts/delete") => {
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            let id = clean_font_id(&jstr(Some(&v), "id"));
+            if id.is_empty() {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "缺少字体 ID"}));
+                return;
+            }
+            let dir = fonts_dir(&home);
+            for ext in ["ttf", "otf", "woff", "woff2", "json"] {
+                let _ = std::fs::remove_file(dir.join(format!("{id}.{ext}")));
+            }
+            store.log("info", "font_delete", &id);
+            json_ok(stream, serde_json::json!({"ok": true}));
         }
         ("POST", "/api/invite/create") => {
             // 一次性邀请码（SimpleX 式）：对方凭邀请码加我，不必先知道/暴露我的永久网络 ID
@@ -2126,7 +2278,8 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                     let rules_summary = rules_j.get("summary").and_then(|x| x.as_str()).unwrap_or("").to_string();
                     let rules_notes = rules_j.get("notes").cloned().unwrap_or_else(|| json!([]));
                     serde_json::json!({
-                        "id": g.id, "name": g.name, "version": g.version, "mode": g.mode,
+                        "id": g.id, "number": meta.as_ref().map(|m| m.number.clone()).unwrap_or_default(),
+                        "name": g.name, "version": g.version, "mode": g.mode,
                         "members": store.members(&g.id).len(),
                         "owner": mine, "short": g.id.chars().take(8).collect::<String>(),
                         "notice": meta.as_ref().map(|m| m.notice.clone()).unwrap_or_default(),
@@ -2301,12 +2454,28 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 }
             }
             if gid.is_empty() {
-                json_ok(stream, serde_json::json!({"ok": false, "error": "填群 ID 或粘贴群二维码内容"}));
+                json_ok(stream, serde_json::json!({"ok": false, "error": "填群号、群 ID 或粘贴群二维码内容"}));
                 return;
             }
-            // 已经在这个群里了就直接说一声
-            if store.groups().iter().any(|g| g.id == gid) && !addr.is_empty() {
-                // 走一遍仍然没坏处（顺便补齐成员表），继续
+            // 纯数字群号：先看本机是否已经在群里（或本机就是群主）
+            if valid_group_number(gid) {
+                let local_hit = store.groups().into_iter().find(|g| {
+                    g.id == gid
+                        || serde_json::from_str::<crate::group::GroupMeta>(&g.meta_json)
+                            .map(|m| m.number == gid)
+                            .unwrap_or(false)
+                });
+                if let Some(g) = local_hit {
+                    let name = g.name.clone().unwrap_or_default();
+                    let num = serde_json::from_str::<crate::group::GroupMeta>(&g.meta_json)
+                        .map(|m| m.number)
+                        .unwrap_or_default();
+                    json_ok(stream, serde_json::json!({
+                        "ok": true, "already": true, "id": g.id, "number": num, "name": name,
+                        "note": "你已经在群里了，已直接打开"
+                    }));
+                    return;
+                }
             }
             let addr = match resolve_addr(&store, home, &addr) {
                 Some(a) => a,
@@ -2316,34 +2485,39 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                     for c in store.contacts().unwrap_or_default() {
                         let Some(a) = c.addr.filter(|a| !a.trim().is_empty()) else { continue };
                         if let Some((meta, members)) = try_join(&store, &a, id, &gid) {
-                            store_group(&store, id, &meta, &members);
-                            hit = Some((c.peer_id, a));
+                            hit = Some((c.peer_id, a, meta, members));
                             break;
                         }
                     }
                     match hit {
-                        Some((_, a)) => addr = a,
+                        Some((_, a, meta, members)) => {
+                            let real_id = meta.get("meta").and_then(|m| m.get("id")).and_then(|x| x.as_str()).unwrap_or("").to_string();
+                            let name = store_group(&store, id, &meta, &members);
+                            json_ok(stream, serde_json::json!({
+                                "ok": true, "id": real_id, "name": name, "addr": a,
+                                "members": members.len(),
+                                "note": "已通过已知联系人拿到群信息"
+                            }));
+                            return;
+                        }
                         None => {
                             json_ok(stream, serde_json::json!({
                                 "ok": false,
-                                "error": "不知道这个群在哪台机器上：填群主地址 ip:端口，或扫群二维码（自带地址）"
+                                "error": "不知道这个群在哪台机器上：填群主地址 ip:端口，或扫群二维码（自带地址）；也可以把群号+群主地址一起填上"
                             }));
                             return;
                         }
                     }
-                    json_ok(stream, serde_json::json!({
-                        "ok": true, "id": gid,
-                        "note": "已通过已知联系人拿到群信息"
-                    }));
-                    return;
                 }
             };
             match try_join(&store, &addr, id, &gid) {
                 Some((meta, members)) => {
+                    let real_id = meta.get("meta").and_then(|m| m.get("id")).and_then(|x| x.as_str()).unwrap_or("").to_string();
+                    let real_id = if real_id.is_empty() { gid.to_string() } else { real_id };
                     let name = store_group(&store, id, &meta, &members);
-                    store.log("info", "group_join_ui", &format!("{gid} @ {addr}"));
+                    store.log("info", "group_join_ui", &format!("{real_id} @ {addr}"));
                     json_ok(stream, serde_json::json!({
-                        "ok": true, "id": gid, "name": name, "addr": addr,
+                        "ok": true, "id": real_id, "name": name, "addr": addr,
                         "members": members.len()
                     }));
                 }
@@ -2389,7 +2563,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                     id: g.id.clone(), name: g.name.clone().unwrap_or_default(), owner: g.owner_pub.clone(),
                     version: g.version, ts: g.ts, mode: g.mode.clone(), admins: vec![],
                     sensitive_words: vec![], revoke_clock: "member_delivery".into(), admin_editable: vec![],
-                    notice: String::new(), rules: Default::default(),
+                    notice: String::new(), rules: Default::default(), number: String::new(),
                 });
             if !crate::group::can_mute(&meta, &id.public_hex()) {
                 json_ok(stream, serde_json::json!({"ok": false, "error": "只有群主或管理员能禁言"}));
@@ -2445,7 +2619,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             let mut meta: crate::group::GroupMeta = serde_json::from_str(&g.meta_json).unwrap_or_else(|_| crate::group::GroupMeta {
                 id: g.id.clone(), name: g.name.clone().unwrap_or_default(), owner: g.owner_pub.clone(),
                 version: g.version, ts: g.ts, mode: g.mode.clone(), admins: vec![],
-                sensitive_words: vec![], revoke_clock: "member_delivery".into(), admin_editable: vec!["name".into(), "notice".into(), "rules".into()], notice: String::new(), rules: Default::default(),
+                sensitive_words: vec![], revoke_clock: "member_delivery".into(), admin_editable: vec!["name".into(), "notice".into(), "rules".into()], notice: String::new(), rules: Default::default(), number: String::new(),
             });
             let mypub = id.public_hex();
             let is_owner = meta.owner == mypub;
@@ -2504,6 +2678,24 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                     meta.mode = m.to_string(); changed.push("mode");
                 }
             }
+            if let Some(x) = v.get("number").and_then(|x| x.as_str()) {
+                let x = x.trim();
+                if x != meta.number {
+                    if !is_owner {
+                        json_ok(stream, serde_json::json!({"ok": false, "error": "改群号需要群主操作"}));
+                        return;
+                    }
+                    if !valid_group_number(x) {
+                        json_ok(stream, serde_json::json!({"ok": false, "error": "群号只能是 5-12 位数字，且不能以 0 开头"}));
+                        return;
+                    }
+                    if group_numbers(&store, &gid).contains(&x.to_string()) {
+                        json_ok(stream, serde_json::json!({"ok": false, "error": "这个群号已被本机另一个群使用，换一个"}));
+                        return;
+                    }
+                    meta.number = x.to_string(); changed.push("number");
+                }
+            }
             if let Some(arr) = v.get("admins").and_then(|x| x.as_array()) {
                 if !is_owner { json_ok(stream, serde_json::json!({"ok": false, "error": "改管理员需要群主操作"})); return; }
                 let members = store.members(&gid);
@@ -2547,7 +2739,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             store.log("info", "group_update_ui", &format!("{gid} v{} changed={:?}", meta.version, changed));
             let rules_compiled = crate::group_rules::compile(&meta.rules);
             json_ok(stream, serde_json::json!({"ok": true, "version": meta.version, "changed": changed, "notified": sent,
-                "name": meta.name, "notice": meta.notice, "mode": meta.mode, "admins": meta.admins,
+                "name": meta.name, "number": meta.number, "notice": meta.notice, "mode": meta.mode, "admins": meta.admins,
                 "rules": meta.rules.text, "custom_rules": meta.rules.custom,
                 "rules_summary": rules_compiled.summary(), "rules_notes": rules_compiled.notes}));
         }
@@ -2574,7 +2766,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             let meta: crate::group::GroupMeta = serde_json::from_str(&g.meta_json).unwrap_or_else(|_| crate::group::GroupMeta {
                 id: g.id.clone(), name: g.name.clone().unwrap_or_default(), owner: g.owner_pub.clone(),
                 version: g.version, ts: g.ts, mode: g.mode.clone(), admins: vec![],
-                sensitive_words: vec![], revoke_clock: "member_delivery".into(), admin_editable: vec![], notice: String::new(), rules: Default::default(),
+                sensitive_words: vec![], revoke_clock: "member_delivery".into(), admin_editable: vec![], notice: String::new(), rules: Default::default(), number: String::new(),
             });
             if !crate::group::can_mute(&meta, &id.public_hex()) {
                 json_ok(stream, serde_json::json!({"ok": false, "error": "只有群主或管理员能移出成员"}));
@@ -2614,7 +2806,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             let mut meta: crate::group::GroupMeta = serde_json::from_str(&g.meta_json).unwrap_or_else(|_| crate::group::GroupMeta {
                 id: g.id.clone(), name: g.name.clone().unwrap_or_default(), owner: g.owner_pub.clone(),
                 version: g.version, ts: g.ts, mode: g.mode.clone(), admins: vec![],
-                sensitive_words: vec![], revoke_clock: "member_delivery".into(), admin_editable: vec![], notice: String::new(), rules: Default::default(),
+                sensitive_words: vec![], revoke_clock: "member_delivery".into(), admin_editable: vec![], notice: String::new(), rules: Default::default(), number: String::new(),
             });
             if meta.owner != id.public_hex() {
                 json_ok(stream, serde_json::json!({"ok": false, "error": "只有群主能转让群主"}));
@@ -2986,7 +3178,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             store.log("info", "remote_end_ui", &format!("{sid} sent={sent}"));
             json_ok(stream, serde_json::json!({"ok": true, "sent": sent, "session": sid}));
         }
-        // ---------------- 3.1.2 文件夹共享（远控对方文件夹） ----------------
+        // ---------------- 3.2.0 文件夹共享（远控对方文件夹） ----------------
         ("GET", "/api/shares") => {
             let list: Vec<serde_json::Value> = store.shares().into_iter().map(|(sid, path, name, mode, allowed, ts)| {
                 let allowed_v: serde_json::Value = serde_json::from_str(&allowed).unwrap_or_else(|_| serde_json::json!([]));
@@ -3081,7 +3273,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": e})),
             }
         }
-        // ---------------- 3.1.2 共享文件夹挂载到本地 ----------------
+        // ---------------- 3.2.0 共享文件夹挂载到本地 ----------------
         ("GET", "/api/mounts") => {
             let list: Vec<serde_json::Value> = crate::mount::load(home).iter().map(crate::mount::view).collect();
             json_ok(stream, serde_json::json!({"ok": true, "mounts": list, "root": crate::mount::default_root(home).to_string_lossy()}));

@@ -1729,6 +1729,22 @@ fn cmd_group(args: &[String]) {
                 .find(|g| g.id == gid)
                 .map(|g| g.version + 1)
                 .unwrap_or(1);
+            let existing: Vec<String> = store
+                .groups()
+                .into_iter()
+                .filter(|g| g.id != gid)
+                .filter_map(|g| serde_json::from_str::<fxqe_core::group::GroupMeta>(&g.meta_json).ok())
+                .map(|m| m.number)
+                .filter(|n| !n.is_empty())
+                .collect();
+            let number = arg_value(args, "--number").unwrap_or_else(|| {
+                loop {
+                    let n = (100_000_000u64 + (rand::random::<u32>() as u64 % 900_000_000u64)).to_string();
+                    if !existing.contains(&n) {
+                        break n;
+                    }
+                }
+            });
             let meta = fxqe_core::group::GroupMeta {
                 id: gid.clone(),
                 name: name.clone(),
@@ -1740,7 +1756,7 @@ fn cmd_group(args: &[String]) {
                 sensitive_words: vec![],
                 revoke_clock: "member_delivery".into(),
                 admin_editable: vec!["name".into(), "notice".into(), "rules".into()],
-                notice: String::new(), rules: Default::default(),
+                notice: String::new(), rules: Default::default(), number: number.clone(),
             };
             let signature = id.sign_canonical(&meta);
             let meta_json = serde_json::to_string(&meta).unwrap();
@@ -1759,7 +1775,7 @@ fn cmd_group(args: &[String]) {
                 })
                 .ok();
             store.log("info", "group_create", &format!("{gid} v{version} mode{mode}"));
-            println!("群已创建：{gid} {name} v{version} mode={mode}");
+            println!("群已创建：{gid} {name} v{version} mode={mode} 群号={number}");
         }
         "list" => {
             let id = load_identity(args);

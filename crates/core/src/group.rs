@@ -27,6 +27,9 @@ pub struct GroupMeta {
     /// 群规则（自然语言原文 + 自定义规则；随签名元数据分发，成员本地解释并执行）
     #[serde(default)]
     pub rules: crate::group_rules::GroupRules,
+    /// 群号（QQ 式数字群账号，5-12 位数字；旧群/旧客户端缺省为空串，签名兼容）
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub number: String,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -152,6 +155,7 @@ mod tests {
             admin_editable: vec!["name".into()],
             notice: String::new(),
             rules: Default::default(),
+            number: String::new(),
         }
     }
 
@@ -194,6 +198,7 @@ mod permission_tests {
             admin_editable: vec!["name".into()],
             notice: String::new(),
             rules: Default::default(),
+            number: String::new(),
         }
     }
 
@@ -360,5 +365,54 @@ impl KickOrder {
     pub fn verify_with(&self, public_hex: &str) -> bool {
         let Ok(pk) = hex::decode(public_hex) else { return false };
         verify_canonical(&pk, &KickBody { group_id: &self.group_id, target: &self.target, signer: &self.signer, ts: self.ts }, &self.signature)
+    }
+}
+
+#[cfg(test)]
+mod number_tests {
+    use super::*;
+    use crate::identity::Identity;
+
+    fn owner_meta(owner: &Identity, number: &str) -> GroupMeta {
+        GroupMeta {
+            id: "g-12345678".into(),
+            name: "测试群".into(),
+            owner: owner.public_hex(),
+            version: 1,
+            ts: 100,
+            mode: "A".into(),
+            admins: vec![],
+            sensitive_words: vec![],
+            revoke_clock: "member_delivery".into(),
+            admin_editable: vec!["name".into(), "notice".into(), "rules".into()],
+            notice: String::new(),
+            rules: Default::default(),
+            number: number.into(),
+        }
+    }
+
+    #[test]
+    fn group_number_signed_and_roundtrip() {
+        let owner = Identity::generate();
+        let meta = owner_meta(&owner, "123456789");
+        let signed = SignedGroupMeta { meta, signature: owner.sign_canonical(&owner_meta(&owner, "123456789")) };
+        assert!(signed.verify());
+        let js = serde_json::to_string(&signed).unwrap();
+        assert!(js.contains("\"number\":\"123456789\""));
+        let back: SignedGroupMeta = serde_json::from_str(&js).unwrap();
+        assert!(back.verify());
+        assert_eq!(back.meta.number, "123456789");
+    }
+
+    #[test]
+    fn legacy_meta_without_number_still_verifies() {
+        let owner = Identity::generate();
+        let old = owner_meta(&owner, "");
+        let signed = SignedGroupMeta { meta: old, signature: owner.sign_canonical(&owner_meta(&owner, "")) };
+        let mut v = serde_json::to_value(&signed).unwrap();
+        assert!(v["meta"].get("number").is_none(), "空群号不写入签名 JSON，旧格式兼容");
+        let back: SignedGroupMeta = serde_json::from_value(v).unwrap();
+        assert!(back.verify());
+        assert!(back.meta.number.is_empty());
     }
 }

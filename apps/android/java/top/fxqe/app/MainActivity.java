@@ -1430,7 +1430,7 @@ public class MainActivity extends Activity {
         } catch (Throwable t) { toast("打不开系统保存对话框：" + t.getMessage()); }
     }
 
-    // ===== 3.1.2 文件夹共享（安卓端） =====
+    // ===== 3.2.0 文件夹共享（安卓端） =====
     private String shareConv = "", shareId = "", shareName = "", shareMode = "ro", sharePath = "", shareUploadName = "";
     private android.app.AlertDialog shareBrowseDlg;
 

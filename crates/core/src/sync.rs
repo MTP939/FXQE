@@ -134,7 +134,7 @@ fn collect(store: &Store, offer: &SyncOffer, limit: i64, local_id: &str, request
                 sensitive_words: vec![],
                 revoke_clock: "member_delivery".into(),
                 admin_editable: vec![],
-                notice: String::new(), rules: Default::default(),
+                notice: String::new(), rules: Default::default(), number: String::new(),
             });
             json!({
                 "meta": meta,
@@ -1241,10 +1241,23 @@ pub fn serve_session(mut session: Session, id: &Identity, store: &Store) {
             Some("group_join") => {
                 // 有人拿群 ID / 群二维码来加群：验群存在 → 记成成员 → 把签名元数据和成员表发回去
                 let Some(p) = frame_payload(&v) else { continue };
-                let gid = p.get("group").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                let mut gid = p.get("group").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                let want_number = p.get("number").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
                 let hint_addr = p.get("addr_hint").and_then(|x| x.as_str()).unwrap_or("").to_string();
                 let want_name = p.get("name").and_then(|x| x.as_str()).unwrap_or("");
-                let Some(g) = store.groups().into_iter().find(|g| g.id == gid) else {
+                let mut found = store.groups().into_iter().find(|g| g.id == gid && !gid.is_empty());
+                // 群号（QQ 式群账号）加入：按群 ID 没找到时，再按签名元数据里的数字群号查找
+                if found.is_none() && !want_number.is_empty() {
+                    if let Some(g) = store.groups().into_iter().find(|g| {
+                        serde_json::from_str::<crate::group::GroupMeta>(&g.meta_json)
+                            .map(|m| m.number == want_number)
+                            .unwrap_or(false)
+                    }) {
+                        gid = g.id.clone();
+                        found = Some(g);
+                    }
+                }
+                let Some(g) = found else {
                     let _ = session.send_value(&frame(
                         "group_join_ack",
                         json!({"ok": false, "reason": "no_group", "group": gid}),

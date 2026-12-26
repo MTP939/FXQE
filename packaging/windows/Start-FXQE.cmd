@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableExtensions
-title FXQE 3.1.2
+title FXQE 3.2.0
 set "ROOT=%~dp0"
 cd /d "%ROOT%"
 set "EXE=%ROOT%FXQE.exe"
@@ -45,7 +45,7 @@ goto :end
 :menu
 cls
 echo ============================================================
-echo   FXQE 3.1.2 启动器（纯 .cmd，所有功能都能在这里用）
+echo   FXQE 3.2.0 启动器（纯 .cmd，所有功能都能在这里用）
 echo   数据目录：便携模式自动使用 exe 同目录 data\
 echo   当前 FXQE_HOME=%FXQE_HOME%
 echo ============================================================

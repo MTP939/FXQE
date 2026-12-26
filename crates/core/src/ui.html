@@ -181,7 +181,7 @@
     .top-actions .btn{padding:4px 8px;font-size:12px}
   }
 
-  /* ===== 3.1.2 视觉升级（清新蓝紫 + 玻璃拟态） ===== */
+  /* ===== 3.2.0 视觉升级（清新蓝紫 + 玻璃拟态） ===== */
   :root{
     --brand:#2f7df6; --brand2:#5b9cff; --brand-soft:#e6f0ff; --ok:#19b26b; --bad:#f04a4a;
     --shadow:0 18px 50px rgba(20,45,95,.14); --ring:0 0 0 3px rgba(47,125,246,.16);
@@ -386,6 +386,15 @@
   @keyframes splashIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
   @keyframes splashBar{from{width:0}to{width:100%}}
   @media (max-width:480px){.splash-name{font-size:72px}.splash-mail,.splash-qq,.splash-contact{font-size:19px}}
+
+  /* ===== 3.2.0 聊天气泡皮肤（仅本机显示） ===== */
+  .msg .bubble{background:var(--bubble-skin, var(--bubble))}
+  .msg.mine .bubble{background:var(--bubble-skin-mine, linear-gradient(135deg,#3f8cff,#2969ee))}
+  #chatBody.bubble-skinned .msg:not(.mine) .bubble{color:var(--bubble-skin-text, inherit)}
+  html[data-theme="dark"] .msg .bubble{background:var(--bubble-skin, var(--bubble))}
+  .font-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:var(--brand-soft,#eaf4ff);color:var(--text);font-size:12px;margin:0 6px 6px 0}
+  .font-chip a{cursor:pointer;opacity:.7;font-weight:700}
+  .font-chip a:hover{opacity:1;color:var(--bad)}
 </style>
 </head>
 <body>
@@ -405,7 +414,7 @@
 </div>
 <div class="app" id="app">
   <div class="topbar">
-    <div class="brand"><div class="logo">FXQE</div><b>FXQE</b><span class="ver">QQ 风格 · 3.1.2</span></div>
+    <div class="brand"><div class="logo">FXQE</div><b>FXQE</b><span class="ver">QQ 风格 · 3.2.0</span></div>
     <div class="top-actions">
       <button class="btn primary" onclick="openAddFriend()">＋ 加好友</button>
       <button class="btn ghost" onclick="openSearch()" title="搜索聊天记录 / 好友 / 群">🔍 搜索</button>
@@ -472,17 +481,8 @@
           <button class="tool-btn" onclick="pickMedia('image')">🖼 图片</button>
           <button class="tool-btn" onclick="pickMedia('video')">🎬 视频</button>
           <button class="tool-btn" onclick="pickMedia('file')">📎 文件</button>
-          <select id="fontSel" class="tool-btn" style="width:auto;padding:4px 6px" onchange="setMsgFont(this.value)" title="消息字体：你选哪种，发出去的消息对方也按同款字体显示">
+          <select id="fontSel" class="tool-btn" style="width:auto;padding:4px 6px;max-width:170px" onchange="setMsgFont(this.value)" title="消息字体：你选哪种，发出去的消息对方也按同款字体显示">
             <option value="">🔤 字体：默认</option>
-            <option value="yahei">微软雅黑</option>
-            <option value="dengxian">等线</option>
-            <option value="simsun">宋体</option>
-            <option value="kaiti">楷体</option>
-            <option value="fangsong">仿宋</option>
-            <option value="heiti">黑体</option>
-            <option value="youyuan">幼圆</option>
-            <option value="lisu">隶书</option>
-            <option value="mono">等宽</option>
           </select>
           <button class="tool-btn" onclick="callMedia('audio')">🎙 语音</button>
           <button class="tool-btn" onclick="callMedia('video')">📹 视频</button>
@@ -566,14 +566,15 @@
 <div class="mask" id="mGroup" onclick="if(event.target===this)closeAll()">
   <div class="modal">
     <h3>加群 / 建群</h3>
-    <p class="hint">填群 ID 加入已有群；或直接新建一个群，你就是群主。</p>
-    <div class="field"><label>群 ID</label><input id="gId" placeholder="群 ID，或 fxqe://group/…"></div>
+    <p class="hint">像 QQ 一样用「群号」加群：填数字群号 + 群主地址（知道群主是好友可留空）；新建群自动分配 9 位群号，也可自己指定 5-12 位数字。</p>
+    <div class="field"><label>群号 / 群 ID / 群二维码内容</label><input id="gId" placeholder="例如 123456789，或 fxqe://group/…"></div>
     <div class="field"><label>群名称（新建时用）</label><input id="gName" placeholder="比如 项目组"></div>
-    <div class="field"><label>群主地址（加群时可选）</label><input id="gAddr" placeholder="ip:端口，不知道就留空，会自动问已知好友"></div>
+    <div class="field"><label>自定义群号（可选，5-12 位数字，留空自动生成 9 位）</label><input id="gNumber" inputmode="numeric" placeholder="留空自动生成，例如 88886666"></div>
+    <div class="field"><label>群主地址（按群号加群时填，填了好友可留空）</label><input id="gAddr" placeholder="ip:端口，不知道就留空，会自动问已知好友"></div>
     <div class="err" id="gErr"></div>
     <div class="row">
       <button class="btn primary" onclick="createGroup()">新建群</button>
-      <button class="btn" onclick="joinGroup()">用 ID 加入</button>
+      <button class="btn" onclick="joinGroup()">用群号 / ID 加入</button>
       <button class="btn" onclick="closeAll()">取消</button>
     </div>
   </div>
@@ -601,6 +602,7 @@
   <div class="modal">
     <h3>群管理</h3>
     <p class="hint" id="gaHint">群主可改群名/公告/群规则/模式/管理员/敏感词并踢人、转让群主；管理员在模式 B 下可改白名单里的字段（默认含群名、公告、群规则）。</p>
+    <div class="field"><label>群号（QQ 式群账号，5-12 位数字；群主可改，成员只读）</label><input id="gaNumber" inputmode="numeric" placeholder="例如 123456789"></div>
     <div class="field"><label>群名称</label><input id="gaName"></div>
     <div class="field"><label>群公告</label><textarea id="gaNotice" rows="3" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--text)"></textarea></div>
     <div class="field"><label>群规则（直接用自然语言描述即可，写任意语言都能识别并分发给所有成员执行）</label><textarea id="gaRules" rows="3" placeholder="例：广告和链接请私聊，群里不要发；别超过一百个字；每5分钟只能发10条；晚上十一点到早上七点别吵；只能发文字，不要@所有人；不要聊游戏和股票&#10;English: Don't post links or images, keep messages under 200 characters, no more than 5 messages per minute, quiet from 11pm to 7am&#10;Русский: Запрещены ссылки и реклама. Сообщения не длиннее 100 символов." style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--text)" oninput="scheduleRulePreview()"></textarea></div>
@@ -735,7 +737,32 @@
       <div class="hint" id="bgStatus" style="margin-top:4px">上传的图片会自动压缩后保存在本机，仅本设备可见，不会发送给对方。</div>
     </div>
     <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
-      <label style="margin:0">关于 FXQE · 当前版本 <span id="aboutVer">3.1.2</span></label>
+      <label style="margin:0">💬 聊天气泡背景（像 QQ 一样换消息气泡框，可切换预设或上传图片）</label>
+      <div id="bubbleSwatches" class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"></div>
+      <div class="row" style="gap:8px">
+        <button class="btn" type="button" onclick="$('bubblePick').click()">🖼 上传图片作为气泡背景</button>
+        <button class="btn ghost" type="button" onclick="setBubbleBg('preset','default')">恢复默认气泡</button>
+      </div>
+      <input type="file" id="bubblePick" accept="image/*" style="display:none" onchange="onPickBubble(this)">
+      <div class="hint" id="bubbleStatus" style="margin-top:4px">气泡背景会自动压缩保存在本机，仅本设备可见，不会发给对方；为保证文字清楚，图片上会加半透明底色。</div>
+    </div>
+    <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
+      <label style="margin:0">🔤 字体管理（增加系统已安装字体 / 导入外部字体文件）</label>
+      <div class="hint" style="margin:4px 0">内置字体以外，可以读取本机系统已安装的字体，或导入 .ttf / .otf / .woff / .woff2 字体文件。导入的外部字体保存在本机，对方要显示同款需也导入同一字体；系统自带字体一般对方电脑也有。</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="btn" type="button" onclick="addSystemFonts()">🔎 读取系统已安装字体</button>
+        <button class="btn" type="button" onclick="$('fontFilePick').click()">⬆ 导入字体文件</button>
+      </div>
+      <input type="file" id="fontFilePick" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" style="display:none" onchange="onPickFontFile(this)">
+      <div class="row" style="gap:8px;margin-top:8px">
+        <input id="sysFontManual" placeholder="手动添加已安装字体名，如 华文行楷、方正舒体" style="flex:1;min-width:120px">
+        <button class="btn" type="button" onclick="addManualSystemFont()">添加系统字体</button>
+      </div>
+      <div id="fontList" style="margin-top:8px"></div>
+      <div class="hint" id="fontStatus">已添加的字体可以在聊天输入栏的「字体」下拉里选择。</div>
+    </div>
+    <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
+      <label style="margin:0">关于 FXQE · 当前版本 <span id="aboutVer">3.2.0</span></label>
       <div class="hint" style="margin:4px 0">查看最新版本、更新日志与下载地址（GitHub Release）。</div>
       <div class="row" style="gap:8px">
         <button class="btn" type="button" onclick="openLatestRelease()">🌐 检查更新 / 最新版本</button>
@@ -745,6 +772,15 @@
     <div class="field"><label>被控端输入注入命令（remote_input_cmd，留空=内置 Win/Linux）</label><input id="setRemote"></div>
     <div class="err" id="setErr"></div>
     <div class="row"><button class="btn primary" onclick="saveSettings()">保存设置</button><button class="btn" onclick="closeAll()">关闭</button></div>
+  </div>
+</div>
+<div class="mask" id="mFontPick" onclick="if(event.target===this)closeAll()">
+  <div class="modal">
+    <h3>🔎 选择本机已安装的字体</h3>
+    <p class="hint">点一下即可加入字体列表，之后在聊天输入栏的字体下拉里就能选。已加过的会打勾。</p>
+    <div class="field"><input id="sysFontSearch" placeholder="搜索字体名，如 楷体 / 宋体 / 黑体" oninput="renderSysFontPick()"></div>
+    <div id="sysFontPickList" style="max-height:320px;overflow:auto;margin:8px 0"></div>
+    <div class="row"><button class="btn" onclick="closeAll()">关闭</button></div>
   </div>
 </div>
 <div class="mask" id="mGame" onclick="if(event.target===this)closeAll()">
@@ -1005,7 +1041,7 @@ function toggleTheme(){
   applyTheme(cur);
 }
 try{ applyTheme(localStorage.getItem('FXQE-theme') || 'light') }catch(e){}
-let state = { me:null, tab:'chats', friends:[], groups:[], chats:[], near:[], nodes:[], nodeProbe:{}, files:[], conv:null, convType:null, msgs:[], members:[], remoteSessions:[], rcSession:null, shares:[], remoteShares:[], sb:null, fileMenu:null, settings:null, miniApps:[], miniAppId:null, appLogs:[], appSearch:'', appBig:false, appCallTimes:[], appPage:'', appStack:[], appPageTitle:'', wasmOk:{}, searchResults:[], searchQuery:'', threadRoot:null, threadFocus:null, ttl:0, calEvents:[], calYear:0, calMonth:0, calSel:'', calEditId:null, calReminded:{}, calLastCheck:0, matrixItems:[], matrixCfg:null, matrixOpen:false, matrixHistoryLoaded:false, matrixUnread:0, matrixSeen:[], matrixLastPoll:0, matrixPolling:false, font:'', chatBg:null };
+let state = { me:null, tab:'chats', friends:[], groups:[], chats:[], near:[], nodes:[], nodeProbe:{}, files:[], conv:null, convType:null, msgs:[], members:[], remoteSessions:[], rcSession:null, shares:[], remoteShares:[], sb:null, fileMenu:null, settings:null, miniApps:[], miniAppId:null, appLogs:[], appSearch:'', appBig:false, appCallTimes:[], appPage:'', appStack:[], appPageTitle:'', wasmOk:{}, searchResults:[], searchQuery:'', threadRoot:null, threadFocus:null, ttl:0, calEvents:[], calYear:0, calMonth:0, calSel:'', calEditId:null, calReminded:{}, calLastCheck:0, matrixItems:[], matrixCfg:null, matrixOpen:false, matrixHistoryLoaded:false, matrixUnread:0, matrixSeen:[], matrixLastPoll:0, matrixPolling:false, font:'', chatBg:null, bubbleBg:null, sysFonts:[], extFonts:[], localFontFamilies:[], sysPickShown:[] };
 function $(id){return document.getElementById(id)}
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1800)}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -1014,8 +1050,14 @@ async function api(path, opt){
 }
 
 async function boot(){
-  try{ state.font = localStorage.getItem('fxqe-font') || ''; }catch(e){}
-  applyMsgFont(); loadChatBg(); window.__bgInitDone = true;
+  try{
+    state.font = localStorage.getItem('fxqe-font') || '';
+    state.sysFonts = JSON.parse(localStorage.getItem('fxqe-sys-fonts') || '[]') || [];
+    if(!Array.isArray(state.sysFonts)) state.sysFonts = [];
+  }catch(e){ state.sysFonts = []; }
+  loadBubbleBg();
+  await loadExtFonts();
+  loadChatBg(); window.__bgInitDone = true;
   const me = await api('/api/me');
   if(me.ok){
     state.me = me;
@@ -1404,7 +1446,7 @@ async function openChat(conv, type){
     $('chatAvatar').innerHTML = avatarHtml(nm, avUrl); $('chatAvatar').classList.toggle('has-img', !!avUrl);
     $('chatAvatar').setAttribute('style', avatarStyle(conv));
   } else {
-    $('chatSub').textContent = `群聊 · ${obj?.members||0} 人 · 🔒 端到端加密`;
+    $('chatSub').textContent = `群聊 · 群号 ${obj?.number||'未设置'} · ${obj?.members||0} 人 · 🔒 端到端加密`;
     $('chatAvatar').classList.remove('has-img');
     $('chatAvatar').innerHTML = '👥'; $('chatAvatar').setAttribute('style','background:linear-gradient(135deg,#ffd77a,#ffb02e);color:#7a4b00');
   }
@@ -2240,7 +2282,7 @@ window.addEventListener('message', async (ev)=>{
     state.appCallTimes.push(now);
     const done=(data)=>{ appLogsPush('OK', method+(method==='send_message'&&p.to?' → '+String(p.to).slice(0,24):'')); reply(true,data); };
     if(method==='toast'){ toast(String(p.text||'')); return done({}); }
-    if(method==='host_info'){ return done({app:'FXQE', version:'3.1.2', api_version:'2.1', sdk_version:'2.1.0', app_id:app.id, app_version:app.version||'1.0.0', theme:document.documentElement.getAttribute('data-theme')||'light', platform:isAndroidUA()?'android':'desktop', permissions:perms, domains:app.domains||[], page:state.appPage}); }
+    if(method==='host_info'){ return done({app:'FXQE', version:'3.2.0', api_version:'2.1', sdk_version:'2.1.0', app_id:app.id, app_version:app.version||'1.0.0', theme:document.documentElement.getAttribute('data-theme')||'light', platform:isAndroidUA()?'android':'desktop', permissions:perms, domains:app.domains||[], page:state.appPage}); }
     if(method==='theme'){ return done(document.documentElement.getAttribute('data-theme')||'light'); }
     if(method==='me'){ const me=await api('/api/me'); return done(me); }
     if(method==='friends'){ if(!perms.includes('chat.read')) throw new Error('缺少权限 chat.read'); const r=await api('/api/friends'); return done({friends:r.friends||[]}); }
@@ -2279,7 +2321,7 @@ window.addEventListener('message', async (ev)=>{
     if(method==='nav_title'){ state.appPageTitle=String(p.title||'').slice(0,40); renderAppToolbar(); return done({}); }
     if(method==='navigate'){ const r=appNavigate(String(p.mode||'navigateTo'), String(p.url||''), Number(p.delta)||1); return done(r); }
     if(method==='route_info'){ return done({page:state.appPage||app.entry||'index.html', pages:(state.appStack&&state.appStack.length?state.appStack:[app.entry||'index.html']).slice()}); }
-    if(method==='system_info'){ return done({platform:isAndroidUA()?'android':'desktop', system:isAndroidUA()?'Android':'Desktop', windowWidth:window.innerWidth, windowHeight:window.innerHeight, screenWidth:screen.width, screenHeight:screen.height, pixelRatio:window.devicePixelRatio||1, language:navigator.language||'zh-CN', theme:document.documentElement.getAttribute('data-theme')||'light', SDKVersion:'2.0.0', hostVersion:'3.1.2', appId:app.id, appVersion:app.version||'1.0.0'}); }
+    if(method==='system_info'){ return done({platform:isAndroidUA()?'android':'desktop', system:isAndroidUA()?'Android':'Desktop', windowWidth:window.innerWidth, windowHeight:window.innerHeight, screenWidth:screen.width, screenHeight:screen.height, pixelRatio:window.devicePixelRatio||1, language:navigator.language||'zh-CN', theme:document.documentElement.getAttribute('data-theme')||'light', SDKVersion:'2.0.0', hostVersion:'3.2.0', appId:app.id, appVersion:app.version||'1.0.0'}); }
     if(method==='ui_preview'){ const urls=Array.isArray(p.urls)?p.urls.map(x=>String(x)).filter(Boolean):[]; if(!urls.length) throw new Error('urls 不能为空'); fxUiPreview(urls, String(p.current||'')); return done({}); }
     if(method==='clipboard_set'){ if(!perms.includes('clipboard')) throw new Error('缺少权限 clipboard'); const text=String(p.data==null?'':p.data); let ok=false; try{ if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); ok=true; } }catch(e){} if(!ok){ const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.left='-9999px'; document.body.appendChild(ta); ta.select(); try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); } if(!ok){ const r=await api('/api/clipboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})}); if(!r.ok) throw new Error(r.error||'写入剪贴板失败'); } return done({}); }
     if(method==='clipboard_get'){ if(!perms.includes('clipboard')) throw new Error('缺少权限 clipboard'); let text=''; let ok=false; if(navigator.clipboard&&navigator.clipboard.readText){ try{ text=await navigator.clipboard.readText(); ok=true; }catch(e){} } if(!ok){ const r=await api('/api/clipboard'); if(r.ok){ text=r.text||''; ok=true; } else throw new Error(r.error||'读取剪贴板失败'); } return done({data:String(text||'')}); }
@@ -2477,29 +2519,47 @@ async function addFriend(){
 async function createGroup(){
   const name = $('gName').value.trim();
   if(!name){ $('gErr').textContent='填个群名'; return }
+  const number = ($('gNumber')?.value||'').trim();
+  if(number && !/^[1-9][0-9]{4,11}$/.test(number)){ $('gErr').textContent='群号只能是 5-12 位数字，且不能以 0 开头'; return }
   const gid = 'g-' + Math.random().toString(36).slice(2,10);
-  const r = await api('/api/group',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({id:gid, name, mode:'A'})});
-  if(r.ok){ closeAll(); await loadGroups(); switchTab('groups'); toast('群已建好：'+gid) }
+  const body = {id:gid, name, mode:'A'};
+  if(number) body.number = number;
+  const r = await api('/api/group',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.ok){
+    closeAll(); await loadGroups(); switchTab('groups');
+    toast('群已建好，群号 '+(r.number||'')+'（可点「群管理」查看/复制）');
+    $('gNumber').value='';
+  }
   else $('gErr').textContent = r.error||'建群失败';
 }
 
 async function joinGroup(){
   const raw = $('gId').value.trim();
   const addr = $('gAddr').value.trim();
-  if(!raw){ $('gErr').textContent='填群 ID 或粘贴群二维码内容'; return }
+  if(!raw){ $('gErr').textContent='填群号、群 ID 或粘贴群二维码内容'; return }
+  $('gErr').textContent='正在加入…';
   const r = await api('/api/groups/join',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({group:raw, addr})});
-  if(r.ok){ closeAll(); await loadGroups(); switchTab('groups'); toast('已加入 '+(r.name||'')) }
+  if(r.ok){
+    closeAll(); await loadGroups(); switchTab('groups');
+    toast((r.already?'你已经在群里了：':'已加入 ')+(r.name||'')+(r.number?'（群号 '+r.number+'）':''));
+    if(r.id) openChat(r.id,'group');
+  }
   else $('gErr').textContent = r.error||'加入失败';
+}
+function copyGroupNo(n){
+  const t=String(n||'').trim(); if(!t){ toast('这个群还没有群号'); return }
+  const done=()=>toast('已复制群号：'+t);
+  const fallback=()=>{ try{ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); }catch(e){ toast('复制失败，请手动记下群号：'+t); } };
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(done).catch(fallback); } else fallback();
 }
 
 // 群二维码：群主分享出去，别人扫码就能加
 async function showGroupQr(gid){
   const g = state.groups.find(x=>x.id===gid);
   if(!g || !g.qr){ toast('读不到群信息'); return }
-  $('qrTitle').textContent = '群：'+(g.name||gid);
-  $('qrSub').textContent = g.qr;
+  $('qrTitle').textContent = '群：'+(g.name||gid)+(g.number?(' · 群号 '+g.number):'');
+  $('qrSub').textContent = (g.number?('群号：'+g.number+'\n'):'') + g.qr;
   drawQr('qrBig', g.qr);
   open('mQr');
 }
@@ -2562,6 +2622,8 @@ async function openGroupAdmin(){
   if(!g){ toast('读不到群信息'); return }
   const [mr] = await Promise.all([api('/api/groups/members?group='+encodeURIComponent(state.conv))]);
   state.members = mr.members || [];
+  $('gaNumber').value = g.number || '';
+  $('gaNumber').disabled = !g.owner;
   $('gaName').value = g.name || '';
   $('gaNotice').value = g.notice || '';
   $('gaRules').value = g.rules || '';
@@ -2584,6 +2646,9 @@ async function saveGroupAdmin(){
     rules:$('gaRules').value.trim(), custom_rules:$('gaCustom').value.split('\n').map(x=>x.trim()).filter(Boolean)};
   const words = $('gaWords').value.split(',').map(x=>x.trim()).filter(Boolean);
   if(g.owner){
+    const num=($('gaNumber')?.value||'').trim();
+    if(!/^[1-9][0-9]{4,11}$/.test(num)){ $('gaErr').textContent='群号只能是 5-12 位数字，且不能以 0 开头'; return; }
+    body.number = num;
     body.admins = Array.from(document.querySelectorAll('.gaAdm:checked')).map(x=>x.value);
     if(words.length || $('gaWords').value.trim()==='') body.sensitive_words = words;
   }
@@ -2605,7 +2670,7 @@ async function runRulePreview(){
   out+='\n保存后会随群元数据签名，自动分发给所有成员，各端本地执行。';
   box.textContent=out;
 }
-// ===== 3.1.2 文件传输保存 / 文件夹共享 =====
+// ===== 3.2.0 文件传输保存 / 文件夹共享 =====
 function fileUrl(name){ return '/api/file/get?name='+encodeURIComponent(name) }
 function anchorDownload(name, orig){
   const a=document.createElement('a'); a.href=fileUrl(name); a.download=orig||name; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),1000);
@@ -3177,7 +3242,7 @@ function openHelpDoc(){
   let ok=null; try{ ok=window.open('/help','_blank','noopener'); }catch(e){}
   if(!ok) location.href='/help';
 }
-// ===== 字体选择（随消息体签名传输，对方按同一字体标识渲染） =====
+// ===== 字体选择（内置 + 系统已安装字体 + 导入外部字体；随消息体签名传输，对方按同一字体标识渲染） =====
 const MSG_FONTS = {
   '': {name:'默认', css:'inherit'},
   'yahei': {name:'微软雅黑', css:'"Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Noto Sans SC",sans-serif'},
@@ -3188,25 +3253,201 @@ const MSG_FONTS = {
   'heiti': {name:'黑体', css:'"SimHei","Heiti SC","STHeiti","Noto Sans CJK SC",sans-serif'},
   'youyuan': {name:'幼圆', css:'"YouYuan","Yuanti SC","Microsoft YaHei",sans-serif'},
   'lisu': {name:'隶书', css:'"LiSu","Baoli SC","STLiti","KaiTi",serif'},
-  'mono': {name:'等宽', css:'"Consolas","Menlo","DejaVu Sans Mono","Noto Sans Mono CJK SC",monospace'}
+  'mono': {name:'等宽', css:'"Consolas","Menlo","DejaVu Sans Mono","Noto Sans Mono CJK SC",monospace'},
+  'xingkai': {name:'华文行楷', css:'"STXingkai","华文行楷","KaiTi","Kaiti SC",cursive'},
+  'xinwei': {name:'华文新魏', css:'"STXinwei","华文新魏","KaiTi","Kaiti SC",serif'},
+  'caiyun': {name:'华文彩云', css:'"STCaiyun","华文彩云","KaiTi",cursive'},
+  'hupo': {name:'华文琥珀', css:'"STHupo","华文琥珀","SimHei",sans-serif'},
+  'shuti': {name:'方正舒体', css:'"FZShuTi","方正舒体","KaiTi",cursive'},
+  'yaoti': {name:'方正姚体', css:'"FZYaoTi","方正姚体","SimSun",serif'},
+  'nsimsun': {name:'新宋体', css:'"NSimSun","新宋体","SimSun",serif'},
+  'stsong': {name:'华文宋体', css:'"STSong","华文宋体","SimSun",serif'}
 };
+function b64uEncode(str){
+  try{
+    const bytes=new TextEncoder().encode(String(str)); let bin='';
+    for(let i=0;i<bytes.length;i++) bin+=String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }catch(e){ return ''; }
+}
+function b64uDecode(s){
+  try{
+    let x=String(s||'').replace(/-/g,'+').replace(/_/g,'/');
+    while(x.length%4) x+='=';
+    const bin=atob(x); const arr=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+    return new TextDecoder().decode(arr);
+  }catch(e){ return ''; }
+}
+function sysFontKey(name){ return 'sys_'+b64uEncode(name); }
+function extFontKey(id){ return 'ext_'+String(id||'').replace(/[^a-zA-Z0-9]/g,''); }
+function cssFamily(name){ return '"'+String(name||'').replace(/["\\\n\r]/g,'').trim()+'", sans-serif'; }
+function sysFontNameFromKey(key){ return key.startsWith('sys_') ? b64uDecode(key.slice(4)) : ''; }
+function extFontFromKey(key){
+  if(!key.startsWith('ext_')) return null;
+  const id=key.slice(4);
+  return (state.extFonts||[]).find(f=>f.id===id) || null;
+}
 function fontCss(key){
   const k=String(key||'');
-  return (MSG_FONTS[k] && MSG_FONTS[k].css) || 'inherit';
+  if(MSG_FONTS[k]) return MSG_FONTS[k].css;
+  if(k.startsWith('sys_')){ const n=sysFontNameFromKey(k); return n ? cssFamily(n) : 'inherit'; }
+  if(k.startsWith('ext_')){
+    const id=k.slice(4).replace(/[^a-zA-Z0-9]/g,'');
+    return id ? ('"fxqe-ext-'+id+'", sans-serif') : 'inherit';
+  }
+  return 'inherit';
+}
+function fontLabel(key){
+  const k=String(key||'');
+  if(MSG_FONTS[k]) return MSG_FONTS[k].name;
+  if(k.startsWith('sys_')) return sysFontNameFromKey(k) || '系统字体';
+  if(k.startsWith('ext_')){
+    const f=extFontFromKey(k);
+    return f ? String(f.name||'导入字体').replace(/\.[^.]+$/,'') : '导入字体';
+  }
+  return k;
 }
 function fontStyleAttr(key){
   const css=fontCss(key);
   return css==='inherit' ? '' : 'font-family:'+esc(css);
 }
+function renderFontOptions(){
+  const sel=$('fontSel'); if(!sel) return;
+  const cur=state.font||'';
+  let html='<option value="">🔤 字体：默认</option>';
+  const inner=Object.keys(MSG_FONTS).filter(k=>k);
+  html+='<optgroup label="内置字体">'+inner.map(k=>`<option value="${k}">${esc(MSG_FONTS[k].name)}</option>`).join('')+'</optgroup>';
+  if((state.sysFonts||[]).length){
+    html+='<optgroup label="系统已安装字体">'+state.sysFonts.map(n=>`<option value="${esc(sysFontKey(n))}">${esc(n)}</option>`).join('')+'</optgroup>';
+  }
+  if((state.extFonts||[]).length){
+    html+='<optgroup label="导入的外部字体">'+state.extFonts.map(f=>`<option value="${esc(extFontKey(f.id))}">${esc(String(f.name||f.id).replace(/\.[^.]+$/,''))}</option>`).join('')+'</optgroup>';
+  }
+  sel.innerHTML=html;
+  if(cur && ![...sel.options].some(o=>o.value===cur)){
+    const o=document.createElement('option'); o.value=cur; o.textContent=fontLabel(cur)+'（暂不可用）'; sel.appendChild(o);
+  }
+  sel.value=cur;
+}
 function applyMsgFont(){
   const i=$('input'); if(i) i.style.fontFamily = fontCss(state.font);
-  const sel=$('fontSel'); if(sel) sel.value = state.font || '';
+  renderFontOptions();
 }
 function setMsgFont(v){
-  state.font = MSG_FONTS[v] ? v : '';
+  state.font = (v && fontCss(v)!=='inherit') ? v : '';
   try{ localStorage.setItem('fxqe-font', state.font); }catch(e){}
   applyMsgFont();
-  toast(state.font ? ('字体已切换：'+MSG_FONTS[state.font].name+'（对方也按同款显示）') : '字体已恢复默认');
+  toast(state.font ? ('字体已切换：'+fontLabel(state.font)) : '字体已恢复默认');
+}
+
+// ===== 3.2.0 字体管理：系统已安装字体 + 外部字体文件导入 =====
+function saveSysFonts(){
+  try{ localStorage.setItem('fxqe-sys-fonts', JSON.stringify(state.sysFonts||[])); }catch(e){}
+}
+async function loadExtFontFile(id){
+  const fam='fxqe-ext-'+id;
+  try{
+    let already=false;
+    document.fonts.forEach(f=>{ if(f.family===fam || String(f.family).includes(fam)) already=true; });
+    if(already) return;
+    const ff=new FontFace(fam, 'url("/api/fonts/file?id='+encodeURIComponent(id)+'")');
+    await ff.load();
+    document.fonts.add(ff);
+  }catch(e){ console.warn('加载导入字体失败', id, e); }
+}
+async function loadExtFonts(){
+  try{
+    const r=await api('/api/fonts');
+    state.extFonts=(r && r.ok && Array.isArray(r.fonts)) ? r.fonts : [];
+  }catch(e){ state.extFonts=[]; }
+  for(const f of state.extFonts){ if(f && f.id) await loadExtFontFile(f.id); }
+  renderFontManager(); applyMsgFont();
+}
+function renderFontManager(){
+  const box=$('fontList'); if(!box) return;
+  const sys=(state.sysFonts||[]).map((n,i)=>`<span class="font-chip" title="系统字体">🖥 ${esc(n)} <a onclick="removeSysFont(${i})" title="移除">✕</a></span>`).join('');
+  const ext=(state.extFonts||[]).map(f=>`<span class="font-chip" title="导入的外部字体">⬆ ${esc(String(f.name||f.id).replace(/\.[^.]+$/,''))} <a onclick="removeExtFont('${esc(f.id)}')" title="删除">✕</a></span>`).join('');
+  box.innerHTML = (sys||ext) ? (sys+ext) : '<span class="hint">还没有添加系统字体或导入字体。</span>';
+  const st=$('fontStatus');
+  if(st) st.textContent = `已添加系统字体 ${(state.sysFonts||[]).length} 个，已导入外部字体 ${(state.extFonts||[]).length} 个；都可以在聊天输入栏的「字体」下拉里选择。`;
+}
+function addSystemFontName(name){
+  name=String(name||'').trim();
+  if(!name){ toast('请填写字体名称'); return; }
+  if(name.length>60){ toast('字体名称太长'); return; }
+  state.sysFonts=state.sysFonts||[];
+  if(state.sysFonts.includes(name)){ toast('这个字体已经在列表里了'); return; }
+  state.sysFonts.push(name); saveSysFonts(); renderFontManager(); applyMsgFont();
+  toast('已添加系统字体：'+name+'（可在字体下拉里选择）');
+}
+function addManualSystemFont(){
+  const el=$('sysFontManual'); if(!el) return;
+  addSystemFontName(el.value); el.value='';
+}
+function removeSysFont(i){
+  const n=(state.sysFonts||[])[i]; if(!n) return;
+  state.sysFonts.splice(i,1); saveSysFonts();
+  if(state.font===sysFontKey(n)){ state.font=''; try{ localStorage.setItem('fxqe-font',''); }catch(e){} }
+  renderFontManager(); applyMsgFont(); toast('已移除系统字体：'+n);
+}
+async function addSystemFonts(){
+  if(typeof window.queryLocalFonts !== 'function'){
+    toast('当前内置浏览器不能直接读取系统字体，请在下方手动输入字体名添加（如 华文行楷）');
+    return;
+  }
+  try{
+    const fonts=await window.queryLocalFonts();
+    const fams=[...new Set((fonts||[]).map(f=>f && f.family).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh'));
+    state.localFontFamilies=fams;
+    if($('sysFontSearch')) $('sysFontSearch').value='';
+    renderSysFontPick();
+    $('mFontPick').classList.add('on');
+  }catch(e){
+    toast('没有拿到系统字体授权（浏览器限制）；可以在下方手动输入已安装字体名，或导入字体文件');
+  }
+}
+function renderSysFontPick(){
+  const box=$('sysFontPickList'); if(!box) return;
+  const q=($('sysFontSearch')?.value||'').trim().toLowerCase();
+  const list=(state.localFontFamilies||[]).filter(n=>!q || String(n).toLowerCase().includes(q));
+  state.sysPickShown=list.slice(0,400);
+  if(!state.sysPickShown.length){ box.innerHTML='<div class="hint">没找到匹配的字体</div>'; return; }
+  box.innerHTML=state.sysPickShown.map((n,i)=>{
+    const added=(state.sysFonts||[]).includes(n);
+    return `<button type="button" class="btn" style="display:block;width:100%;text-align:left;margin-bottom:6px" ${added?'disabled':''} onclick="pickSystemFont(${i})">${esc(n)}${added?' ✓ 已添加':''}</button>`;
+  }).join('');
+}
+function pickSystemFont(i){
+  const n=(state.sysPickShown||[])[i]; if(!n) return;
+  addSystemFontName(n); renderSysFontPick();
+}
+async function onPickFontFile(el){
+  const f=el.files && el.files[0]; if(!f) return;
+  const nm=String(f.name||'font.ttf');
+  if(!/\.(ttf|otf|woff2?)$/i.test(nm)){ toast('只支持 .ttf / .otf / .woff / .woff2 字体文件'); el.value=''; return; }
+  if(f.size>24*1024*1024){ toast('字体文件超过 24MB，请换一个小一点的字体'); el.value=''; return; }
+  const st=$('fontStatus'); if(st) st.textContent='正在导入字体 '+nm+' …';
+  try{
+    const buf=await f.arrayBuffer();
+    const r=await fetch('/api/fonts/upload?name='+encodeURIComponent(nm), {method:'POST',headers:{'Content-Type':'application/octet-stream'},body:buf});
+    const j=await r.json();
+    if(!j || !j.ok){ toast((j&&j.error)||'字体导入失败'); if(st) st.textContent=(j&&j.error)||'字体导入失败'; el.value=''; return; }
+    await loadExtFonts();
+    if(j.font && j.font.id){
+      state.font=extFontKey(j.font.id);
+      try{ localStorage.setItem('fxqe-font', state.font); }catch(e){}
+      applyMsgFont();
+    }
+    toast('字体已导入并选中：'+String(j.font?.name||nm).replace(/\.[^.]+$/,''));
+  }catch(e){ toast('字体导入失败：'+e.message); if(st) st.textContent='字体导入失败：'+e.message; }
+  el.value='';
+}
+async function removeExtFont(id){
+  const r=await api('/api/fonts/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+  if(state.font===extFontKey(id)){ state.font=''; try{ localStorage.setItem('fxqe-font',''); }catch(e){} }
+  await loadExtFonts();
+  toast(r && r.ok ? '已删除导入字体' : ((r&&r.error)||'删除失败'));
 }
 
 // ===== 聊天背景（本机显示：预设 + 本地上传图片） =====
@@ -3277,6 +3518,89 @@ function onPickBg(el){
       try{
         localStorage.setItem('fxqe-chat-bg', JSON.stringify(bg));
         state.chatBg=bg; applyChatBackground(); toast('已设置聊天背景（仅本机显示）');
+      }catch(e){ toast('本地存储空间不足，图片没保存成功，换一张小一点的图片'); }
+    } finally { try{ URL.revokeObjectURL(url); }catch(e){} el.value=''; }
+  };
+  img.onerror=()=>{ toast('图片读取失败，换一张图片试试'); try{ URL.revokeObjectURL(url); }catch(e){} el.value=''; };
+  img.src=url;
+}
+
+// ===== 3.2.0 聊天气泡背景（像 QQ 一样换消息气泡框：预设 + 上传图片，仅本机显示） =====
+const BUBBLE_SKIN_PRESETS = {
+  'default': {name:'默认', in:'', mine:'', text:''},
+  'sky': {name:'天空蓝', in:'linear-gradient(135deg,#eaf5ff,#d7eaff)', mine:'linear-gradient(135deg,#38a0ff,#1a7fe8)', text:'#17324d'},
+  'pink': {name:'樱花粉', in:'linear-gradient(135deg,#fff0f6,#ffe0ec)', mine:'linear-gradient(135deg,#ff8fba,#f7669e)', text:'#4a2032'},
+  'mint': {name:'薄荷绿', in:'linear-gradient(135deg,#e9fbf1,#d5f4e3)', mine:'linear-gradient(135deg,#3ecf8e,#26b374)', text:'#163f2d'},
+  'sun': {name:'暖阳橙', in:'linear-gradient(135deg,#fff7e6,#ffe9c7)', mine:'linear-gradient(135deg,#ffb24a,#f59a24)', text:'#493116'},
+  'violet': {name:'葡萄紫', in:'linear-gradient(135deg,#f4edff,#e7dcff)', mine:'linear-gradient(135deg,#9c7bff,#7c5bf0)', text:'#2f2154'},
+  'noir': {name:'暗夜黑', in:'linear-gradient(135deg,#2a3442,#1f2834)', mine:'linear-gradient(135deg,#3b6fd8,#2a55b8)', text:'#eef3fb'}
+};
+function bubblePresetsHtml(){
+  return Object.keys(BUBBLE_SKIN_PRESETS).map(k=>{
+    const p=BUBBLE_SKIN_PRESETS[k];
+    const bg=p.mine || 'linear-gradient(135deg,#3f8cff,#2969ee)';
+    const on=(state.bubbleBg&&state.bubbleBg.kind==='preset'&&state.bubbleBg.id===k)||(!state.bubbleBg&&k==='default');
+    return `<button type="button" class="bg-swatch${on?' on':''}" data-bg="${k}" title="${p.name}" style="background:${bg}" onclick="setBubbleBg('preset','${k}')"></button>`;
+  }).join('');
+}
+function applyBubbleSkin(){
+  const root=document.documentElement, body=$('chatBody');
+  const bg=state.bubbleBg;
+  let inBg='', mineBg='', text='';
+  if(bg && bg.kind==='image' && bg.data){
+    const u=String(bg.data).replace(/"/g,'');
+    inBg='linear-gradient(rgba(255,255,255,.80),rgba(255,255,255,.80)), url("'+u+'")';
+    mineBg='linear-gradient(rgba(0,132,236,.62),rgba(0,132,236,.62)), url("'+u+'")';
+    text='#1b2a3a';
+  } else if(bg && bg.kind==='preset' && BUBBLE_SKIN_PRESETS[bg.id] && bg.id!=='default'){
+    const p=BUBBLE_SKIN_PRESETS[bg.id]; inBg=p.in; mineBg=p.mine; text=p.text;
+  }
+  if(inBg) root.style.setProperty('--bubble-skin', inBg); else root.style.removeProperty('--bubble-skin');
+  if(mineBg) root.style.setProperty('--bubble-skin-mine', mineBg); else root.style.removeProperty('--bubble-skin-mine');
+  if(text){ root.style.setProperty('--bubble-skin-text', text); if(body) body.classList.add('bubble-skinned'); }
+  else { root.style.removeProperty('--bubble-skin-text'); if(body) body.classList.remove('bubble-skinned'); }
+  const sw=$('bubbleSwatches'); if(sw) sw.innerHTML=bubblePresetsHtml();
+  const st=$('bubbleStatus');
+  if(st){
+    st.textContent = bg&&bg.kind==='image'
+      ? '当前：自定义上传图片（已压缩保存在本机，仅本设备可见；上面加了半透明底色保证字清楚）'
+      : ('当前：'+(BUBBLE_SKIN_PRESETS[(bg&&bg.id)||'default']||BUBBLE_SKIN_PRESETS['default']).name+'（仅本机显示）');
+  }
+}
+function setBubbleBg(kind, id){
+  if(kind==='preset'){
+    state.bubbleBg=(!id || id==='default') ? {kind:'preset', id:'default'} : {kind:'preset', id};
+    try{ localStorage.setItem('fxqe-bubble-bg', JSON.stringify(state.bubbleBg)); }catch(e){}
+    applyBubbleSkin();
+    if(window.__bgInitDone) toast('气泡背景已切换');
+  }
+}
+function loadBubbleBg(){
+  try{
+    const raw=localStorage.getItem('fxqe-bubble-bg');
+    if(raw){ const bg=JSON.parse(raw); if(bg && (bg.kind==='preset' || (bg.kind==='image' && bg.data))) state.bubbleBg=bg; }
+  }catch(e){}
+  applyBubbleSkin();
+}
+function onPickBubble(el){
+  const f=el.files && el.files[0]; if(!f) return;
+  if(!String(f.type||'').startsWith('image/')){ toast('请选择图片文件（jpg/png/webp 等）'); el.value=''; return; }
+  const url=URL.createObjectURL(f);
+  const img=new Image();
+  img.onload=()=>{
+    try{
+      const max=1200; let w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+      if(!w || !h){ toast('图片尺寸异常，换一张试试'); return; }
+      const k=Math.min(1, max/Math.max(w,h)); w=Math.max(1,Math.round(w*k)); h=Math.max(1,Math.round(h*k));
+      const c=document.createElement('canvas'); c.width=w; c.height=h;
+      const ctx=c.getContext('2d'); ctx.drawImage(img,0,0,w,h);
+      let data=c.toDataURL('image/jpeg',0.82);
+      if(data.length>2.4e6) data=c.toDataURL('image/jpeg',0.62);
+      if(data.length>3.2e6){ toast('图片压缩后仍然太大，请换一张小一点的图片'); return; }
+      const bg={kind:'image', data};
+      try{
+        localStorage.setItem('fxqe-bubble-bg', JSON.stringify(bg));
+        state.bubbleBg=bg; applyBubbleSkin(); toast('已设置气泡背景（仅本机显示）');
       }catch(e){ toast('本地存储空间不足，图片没保存成功，换一张小一点的图片'); }
     } finally { try{ URL.revokeObjectURL(url); }catch(e){} el.value=''; }
   };
