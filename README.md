@@ -1,5 +1,10 @@
 # FXQE · 开源去中心化聊天与联机工具
 
+> [!TIP]
+> **在线下载 / 安装 / 帮助**
+> 🌐 下载安装页：**<https://mtp939.github.io/FXQE/>** ｜ 📥 已构建版本：**<https://github.com/MTP939/FXQE/releases/latest>** ｜ 📖 在线帮助：**<https://mtp939.github.io/FXQE/help.html>**
+> 想直接下： [Windows/Linux 便携包](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-pc.zip) · [Android APK](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-arm64.apk) · [全套包](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-all.zip) · [源码包](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-src.zip)
+
 [![Release](https://img.shields.io/badge/release-v2.3.1-4ea1ff)](https://github.com/MTP939/FXQE/releases/tag/v2.3.1)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-33d69f)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android-9aa7b4)](#下载与安装)

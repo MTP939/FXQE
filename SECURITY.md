@@ -1,5 +1,18 @@
 # 安全说明
 
+> **下载安装与在线帮助**
+> - 🌐 图形化下载安装页（在线选择下载 / 安装步骤 / 常见问题）：<https://mtp939.github.io/FXQE/>
+> - 📥 已构建版本（GitHub Releases）：<https://github.com/MTP939/FXQE/releases/latest>
+> - 📖 在线使用帮助（完整版手册）：<https://mtp939.github.io/FXQE/help.html>
+>
+> | 平台 | 文件 | 直接下载 |
+> | --- | --- | --- |
+> | Windows 11/10 x64 + Linux x64 便携版 | `FXQE-2.3.1-pc.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-pc.zip) |
+> | Android 8+（arm64） | `FXQE-2.3.1-arm64.apk` | [下载](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-arm64.apk) |
+> | 全套（说明 + APK + PC 包 + 源码包） | `FXQE-2.3.1-all.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-all.zip) |
+> | 纯净源码包 | `FXQE-2.3.1-src.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/v2.3.1/FXQE-2.3.1-src.zip) |
+
+
 ## 报告安全问题
 
 请不要在公开 Issue 里贴出可利用细节、真实身份私钥、启动口令或未打码的聊天记录。请通过仓库维护者邮箱私下联系，并在修复发布后再公开。
