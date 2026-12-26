@@ -1886,6 +1886,7 @@ mod tests {
             kind: "text".to_string(),
             thread: String::new(),
             expires_at: 0,
+            font: String::new(),
         };
         st.insert_message_at(
             uuid, conv, sender, "sp", 1, "text",

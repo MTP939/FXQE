@@ -511,6 +511,11 @@ fn clear_offline_dial_failed(peer_id: &str) {
 
 /// 把单聊消息先存到本地待同步队列：消息状态 pending，对方离线也能发；
 /// 之后由后台自动同步（sync_push）在双方同时在线时送达，送达后状态改为 delivered。
+/// 字体标识清洗：只允许字母数字、-、_，最多 24 字符，避免注入任意 CSS/超长内容
+fn clean_font(s: &str) -> String {
+    s.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(24).collect()
+}
+
 fn queue_friend_message(
     store: &Store,
     id: &Identity,
@@ -518,10 +523,11 @@ fn queue_friend_message(
     text: &str,
     thread: &str,
     expires_at: i64,
+    font: &str,
 ) -> Result<String, String> {
     let seq = store.conv_cursor(conv) + 1;
     let body_text = crate::doubleratchet::encrypt_message(store, id, conv, text).unwrap_or_else(|| text.to_string());
-    let msg = SignedMessage::create_meta(id, conv, &body_text, "text", seq, thread, expires_at);
+    let msg = SignedMessage::create_meta_font(id, conv, &body_text, "text", seq, thread, expires_at, font);
     if body_text.starts_with(crate::doubleratchet::PREFIX) {
         store.plain_cache_put(&msg.uuid, text);
     }
@@ -818,6 +824,8 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             let thread = jstr(Some(&v), "thread");
             let ttl = v.get("ttl").and_then(|x| x.as_i64()).unwrap_or(0).clamp(0, 7 * 86400);
             let expires_at = if ttl > 0 { crate::now() + ttl } else { 0 };
+            // 字体标识：随消息体签名传输，对方按同一字体渲染
+            let font = clean_font(&jstr(Some(&v), "font"));
             // 群里被禁言了就别发了（本地先拦，别浪费一次握手）
             if store.groups().iter().any(|g| g.id == explicit_conv)
                 && store.member_muted(&explicit_conv, &id.peer_id())
@@ -871,7 +879,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                         // 完整 Double Ratchet（DH 棘轮 + 双链 + skipped keys）；没有对方 X448 公钥时退回明文兼容
                         crate::doubleratchet::encrypt_message(&store, id, &conv, &text).unwrap_or_else(|| text.clone())
                     } else { text.clone() };
-                    let msg = SignedMessage::create_meta(id, &conv, &body_text, "text", seq, &thread, expires_at);
+                    let msg = SignedMessage::create_meta_font(id, &conv, &body_text, "text", seq, &thread, expires_at, &font);
                     if !is_group && body_text.starts_with(crate::doubleratchet::PREFIX) {
                         store.plain_cache_put(&msg.uuid, &text);
                     }
@@ -964,7 +972,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 Err(e) => {
                     if !offline_conv.is_empty() {
                         mark_offline_dial_failed(&offline_conv);
-                        match queue_friend_message(&store, id, &offline_conv, &text, &thread, expires_at) {
+                        match queue_friend_message(&store, id, &offline_conv, &text, &thread, expires_at, &font) {
                             Ok(uuid) => {
                                 store.log("info", "offline_queued", &format!("conv={} addr={} err={}", offline_conv, cands.join(","), e));
                                 json_ok(stream, serde_json::json!({"ok": true, "uuid": uuid, "state": "queued", "offline": true, "note": "对方不在线，消息已保存；双方同时在线后会自动同步"}));
@@ -1253,7 +1261,8 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             let thread = jstr(Some(&v), "thread");
             let ttl = v.get("ttl").and_then(|x| x.as_i64()).unwrap_or(0).clamp(0, 7 * 86400);
             let expires_at = if ttl > 0 { crate::now() + ttl } else { 0 };
-            let msg = SignedMessage::create_meta(id, &gid, &stored_text, "text", seq, &thread, expires_at);
+            let font = clean_font(&jstr(Some(&v), "font"));
+            let msg = SignedMessage::create_meta_font(id, &gid, &stored_text, "text", seq, &thread, expires_at, &font);
             store
                 .insert_message_at(
                     &msg.uuid, &gid, &msg.sender, &msg.sender_public, msg.seq, &msg.body.kind,
@@ -1371,9 +1380,9 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             let list: Vec<serde_json::Value> = rows
                 .into_iter()
                 .map(|(uuid, body, _sig, sender, _pub, seq, ts, state)| {
-                    let (raw, kind, thread, expires_at) = match serde_json::from_str::<crate::proto::MessageBody>(&body) {
-                        Ok(b) => (b.text, if b.kind.is_empty() { "text".to_string() } else { b.kind }, b.thread, b.expires_at),
-                        Err(_) => (String::new(), "text".to_string(), String::new(), 0i64),
+                    let (raw, kind, thread, expires_at, font) = match serde_json::from_str::<crate::proto::MessageBody>(&body) {
+                        Ok(b) => (b.text, if b.kind.is_empty() { "text".to_string() } else { b.kind }, b.thread, b.expires_at, b.font),
+                        Err(_) => (String::new(), "text".to_string(), String::new(), 0i64, String::new()),
                     };
                     let is_group = store.groups().iter().any(|g| g.id == conv);
                     let (text, encrypted) = if kind == "file" {
@@ -1393,7 +1402,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                     } else {
                         (raw.clone(), false)
                     };
-                    let mut item = serde_json::json!({"uuid": uuid, "seq": seq, "ts": ts, "sender": sender, "text": text, "encrypted": encrypted, "kind": kind, "thread": thread, "expires_at": expires_at, "state": state});
+                    let mut item = serde_json::json!({"uuid": uuid, "seq": seq, "ts": ts, "sender": sender, "text": text, "encrypted": encrypted, "kind": kind, "thread": thread, "expires_at": expires_at, "state": state, "font": font});
                     if kind == "file" {
                         let safe = raw.replace(['/', '\\', ':'], "_");
                         let base = uuid.strip_suffix("-m").unwrap_or(&uuid);
@@ -2977,7 +2986,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             store.log("info", "remote_end_ui", &format!("{sid} sent={sent}"));
             json_ok(stream, serde_json::json!({"ok": true, "sent": sent, "session": sid}));
         }
-        // ---------------- 3.1.1 文件夹共享（远控对方文件夹） ----------------
+        // ---------------- 3.1.2 文件夹共享（远控对方文件夹） ----------------
         ("GET", "/api/shares") => {
             let list: Vec<serde_json::Value> = store.shares().into_iter().map(|(sid, path, name, mode, allowed, ts)| {
                 let allowed_v: serde_json::Value = serde_json::from_str(&allowed).unwrap_or_else(|_| serde_json::json!([]));
@@ -3072,7 +3081,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": e})),
             }
         }
-        // ---------------- 3.1.1 共享文件夹挂载到本地 ----------------
+        // ---------------- 3.1.2 共享文件夹挂载到本地 ----------------
         ("GET", "/api/mounts") => {
             let list: Vec<serde_json::Value> = crate::mount::load(home).iter().map(crate::mount::view).collect();
             json_ok(stream, serde_json::json!({"ok": true, "mounts": list, "root": crate::mount::default_root(home).to_string_lossy()}));

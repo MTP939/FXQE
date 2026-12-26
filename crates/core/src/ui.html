@@ -74,7 +74,10 @@
   .chat-head .sub{font-size:12px}
   .chat-actions{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
   .back-btn{display:none;font-size:20px;padding:4px 8px;color:var(--brand)}
-  .chat-body{flex:1;overflow:auto;padding:18px 18px 8px}
+  .chat-body{flex:1;overflow:auto;padding:18px 18px 8px;background-position:center;background-size:cover;background-attachment:local}
+  .bg-swatch{width:52px;height:34px;border-radius:9px;border:2px solid transparent;cursor:pointer;padding:0;box-shadow:0 1px 4px rgba(20,40,80,.12)}
+  .bg-swatch.on{border-color:var(--brand);box-shadow:0 0 0 2px rgba(24,166,255,.18)}
+  .font-preview{font-size:14px}
   .empty{margin:auto;color:var(--sub);text-align:center;line-height:2}
   .day-sep{text-align:center;margin:10px 0 16px;font-size:11px;color:#93a0b4}
   .day-sep span{background:#e4ecf6;padding:2px 10px;border-radius:10px}
@@ -178,7 +181,7 @@
     .top-actions .btn{padding:4px 8px;font-size:12px}
   }
 
-  /* ===== 3.1.1 视觉升级（清新蓝紫 + 玻璃拟态） ===== */
+  /* ===== 3.1.2 视觉升级（清新蓝紫 + 玻璃拟态） ===== */
   :root{
     --brand:#2f7df6; --brand2:#5b9cff; --brand-soft:#e6f0ff; --ok:#19b26b; --bad:#f04a4a;
     --shadow:0 18px 50px rgba(20,45,95,.14); --ring:0 0 0 3px rgba(47,125,246,.16);
@@ -402,7 +405,7 @@
 </div>
 <div class="app" id="app">
   <div class="topbar">
-    <div class="brand"><div class="logo">FXQE</div><b>FXQE</b><span class="ver">QQ 风格 · 3.1.1</span></div>
+    <div class="brand"><div class="logo">FXQE</div><b>FXQE</b><span class="ver">QQ 风格 · 3.1.2</span></div>
     <div class="top-actions">
       <button class="btn primary" onclick="openAddFriend()">＋ 加好友</button>
       <button class="btn ghost" onclick="openSearch()" title="搜索聊天记录 / 好友 / 群">🔍 搜索</button>
@@ -469,6 +472,18 @@
           <button class="tool-btn" onclick="pickMedia('image')">🖼 图片</button>
           <button class="tool-btn" onclick="pickMedia('video')">🎬 视频</button>
           <button class="tool-btn" onclick="pickMedia('file')">📎 文件</button>
+          <select id="fontSel" class="tool-btn" style="width:auto;padding:4px 6px" onchange="setMsgFont(this.value)" title="消息字体：你选哪种，发出去的消息对方也按同款字体显示">
+            <option value="">🔤 字体：默认</option>
+            <option value="yahei">微软雅黑</option>
+            <option value="dengxian">等线</option>
+            <option value="simsun">宋体</option>
+            <option value="kaiti">楷体</option>
+            <option value="fangsong">仿宋</option>
+            <option value="heiti">黑体</option>
+            <option value="youyuan">幼圆</option>
+            <option value="lisu">隶书</option>
+            <option value="mono">等宽</option>
+          </select>
           <button class="tool-btn" onclick="callMedia('audio')">🎙 语音</button>
           <button class="tool-btn" onclick="callMedia('video')">📹 视频</button>
           <button class="tool-btn" onclick="callMedia('screen')">🖥 看屏</button>
@@ -710,7 +725,17 @@
       <div class="hint" style="margin-top:4px">已装好系统 FFmpeg 会自动复用；没有也能一键安装，无需手动配 PATH。视频/看屏/摄像头接通后自动全屏播放，按 Q 或 Esc 退出全屏。</div>
     </div>
     <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
-      <label style="margin:0">关于 FXQE · 当前版本 <span id="aboutVer">3.1.1</span></label>
+      <label style="margin:0">🎨 聊天背景（仅本机显示，可切换预设或上传自己的图片）</label>
+      <div id="bgSwatches" class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"></div>
+      <div class="row" style="gap:8px">
+        <button class="btn" type="button" onclick="$('bgPick').click()">🖼 上传图片作为背景</button>
+        <button class="btn ghost" type="button" onclick="setChatBg('preset','default')">恢复默认背景</button>
+      </div>
+      <input type="file" id="bgPick" accept="image/*" style="display:none" onchange="onPickBg(this)">
+      <div class="hint" id="bgStatus" style="margin-top:4px">上传的图片会自动压缩后保存在本机，仅本设备可见，不会发送给对方。</div>
+    </div>
+    <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
+      <label style="margin:0">关于 FXQE · 当前版本 <span id="aboutVer">3.1.2</span></label>
       <div class="hint" style="margin:4px 0">查看最新版本、更新日志与下载地址（GitHub Release）。</div>
       <div class="row" style="gap:8px">
         <button class="btn" type="button" onclick="openLatestRelease()">🌐 检查更新 / 最新版本</button>
@@ -980,7 +1005,7 @@ function toggleTheme(){
   applyTheme(cur);
 }
 try{ applyTheme(localStorage.getItem('FXQE-theme') || 'light') }catch(e){}
-let state = { me:null, tab:'chats', friends:[], groups:[], chats:[], near:[], nodes:[], nodeProbe:{}, files:[], conv:null, convType:null, msgs:[], members:[], remoteSessions:[], rcSession:null, shares:[], remoteShares:[], sb:null, fileMenu:null, settings:null, miniApps:[], miniAppId:null, appLogs:[], appSearch:'', appBig:false, appCallTimes:[], appPage:'', appStack:[], appPageTitle:'', wasmOk:{}, searchResults:[], searchQuery:'', threadRoot:null, threadFocus:null, ttl:0, calEvents:[], calYear:0, calMonth:0, calSel:'', calEditId:null, calReminded:{}, calLastCheck:0, matrixItems:[], matrixCfg:null, matrixOpen:false, matrixHistoryLoaded:false, matrixUnread:0, matrixSeen:[], matrixLastPoll:0, matrixPolling:false };
+let state = { me:null, tab:'chats', friends:[], groups:[], chats:[], near:[], nodes:[], nodeProbe:{}, files:[], conv:null, convType:null, msgs:[], members:[], remoteSessions:[], rcSession:null, shares:[], remoteShares:[], sb:null, fileMenu:null, settings:null, miniApps:[], miniAppId:null, appLogs:[], appSearch:'', appBig:false, appCallTimes:[], appPage:'', appStack:[], appPageTitle:'', wasmOk:{}, searchResults:[], searchQuery:'', threadRoot:null, threadFocus:null, ttl:0, calEvents:[], calYear:0, calMonth:0, calSel:'', calEditId:null, calReminded:{}, calLastCheck:0, matrixItems:[], matrixCfg:null, matrixOpen:false, matrixHistoryLoaded:false, matrixUnread:0, matrixSeen:[], matrixLastPoll:0, matrixPolling:false, font:'', chatBg:null };
 function $(id){return document.getElementById(id)}
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1800)}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -989,6 +1014,8 @@ async function api(path, opt){
 }
 
 async function boot(){
+  try{ state.font = localStorage.getItem('fxqe-font') || ''; }catch(e){}
+  applyMsgFont(); loadChatBg(); window.__bgInitDone = true;
   const me = await api('/api/me');
   if(me.ok){
     state.me = me;
@@ -1556,9 +1583,9 @@ function renderBubble(m){
     const tx=String(m.text||'');
     if(tx.startsWith('🆘 SOS')){
       const html=esc(tx).replace(/(https:\/\/uri\.amap\.com[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">📍 打开地图查看位置</a>').replace(/\n/g,'<br>');
-      return `<div class="bubble sos-bubble">${html}</div>`;
+      return `<div class="bubble sos-bubble" style="${fontStyleAttr(m.font)}">${html}</div>`;
     }
-    return `<div class="bubble md ${m.expires_at?'ephemeral':''}">${renderRich(tx)}<button class="bubble-copy" title="复制这条消息的文字" onclick="copyMsgText('${esc(m.uuid)}')">⧉ 复制文字</button></div>`;
+    return `<div class="bubble md ${m.expires_at?'ephemeral':''}" style="${fontStyleAttr(m.font)}">${renderRich(tx)}<button class="bubble-copy" title="复制这条消息的文字" onclick="copyMsgText('${esc(m.uuid)}')">⧉ 复制文字</button></div>`;
   }
   const k=fileKindOf(m.name||m.text);
   const nm=esc(m.name||m.text), u=m.url||'', bn=esc(m.name||'');
@@ -1692,6 +1719,7 @@ async function send(){
       const body = {conv:state.conv, text};
       if(state.threadRoot) body.thread = state.threadRoot;
       if(state.ttl>0) body.ttl = state.ttl;
+      if(state.font) body.font = state.font;
       if(f && f.addr) body.to = f.addr;
       const r = await api('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       if(r.ok){
@@ -1701,7 +1729,7 @@ async function send(){
       else toast(r.error||'发送失败（若对方不在同一网络，请双方在「设置 → 虚拟局域网」开启并重启后重试）');
     } else {
       const r = await api('/api/group/send',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({group:state.conv, text, thread:state.threadRoot||undefined, ttl:state.ttl||0})});
+        body:JSON.stringify({group:state.conv, text, thread:state.threadRoot||undefined, ttl:state.ttl||0, font:state.font||undefined})});
       if(r.ok){ $('input').value=''; autoGrowInput($('input')); updateSendState(); saveDraft(); await loadMessages(); loadChats(); } else toast(r.error||'发送失败');
     }
   } finally { updateSendState(); }
@@ -2212,7 +2240,7 @@ window.addEventListener('message', async (ev)=>{
     state.appCallTimes.push(now);
     const done=(data)=>{ appLogsPush('OK', method+(method==='send_message'&&p.to?' → '+String(p.to).slice(0,24):'')); reply(true,data); };
     if(method==='toast'){ toast(String(p.text||'')); return done({}); }
-    if(method==='host_info'){ return done({app:'FXQE', version:'3.1.1', api_version:'2.1', sdk_version:'2.1.0', app_id:app.id, app_version:app.version||'1.0.0', theme:document.documentElement.getAttribute('data-theme')||'light', platform:isAndroidUA()?'android':'desktop', permissions:perms, domains:app.domains||[], page:state.appPage}); }
+    if(method==='host_info'){ return done({app:'FXQE', version:'3.1.2', api_version:'2.1', sdk_version:'2.1.0', app_id:app.id, app_version:app.version||'1.0.0', theme:document.documentElement.getAttribute('data-theme')||'light', platform:isAndroidUA()?'android':'desktop', permissions:perms, domains:app.domains||[], page:state.appPage}); }
     if(method==='theme'){ return done(document.documentElement.getAttribute('data-theme')||'light'); }
     if(method==='me'){ const me=await api('/api/me'); return done(me); }
     if(method==='friends'){ if(!perms.includes('chat.read')) throw new Error('缺少权限 chat.read'); const r=await api('/api/friends'); return done({friends:r.friends||[]}); }
@@ -2251,7 +2279,7 @@ window.addEventListener('message', async (ev)=>{
     if(method==='nav_title'){ state.appPageTitle=String(p.title||'').slice(0,40); renderAppToolbar(); return done({}); }
     if(method==='navigate'){ const r=appNavigate(String(p.mode||'navigateTo'), String(p.url||''), Number(p.delta)||1); return done(r); }
     if(method==='route_info'){ return done({page:state.appPage||app.entry||'index.html', pages:(state.appStack&&state.appStack.length?state.appStack:[app.entry||'index.html']).slice()}); }
-    if(method==='system_info'){ return done({platform:isAndroidUA()?'android':'desktop', system:isAndroidUA()?'Android':'Desktop', windowWidth:window.innerWidth, windowHeight:window.innerHeight, screenWidth:screen.width, screenHeight:screen.height, pixelRatio:window.devicePixelRatio||1, language:navigator.language||'zh-CN', theme:document.documentElement.getAttribute('data-theme')||'light', SDKVersion:'2.0.0', hostVersion:'3.1.1', appId:app.id, appVersion:app.version||'1.0.0'}); }
+    if(method==='system_info'){ return done({platform:isAndroidUA()?'android':'desktop', system:isAndroidUA()?'Android':'Desktop', windowWidth:window.innerWidth, windowHeight:window.innerHeight, screenWidth:screen.width, screenHeight:screen.height, pixelRatio:window.devicePixelRatio||1, language:navigator.language||'zh-CN', theme:document.documentElement.getAttribute('data-theme')||'light', SDKVersion:'2.0.0', hostVersion:'3.1.2', appId:app.id, appVersion:app.version||'1.0.0'}); }
     if(method==='ui_preview'){ const urls=Array.isArray(p.urls)?p.urls.map(x=>String(x)).filter(Boolean):[]; if(!urls.length) throw new Error('urls 不能为空'); fxUiPreview(urls, String(p.current||'')); return done({}); }
     if(method==='clipboard_set'){ if(!perms.includes('clipboard')) throw new Error('缺少权限 clipboard'); const text=String(p.data==null?'':p.data); let ok=false; try{ if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); ok=true; } }catch(e){} if(!ok){ const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.left='-9999px'; document.body.appendChild(ta); ta.select(); try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); } if(!ok){ const r=await api('/api/clipboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})}); if(!r.ok) throw new Error(r.error||'写入剪贴板失败'); } return done({}); }
     if(method==='clipboard_get'){ if(!perms.includes('clipboard')) throw new Error('缺少权限 clipboard'); let text=''; let ok=false; if(navigator.clipboard&&navigator.clipboard.readText){ try{ text=await navigator.clipboard.readText(); ok=true; }catch(e){} } if(!ok){ const r=await api('/api/clipboard'); if(r.ok){ text=r.text||''; ok=true; } else throw new Error(r.error||'读取剪贴板失败'); } return done({data:String(text||'')}); }
@@ -2577,7 +2605,7 @@ async function runRulePreview(){
   out+='\n保存后会随群元数据签名，自动分发给所有成员，各端本地执行。';
   box.textContent=out;
 }
-// ===== 3.1.1 文件传输保存 / 文件夹共享 =====
+// ===== 3.1.2 文件传输保存 / 文件夹共享 =====
 function fileUrl(name){ return '/api/file/get?name='+encodeURIComponent(name) }
 function anchorDownload(name, orig){
   const a=document.createElement('a'); a.href=fileUrl(name); a.download=orig||name; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),1000);
@@ -3149,6 +3177,113 @@ function openHelpDoc(){
   let ok=null; try{ ok=window.open('/help','_blank','noopener'); }catch(e){}
   if(!ok) location.href='/help';
 }
+// ===== 字体选择（随消息体签名传输，对方按同一字体标识渲染） =====
+const MSG_FONTS = {
+  '': {name:'默认', css:'inherit'},
+  'yahei': {name:'微软雅黑', css:'"Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Noto Sans SC",sans-serif'},
+  'dengxian': {name:'等线', css:'"DengXian","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif'},
+  'simsun': {name:'宋体', css:'"SimSun","Songti SC","STSong","Noto Serif CJK SC",serif'},
+  'kaiti': {name:'楷体', css:'"KaiTi","Kaiti SC","STKaiti","AR PL UKai CN",serif'},
+  'fangsong': {name:'仿宋', css:'"FangSong","STFangsong","FangSong_GB2312",serif'},
+  'heiti': {name:'黑体', css:'"SimHei","Heiti SC","STHeiti","Noto Sans CJK SC",sans-serif'},
+  'youyuan': {name:'幼圆', css:'"YouYuan","Yuanti SC","Microsoft YaHei",sans-serif'},
+  'lisu': {name:'隶书', css:'"LiSu","Baoli SC","STLiti","KaiTi",serif'},
+  'mono': {name:'等宽', css:'"Consolas","Menlo","DejaVu Sans Mono","Noto Sans Mono CJK SC",monospace'}
+};
+function fontCss(key){
+  const k=String(key||'');
+  return (MSG_FONTS[k] && MSG_FONTS[k].css) || 'inherit';
+}
+function fontStyleAttr(key){
+  const css=fontCss(key);
+  return css==='inherit' ? '' : 'font-family:'+esc(css);
+}
+function applyMsgFont(){
+  const i=$('input'); if(i) i.style.fontFamily = fontCss(state.font);
+  const sel=$('fontSel'); if(sel) sel.value = state.font || '';
+}
+function setMsgFont(v){
+  state.font = MSG_FONTS[v] ? v : '';
+  try{ localStorage.setItem('fxqe-font', state.font); }catch(e){}
+  applyMsgFont();
+  toast(state.font ? ('字体已切换：'+MSG_FONTS[state.font].name+'（对方也按同款显示）') : '字体已恢复默认');
+}
+
+// ===== 聊天背景（本机显示：预设 + 本地上传图片） =====
+const CHAT_BG_PRESETS = {
+  'default': {name:'默认', css:''},
+  'ocean': {name:'雾蓝', css:'linear-gradient(180deg,#e8f3ff,#dbe9ff)'},
+  'violet': {name:'淡紫', css:'linear-gradient(160deg,#f2ecff,#e8e2ff 50%,#f7f1ff)'},
+  'green': {name:'护眼绿', css:'linear-gradient(180deg,#e9f7ee,#dff2e6)'},
+  'warm': {name:'暖米色', css:'linear-gradient(180deg,#fbf6ec,#f6efdf)'},
+  'sakura': {name:'樱花粉', css:'linear-gradient(180deg,#fff0f5,#ffe6f0)'},
+  'night': {name:'暗夜', css:'linear-gradient(180deg,#15202e,#101823)'},
+  'aurora': {name:'极光', css:'radial-gradient(circle at 15% 10%,rgba(120,180,255,.45),transparent 45%),radial-gradient(circle at 85% 80%,rgba(180,130,255,.4),transparent 45%),linear-gradient(140deg,#eef6ff,#e9e6ff)'}
+};
+function chatBgPresetsHtml(){
+  return Object.keys(CHAT_BG_PRESETS).map(k=>{
+    const p=CHAT_BG_PRESETS[k];
+    const bg = p.css || 'linear-gradient(180deg,#f4f8fe,#edf3fb)';
+    return `<button type="button" class="bg-swatch${((state.chatBg&&state.chatBg.kind==='preset'&&state.chatBg.id===k)||(!state.chatBg&&k==='default'))?' on':''}" data-bg="${k}" title="${p.name}" style="background:${bg}" onclick="setChatBg('preset','${k}')"></button>`;
+  }).join('');
+}
+function applyChatBackground(){
+  const body=$('chatBody'); if(!body) return;
+  const bg=state.chatBg;
+  if(bg && bg.kind==='image' && bg.data){
+    body.style.backgroundImage = 'url("'+bg.data.replace(/"/g,'')+'")';
+    body.style.backgroundSize='cover'; body.style.backgroundPosition='center'; body.style.backgroundRepeat='no-repeat';
+  } else if(bg && bg.kind==='preset' && CHAT_BG_PRESETS[bg.id] && CHAT_BG_PRESETS[bg.id].css){
+    body.style.backgroundImage = CHAT_BG_PRESETS[bg.id].css;
+    body.style.backgroundSize='cover'; body.style.backgroundPosition='center'; body.style.backgroundRepeat='no-repeat';
+  } else {
+    body.style.backgroundImage=''; body.style.backgroundSize=''; body.style.backgroundPosition=''; body.style.backgroundRepeat='';
+  }
+  const sw=$('bgSwatches'); if(sw){ sw.innerHTML = chatBgPresetsHtml(); }
+  const st=$('bgStatus');
+  if(st){ st.textContent = bg&&bg.kind==='image' ? '当前：自定义上传图片（已压缩保存在本机，仅本设备可见）' : ('当前：'+(CHAT_BG_PRESETS[(bg&&bg.id)||'default']||CHAT_BG_PRESETS['default']).name+'（仅本机显示）'); }
+}
+function setChatBg(kind, id){
+  if(kind==='preset'){
+    state.chatBg = (!id || id==='default') ? {kind:'preset', id:'default'} : {kind:'preset', id};
+    try{ localStorage.setItem('fxqe-chat-bg', JSON.stringify(state.chatBg)); }catch(e){}
+    applyChatBackground();
+    if(window.__bgInitDone) toast('聊天背景已切换');
+  }
+}
+function loadChatBg(){
+  try{
+    const raw=localStorage.getItem('fxqe-chat-bg');
+    if(raw){ const bg=JSON.parse(raw); if(bg && (bg.kind==='preset' || (bg.kind==='image' && bg.data))) state.chatBg=bg; }
+  }catch(e){}
+  applyChatBackground();
+}
+function onPickBg(el){
+  const f=el.files && el.files[0]; if(!f) return;
+  if(!String(f.type||'').startsWith('image/')){ toast('请选择图片文件（jpg/png/webp 等）'); el.value=''; return; }
+  const url=URL.createObjectURL(f);
+  const img=new Image();
+  img.onload=()=>{
+    try{
+      const max=1600; let w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+      if(!w || !h){ toast('图片尺寸异常，换一张试试'); return; }
+      const k=Math.min(1, max/Math.max(w,h)); w=Math.max(1,Math.round(w*k)); h=Math.max(1,Math.round(h*k));
+      const c=document.createElement('canvas'); c.width=w; c.height=h;
+      const ctx=c.getContext('2d'); ctx.drawImage(img,0,0,w,h);
+      let data=c.toDataURL('image/jpeg',0.82);
+      if(data.length>3.4e6) data=c.toDataURL('image/jpeg',0.6);
+      if(data.length>4.5e6){ toast('图片压缩后仍然太大，请换一张小一点的图片'); return; }
+      const bg={kind:'image', data};
+      try{
+        localStorage.setItem('fxqe-chat-bg', JSON.stringify(bg));
+        state.chatBg=bg; applyChatBackground(); toast('已设置聊天背景（仅本机显示）');
+      }catch(e){ toast('本地存储空间不足，图片没保存成功，换一张小一点的图片'); }
+    } finally { try{ URL.revokeObjectURL(url); }catch(e){} el.value=''; }
+  };
+  img.onerror=()=>{ toast('图片读取失败，换一张图片试试'); try{ URL.revokeObjectURL(url); }catch(e){} el.value=''; };
+  img.src=url;
+}
+
 async function requestNotify(){
   if(!('Notification' in window)){ toast('当前环境不支持系统通知，仍会在应用内和聊天里提醒'); return; }
   if(Notification.permission==='granted'){ toast('桌面通知已开启（日程提醒 + 新消息）'); return; }

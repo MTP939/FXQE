@@ -1759,14 +1759,14 @@ mod tests {
         let store = Store::open_memory().unwrap();
         let now = crate::now();
         let body = serde_json::to_string(&crate::proto::MessageBody {
-            conv: "c".into(), text: "隐".into(), kind: "text".into(), thread: "root-1".into(), expires_at: now + 60,
+            conv: "c".into(), text: "隐".into(), kind: "text".into(), thread: "root-1".into(), expires_at: now + 60, ..Default::default()
         }).unwrap();
         store.insert_message("u-doom", "c", "me", "pk", 1, "text", &body, "sig", "delivered").unwrap();
         let got: (String, i64) = store.conn.query_row("SELECT thread, expires_at FROM messages WHERE uuid='u-doom'", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
         assert_eq!(got.0, "root-1"); assert_eq!(got.1, now + 60);
         // 已过期的消息在查询与清理中消失
         let old = serde_json::to_string(&crate::proto::MessageBody {
-            conv: "c".into(), text: "旧".into(), kind: "text".into(), thread: "".into(), expires_at: now - 5,
+            conv: "c".into(), text: "旧".into(), kind: "text".into(), thread: "".into(), expires_at: now - 5, ..Default::default()
         }).unwrap();
         store.insert_message("u-old", "c", "me", "pk", 2, "text", &old, "sig", "delivered").unwrap();
         assert_eq!(store.messages_since("c", 0, 10).len(), 1);

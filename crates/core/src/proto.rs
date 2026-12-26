@@ -17,6 +17,10 @@ pub struct MessageBody {
     /// 阅后即焚到期时间（Unix 秒，Signal 式消失消息）；0 表示普通消息
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub expires_at: i64,
+    /// 发送者选择的字体标识（如 yahei / kaiti / simsun），空表示默认字体；
+    /// 随签名消息一起传输，对方收到后按同一字体标识渲染
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub font: String,
 }
 fn is_zero_i64(v: &i64) -> bool { *v == 0 }
 
@@ -63,15 +67,26 @@ impl SignedMessage {
         Self::create_with_uuid_meta(id, &uuid_like(), conv, text, kind, seq, thread, expires_at)
     }
 
+    /// 带话题/阅后即焚/字体元数据创建消息（字体随签名消息体传输）
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_meta_font(id: &Identity, conv: &str, text: &str, kind: &str, seq: i64, thread: &str, expires_at: i64, font: &str) -> Self {
+        Self::create_with_uuid_meta_font(id, &uuid_like(), conv, text, kind, seq, thread, expires_at, font)
+    }
+
     /// 指定 uuid 创建（编辑消息要沿用原 uuid，uuid 本身在签名覆盖范围内）
     pub fn create_with_uuid(id: &Identity, uuid: &str, conv: &str, text: &str, kind: &str, seq: i64) -> Self {
         Self::create_with_uuid_meta(id, uuid, conv, text, kind, seq, "", 0)
     }
 
     pub fn create_with_uuid_meta(id: &Identity, uuid: &str, conv: &str, text: &str, kind: &str, seq: i64, thread: &str, expires_at: i64) -> Self {
+        Self::create_with_uuid_meta_font(id, uuid, conv, text, kind, seq, thread, expires_at, "")
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_with_uuid_meta_font(id: &Identity, uuid: &str, conv: &str, text: &str, kind: &str, seq: i64, thread: &str, expires_at: i64, font: &str) -> Self {
         let uuid = uuid.to_string();
         let body = MessageBody { conv: conv.into(), text: text.into(), kind: kind.into(),
-            thread: thread.to_string(), expires_at, ..Default::default() };
+            thread: thread.to_string(), expires_at, font: font.to_string(), ..Default::default() };
         let ts = crate::now();
         let sender = id.peer_id();
         let hlc = crate::store::hlc_now(&sender);
@@ -262,5 +277,25 @@ mod tests {
         assert_eq!(hb["kind"], "heartbeat");
         assert_eq!(hb["version"], 1);
         assert_eq!(hb["net_version"], 3);
+    }
+
+}
+
+#[cfg(test)]
+mod font_tests {
+    use super::*;
+    #[test]
+    fn font_meta_signed_and_roundtrip() {
+        let id = Identity::generate();
+        let m = SignedMessage::create_meta_font(&id, "conv1", "你好字体", "text", 1, "", 0, "kaiti");
+        assert_eq!(m.body.font, "kaiti");
+        assert!(m.verify());
+        let js = serde_json::to_string(&m).unwrap();
+        let back: SignedMessage = serde_json::from_str(&js).unwrap();
+        assert_eq!(back.body.font, "kaiti");
+        assert!(back.verify());
+        // 空字体序列化时省略，保持旧消息签名不变
+        let plain = SignedMessage::create_meta(&id, "conv1", "hi", "text", 2, "", 0);
+        assert!(!serde_json::to_string(&plain).unwrap().contains("\"font\""));
     }
 }
