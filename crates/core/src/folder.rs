@@ -283,7 +283,7 @@ pub fn handle_server_frame(session: &mut Session, store: &Store, home: &Path, pe
 }
 
 fn connect(addr: &str, id: &Identity) -> Result<Session, String> {
-    let mut s = link::dial(addr, id)?;
+    let s = link::dial(addr, id)?;
     s.set_timeout(60);
     Ok(s)
 }

@@ -324,6 +324,10 @@
   .bubble.md span.md-quote{display:block;border-left:3px solid #9bb8dd;padding-left:8px;color:#6b7d96}
   .bubble.md a{color:#0b6fd8;text-decoration:underline}
   html[data-theme="dark"] .bubble.md a{color:#7ec0ff}
+  .bubble.md{position:relative}
+  .bubble-copy{position:absolute;top:-11px;right:10px;display:none;font-size:11px;line-height:1;padding:4px 8px;border-radius:8px;border:1px solid #dbe4f0;background:#fff;color:#345;cursor:pointer;box-shadow:0 2px 8px rgba(20,40,80,.14);white-space:nowrap;z-index:2}
+  .msg:hover .bubble-copy{display:block}
+  html[data-theme="dark"] .bubble-copy{background:#222e3f;color:#cfe0f5;border-color:#33455c}
   .bubble.ephemeral{border:1px dashed #ff9f43}
   .bubble .ephem-tag{font-size:11px;color:#d97706;margin-top:4px}
   .thread-bar{display:none;align-items:center;gap:8px;padding:6px 10px;background:#eef5ff;border:1px solid #cfe2ff;border-radius:10px;margin:0 0 6px;font-size:12px;flex-wrap:wrap}
@@ -1384,9 +1388,11 @@ async function loadMessages(){
   if(state.threadFocus){ const root=byUuid[state.threadFocus]; list=allMsgs.filter(m=>m.uuid===state.threadFocus || m.thread===state.threadFocus); if(root && !list.some(x=>x.uuid===root.uuid)) list=[root].concat(list); }
   let lastDay = '';
   const rows = [];
+  window.__msgText = {}; window.__msgFile = {};
   const nowSec=Math.floor(Date.now()/1000); let nextExpire=0;
   for(const m of list){
     const mine = state.me && m.sender === state.me.peer_id;
+    if(m.uuid){ window.__msgText[m.uuid]=String(m.text||''); if(m.name) window.__msgFile[m.uuid]=String(m.name); }
     const d = new Date(m.ts*1000);
     const ds = d.toDateString();
     if(ds !== lastDay){ lastDay = ds; rows.push(`<div class="day-sep"><span>${fmtDay(m.ts)}</span></div>`); }
@@ -1502,6 +1508,13 @@ function renderRich(tx){
   h=h.replace(/\u0000B(\d+)\u0000/g,(m,i)=>'<pre class="md-code">'+esc(blocks[+i])+'</pre>');
   return h;
 }
+function copyMsgText(uuid){
+  const tx=(window.__msgText&&window.__msgText[uuid])||'';
+  if(!tx){ toast('这条消息没有可复制的文字'); return; }
+  const done=()=>toast('已复制消息文字');
+  const fallback=()=>{ try{ const ta=document.createElement('textarea'); ta.value=tx; ta.style.position='fixed'; ta.style.left='-9999px'; document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); ta.remove(); ok?done():toast('复制失败，请打开消息长按/选中复制'); }catch(e){ toast('复制失败，请手动选中复制'); } };
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(tx).then(done).catch(fallback); } else fallback();
+}
 function renderBubble(m){
   if(m.kind!=='file'){
     const tx=String(m.text||'');
@@ -1509,7 +1522,7 @@ function renderBubble(m){
       const html=esc(tx).replace(/(https:\/\/uri\.amap\.com[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">📍 打开地图查看位置</a>').replace(/\n/g,'<br>');
       return `<div class="bubble sos-bubble">${html}</div>`;
     }
-    return `<div class="bubble md ${m.expires_at?'ephemeral':''}">${renderRich(tx)}</div>`;
+    return `<div class="bubble md ${m.expires_at?'ephemeral':''}">${renderRich(tx)}<button class="bubble-copy" title="复制这条消息的文字" onclick="copyMsgText('${esc(m.uuid)}')">⧉ 复制文字</button></div>`;
   }
   const k=fileKindOf(m.name||m.text);
   const nm=esc(m.name||m.text), u=m.url||'', bn=esc(m.name||'');

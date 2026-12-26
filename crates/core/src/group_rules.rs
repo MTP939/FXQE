@@ -544,7 +544,7 @@ fn parse_quiet_range(s: &str) -> Option<(u32, u32)> {
             }
             let mut after = cur;
             let mut skipped = 0;
-            while after < chars.len() && (matches!(chars[after], 'h' | ' ' | '时' | '時' | '點' | '点' | '시' | '시') || chars[after] == '\t') && skipped < 4 {
+            while after < chars.len() && (matches!(chars[after], 'h' | ' ' | '时' | '時' | '點' | '点' | '시') || chars[after] == '\t') && skipped < 4 {
                 after += 1; skipped += 1;
             }
             let prefix: String = chars[i.saturating_sub(6)..i].iter().collect();
