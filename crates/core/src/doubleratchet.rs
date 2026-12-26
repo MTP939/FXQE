@@ -1,0 +1,276 @@
+//! 完整版 Double Ratchet（Signal 规范）：非对称 DH 棘轮 + 发送/接收对称链 + 跳过的消息密钥。
+//! 初始根密钥来自双方静态 X448 包裹密钥的 ECDH（simplex::wrap_*），
+//! 之后每轮由随机生成的 DH 棘轮密钥对推进；每条消息带头部 (dh_pub, pn, n)，
+//! 乱序/离线补发的消息通过缓存的 skipped key 解密。状态按会话持久化到本地 SQLite。
+//! 密文格式： qdr1:<dh_pub_hex>:<pn>:<n>:<nonce_hex>:<ct_hex>
+use crate::identity::Identity;
+use crate::store::Store;
+use chacha20poly1305::aead::{Aead, KeyInit, Payload};
+use chacha20poly1305::{ChaCha20Poly1305, Nonce};
+use rand::RngCore;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use x448::{PublicKey, Secret};
+
+pub const PREFIX: &str = "qdr1:";
+const MAX_SKIP: usize = 400;
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct DrState {
+    root: String,
+    dh_priv: String,
+    dh_pub: String,
+    dh_remote: Option<String>,
+    cks: Option<String>,
+    ckr: Option<String>,
+    ns: u32,
+    nr: u32,
+    pn: u32,
+    skipped: HashMap<String, String>,
+}
+
+fn sha(tag: &str, parts: &[&[u8]]) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(tag.as_bytes());
+    for p in parts { h.update(p); }
+    h.finalize().into()
+}
+
+fn hx(b: &[u8]) -> String { hex::encode(b) }
+fn unhex(s: &str) -> Option<Vec<u8>> { hex::decode(s).ok() }
+
+fn kdf_rk(root: &[u8; 32], dh_out: &[u8]) -> ([u8; 32], [u8; 32]) {
+    let okm = sha("fxqe-dr-kdf|", &[root, dh_out]);
+    (sha("rk|", &[&okm]), sha("ck|", &[&okm]))
+}
+
+fn kdf_ck(ck: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
+    (sha("msg|", &[ck]), sha("chain|", &[ck]))
+}
+
+fn arr32(v: &[u8]) -> Option<[u8; 32]> {
+    if v.len() != 32 { return None; }
+    let mut a = [0u8; 32];
+    a.copy_from_slice(v);
+    Some(a)
+}
+
+fn arr56(v: &[u8]) -> Option<[u8; 56]> {
+    if v.len() != 56 { return None; }
+    let mut a = [0u8; 56];
+    a.copy_from_slice(v);
+    Some(a)
+}
+
+fn gen_dh() -> (Secret, PublicKey) {
+    let mut b = [0u8; 56];
+    rand::thread_rng().fill_bytes(&mut b);
+    b[0] &= 252;
+    b[55] |= 128;
+    let s = Secret::from_bytes(&b).expect("56 bytes");
+    let p = PublicKey::from(&s);
+    (s, p)
+}
+
+fn dh(priv_hex: &str, pub_hex: &str) -> Option<Vec<u8>> {
+    let s = Secret::from_bytes(&arr56(&unhex(priv_hex)?)?)?;
+    let p = PublicKey::from_bytes(&unhex(pub_hex)?)?;
+    Some(s.as_diffie_hellman(&p)?.as_bytes().to_vec())
+}
+
+/// 规范会话 ID（双 peer_id 排序）
+pub fn channel(a: &str, b: &str) -> String {
+    if a <= b { format!("{a}:{b}") } else { format!("{b}:{a}") }
+}
+
+pub fn init_root(id: &Identity, peer_wp_hex: &str, ch: &str) -> Option<[u8; 32]> {
+    let shared = crate::simplex::shared_secret(id, peer_wp_hex)?;
+    Some(sha("fxqe-dr-root|", &[&shared, ch.as_bytes()]))
+}
+
+fn load(store: &Store, ch: &str) -> Option<DrState> {
+    store.ratchet_get(ch).and_then(|j| serde_json::from_str::<DrState>(&j).ok())
+}
+
+fn save(store: &Store, ch: &str, st: &DrState) {
+    if let Ok(j) = serde_json::to_string(st) { store.ratchet_set(ch, &j); }
+}
+
+fn static_priv(id: &Identity) -> String { hx(crate::simplex::wrap_secret(id).as_bytes()) }
+
+/// 发送方首次初始化：以对方静态 wp 作为远端 DH，生成本机棘轮对并推进一次根密钥
+fn init_sender(id: &Identity, peer_wp_hex: &str, ch: &str) -> Option<DrState> {
+    let root = init_root(id, peer_wp_hex, ch)?;
+    let (s, p) = gen_dh();
+    let out = dh(&hx(s.as_bytes()), peer_wp_hex)?;
+    let (root2, ck) = kdf_rk(&root, &out);
+    Some(DrState {
+        root: hx(&root2),
+        dh_priv: hx(s.as_bytes()),
+        dh_pub: hx(p.as_bytes()),
+        dh_remote: Some(peer_wp_hex.to_lowercase()),
+        cks: Some(hx(&ck)),
+        ckr: None,
+        ns: 0, nr: 0, pn: 0,
+        skipped: HashMap::new(),
+    })
+}
+
+/// 接收方首次初始化：以本机静态 wp 密钥对作为初始 DH，等对方发来棘轮公钥
+fn init_receiver(id: &Identity, peer_wp_hex: &str, ch: &str) -> Option<DrState> {
+    let root = init_root(id, peer_wp_hex, ch)?;
+    Some(DrState {
+        root: hx(&root),
+        dh_priv: static_priv(id),
+        dh_pub: crate::simplex::wrap_public_hex(id),
+        dh_remote: None,
+        cks: None, ckr: None,
+        ns: 0, nr: 0, pn: 0,
+        skipped: HashMap::new(),
+    })
+}
+
+pub fn encrypt_message(store: &Store, id: &Identity, conv_peer: &str, text: &str) -> Option<String> {
+    if text.starts_with(PREFIX) { return Some(text.to_string()); }
+    let wp = store.contact_wrap_pub(conv_peer);
+    if wp.len() < 100 { return None; }
+    let ch = channel(&id.peer_id(), conv_peer);
+    let mut st = match load(store, &ch) {
+        Some(s) => s,
+        None => init_sender(id, &wp, &ch)?,
+    };
+    // 若接收过对方新棘轮公钥但发送链尚未建立，补一次发送棘轮
+    if st.cks.is_none() {
+        let remote = st.dh_remote.clone()?;
+        let out = dh(&st.dh_priv, &remote)?;
+        let root = arr32(&unhex(&st.root)?)?;
+        let (r2, ck) = kdf_rk(&root, &out);
+        st.root = hx(&r2);
+        st.cks = Some(hx(&ck));
+        st.ns = 0;
+    }
+    let ck = arr32(&unhex(st.cks.as_deref()?)?)?;
+    let (mk, ck_next) = kdf_ck(&ck);
+    st.cks = Some(hx(&ck_next));
+    let n = st.ns;
+    st.ns += 1;
+    let mut nonce = [0u8; 12];
+    rand::thread_rng().fill_bytes(&mut nonce);
+    let aad = format!("{}|{}|{}", st.dh_pub, st.pn, n);
+    let c = ChaCha20Poly1305::new_from_slice(&mk).ok()?;
+    let ct = c.encrypt(Nonce::from_slice(&nonce), Payload { msg: text.as_bytes(), aad: aad.as_bytes() }).ok()?;
+    save(store, &ch, &st);
+    Some(format!("{PREFIX}{}:{}:{}:{}:{}", st.dh_pub, st.pn, n, hx(&nonce), hx(&ct)))
+}
+
+fn take_skipped(st: &mut DrState, dh_pub: &str, n: u32) -> Option<[u8; 32]> {
+    let k = format!("{dh_pub}:{n}");
+    let v = st.skipped.remove(&k)?;
+    arr32(&unhex(&v)?)
+}
+
+fn skip_recv_chain(st: &mut DrState, until: u32) -> Option<()> {
+    let mut ck = arr32(&unhex(st.ckr.as_deref()?)?)?;
+    let remote = st.dh_remote.clone()?;
+    while st.nr < until {
+        let (mk, next) = kdf_ck(&ck);
+        if st.skipped.len() >= MAX_SKIP { return None; }
+        st.skipped.insert(format!("{remote}:{}", st.nr), hx(&mk));
+        st.nr += 1;
+        ck = next;
+    }
+    st.ckr = Some(hx(&ck));
+    Some(())
+}
+
+pub fn decrypt_message(store: &Store, id: &Identity, conv_peer: &str, text: &str) -> Option<String> {
+    let rest = text.strip_prefix(PREFIX)?;
+    let parts: Vec<&str> = rest.split(':').collect();
+    if parts.len() != 5 { return None; }
+    let (dh_pub, pn, n) = (parts[0].to_lowercase(), parts[1].parse::<u32>().ok()?, parts[2].parse::<u32>().ok()?);
+    let nonce = unhex(parts[3])?;
+    let ct = unhex(parts[4])?;
+    if nonce.len() != 12 { return None; }
+    let ch = channel(&id.peer_id(), conv_peer);
+    let mut st = match load(store, &ch) {
+        Some(s) => s,
+        None => {
+            let wp = store.contact_wrap_pub(conv_peer);
+            if wp.len() < 100 { return None; }
+            init_receiver(id, &wp, &ch)?
+        }
+    };
+    let aad = format!("{dh_pub}|{pn}|{n}");
+    // 1) 跳过的密钥里有就直接用
+    if let Some(mk) = take_skipped(&mut st, &dh_pub, n) {
+        let c = ChaCha20Poly1305::new_from_slice(&mk).ok()?;
+        let pt = c.decrypt(Nonce::from_slice(&nonce), Payload { msg: &ct, aad: aad.as_bytes() }).ok()?;
+        save(store, &ch, &st);
+        return String::from_utf8(pt).ok();
+    }
+    // 2) 新棘轮公钥 → 推进接收棘轮并生成本机新发送棘轮对
+    if st.dh_remote.as_deref() != Some(dh_pub.as_str()) {
+        if let Some(remote_old) = st.dh_remote.clone() {
+            if st.ckr.is_some() {
+                skip_recv_chain(&mut st, pn)?;
+            }
+            let _ = remote_old;
+        }
+        let root = arr32(&unhex(&st.root)?)?;
+        let out_recv = dh(&st.dh_priv, &dh_pub)?;
+        let (r1, ckr) = kdf_rk(&root, &out_recv);
+        st.root = hx(&r1);
+        st.ckr = Some(hx(&ckr));
+        st.dh_remote = Some(dh_pub.clone());
+        st.nr = 0;
+        st.pn = st.ns;
+        st.ns = 0;
+        let (s_new, p_new) = gen_dh();
+        st.dh_priv = hx(s_new.as_bytes());
+        st.dh_pub = hx(p_new.as_bytes());
+        let out_send = dh(&st.dh_priv, &dh_pub)?;
+        let (r2, cks) = kdf_rk(&r1, &out_send);
+        st.root = hx(&r2);
+        st.cks = Some(hx(&cks));
+    }
+    // 3) 推进接收链到 n
+    skip_recv_chain(&mut st, n)?;
+    let ck = arr32(&unhex(st.ckr.as_deref()?)?)?;
+    let (mk, ck_next) = kdf_ck(&ck);
+    st.ckr = Some(hx(&ck_next));
+    st.nr = n + 1;
+    let c = ChaCha20Poly1305::new_from_slice(&mk).ok()?;
+    let pt = c.decrypt(Nonce::from_slice(&nonce), Payload { msg: &ct, aad: aad.as_bytes() }).ok()?;
+    save(store, &ch, &st);
+    String::from_utf8(pt).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn dr_roundtrip() {
+        let da = std::env::temp_dir().join(format!("dr_a_{}.db", std::process::id()));
+        let db = std::env::temp_dir().join(format!("dr_b_{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&da); let _ = std::fs::remove_file(&db);
+        let sa = Store::open(&da).unwrap();
+        let sb = Store::open(&db).unwrap();
+        let a = Identity::generate(); let b = Identity::generate();
+        let (aid, bid) = (a.peer_id(), b.peer_id());
+        let (apub, bpub) = (a.public_hex(), b.public_hex());
+        sa.upsert_contact(&bid, &bpub, "127.0.0.1:1", Some("B")).ok();
+        sa.set_contact_wrap_pub(&bid, &crate::simplex::wrap_public_hex(&b));
+        sb.upsert_contact(&aid, &apub, "127.0.0.1:2", Some("A")).ok();
+        sb.set_contact_wrap_pub(&aid, &crate::simplex::wrap_public_hex(&a));
+        let c1 = encrypt_message(&sa, &a, &bid, "hello1").expect("enc1");
+        eprintln!("c1={}", &c1[..60.min(c1.len())]);
+        let p1 = decrypt_message(&sb, &b, &aid, &c1);
+        eprintln!("p1={:?}", p1);
+        assert_eq!(p1.as_deref(), Some("hello1"));
+        let c2 = encrypt_message(&sb, &b, &aid, "reply1").expect("enc2");
+        let p2 = decrypt_message(&sa, &a, &bid, &c2);
+        eprintln!("p2={:?}", p2);
+        assert_eq!(p2.as_deref(), Some("reply1"));
+    }
+}

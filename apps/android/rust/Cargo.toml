@@ -1,0 +1,12 @@
+[package]
+name = "fxqe-android"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "fxqe"
+crate-type = ["cdylib"]
+
+[dependencies]
+fxqe-core = { path = "../../../crates/core" }
+jni = "0.21"

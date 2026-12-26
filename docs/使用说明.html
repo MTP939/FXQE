@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FXQE 使用说明 · 全功能手册</title>
+<style>
+:root{--bg:#0f1216;--panel:#171c23;--panel2:#1e252e;--text:#e6edf3;--dim:#9aa7b4;--line:#2a3440;--acc:#4ea1ff;--acc2:#33d69f;--warn:#ffb454;--bad:#ff6b6b;--code:#0b0f13}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.75 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+header{position:sticky;top:0;z-index:20;background:rgba(15,18,22,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:20px;letter-spacing:1px;color:var(--acc2)}
+.sub{color:var(--dim);font-size:13px}
+.search{margin-left:auto;background:var(--code);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 12px;width:220px;max-width:100%;outline:none}
+.search:focus{border-color:var(--acc)}
+.wrap{display:grid;grid-template-columns:230px minmax(0,1fr);gap:0;max-width:1280px;margin:0 auto}
+nav.toc{position:sticky;top:62px;align-self:start;height:calc(100vh - 62px);overflow:auto;padding:18px 10px 40px 18px;border-right:1px solid var(--line);font-size:13px}
+nav.toc a{display:block;color:var(--dim);padding:4px 8px;border-radius:6px;border-left:2px solid transparent}
+nav.toc a:hover{color:var(--text);background:var(--panel);text-decoration:none}
+nav.toc a.on{color:var(--acc);border-left-color:var(--acc);background:var(--panel)}
+main{padding:26px 34px 80px;min-width:0}
+h1{font-size:28px;margin:6px 0 6px}
+h2{font-size:21px;margin:44px 0 12px;padding-top:8px;border-top:1px solid var(--line);color:#fff}
+h3{font-size:16px;margin:22px 0 8px;color:var(--acc)}
+p{margin:8px 0}
+ul,ol{margin:8px 0;padding-left:22px}
+li{margin:4px 0}
+code{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c9e3ff}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow:auto;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#cfe3f5;position:relative}
+pre code{border:0;padding:0;background:none}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px;margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);color:#fff;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.box{border:1px solid var(--line);border-left:4px solid var(--acc);background:var(--panel);border-radius:8px;padding:10px 14px;margin:12px 0}
+.box.ok{border-left-color:var(--acc2)}
+.box.warn{border-left-color:var(--warn)}
+.box.bad{border-left-color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card b{color:#fff}
+.card span{display:block;color:var(--dim);font-size:13px;margin-top:4px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--dim);margin-right:4px}
+.tag.g{color:var(--acc2);border-color:#1f6a54}
+.tag.y{color:var(--warn);border-color:#6b4f22}
+.kbd{font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 6px}
+.hidden{display:none!important}
+footer{color:var(--dim);font-size:12px;border-top:1px solid var(--line);margin-top:50px;padding-top:14px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}nav.toc{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:18px 16px 60px}.search{width:100%;margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">FXQE</span>
+  <span class="sub">去中心 P2P 加密通讯 · 全功能使用说明</span>
+  <input class="search" id="q" placeholder="搜索本页内容（如 通话、EasyTier）">
+</header>
+
+<div class="wrap">
+<nav class="toc" id="toc">
+  <a href="#intro">1. 软件是什么</a>
+  <a href="#crypto">2. 加密与身份模型</a>
+  <a href="#pkg">3. 安装包与目录</a>
+  <a href="#install-win">4. Windows 便携版与启动</a>
+  <a href="#install-android">5. Android 安装与启动</a>
+  <a href="#install-linux">6. Linux 使用</a>
+  <a href="#firstrun">7. 首次启动：口令与身份</a>
+  <a href="#gui">8. 界面介绍（原生 / 网页）</a>
+  <a href="#friends">9. 加好友（4 种方式）</a>
+  <a href="#groups">10. 群聊与群管理</a>
+  <a href="#chat">11. 聊天、加密与消息功能</a>
+  <a href="#files">12. 文件传输与打开</a>
+  <a href="#call">13. 语音 / 视频通话</a>
+  <a href="#easytier">14. EasyTier 组网与配置向导</a>
+  <a href="#nodes">15. 节点清单、探测与体检</a>
+  <a href="#multi">16. 一机多实例与便携版</a>
+  <a href="#remote">17. 远程协助</a>
+  <a href="#backup">18. 备份、迁移与销毁</a>
+  <a href="#cli">19. 命令速查</a>
+  <a href="#api">20. 本地 HTTP API</a>
+  <a href="#env">21. 环境变量与数据文件</a>
+  <a href="#build">22. 从源码编译</a>
+  <a href="#helpdoc">23. 内置帮助与名称说明</a>
+  <a href="#limits">24. 已知限制与安全提醒</a>
+  <a href="#faq">24. 常见问题排查</a>
+  <a href="#profile-rules">25. 昵称、头像图标与群规则</a>
+  <a href="#dev-card">26. 开发者信息卡与启动等待</a>
+</nav>
+
+<main id="main">
+<h1>FXQE 使用说明（完整版）</h1>
+<p>正式名称 <b>FXQE</b>。命令行程序叫 <code>fxqe</code>，Windows 安装后主程序为 <code>FXQE.exe</code>；二维码协议 <code>fxqe://</code>、数据目录 <code>~/.fxqe</code>、数据库 <code>fxqe.db</code>、环境变量 <code>FXQE_*</code>、Android 包名 <code>top.fxqe.app</code>，所有标识统一为 FXQE，<b>不再兼容任何其他名称或旧前缀</b>。</p>
+<div class="grid">
+  <div class="card"><b>端到端加密</b><span>X448 + ChaCha20-Poly1305；单聊完整版 Double Ratchet；群聊按名册包裹群密钥</span></div>
+  <div class="card"><b>身份签名</b><span>ML-DSA-87（抗量子）签名消息、群元数据、文件哈希；Argon2id 口令保护私钥</span></div>
+  <div class="card"><b>去中心传输</b><span>直连 + EasyTier 虚拟组网 + UDP 打洞 + 汇聚服务器 + 中继批量转发 + 离线托管</span></div>
+  <div class="card"><b>界面</b><span>Windows 默认 Win32 原生 QQ 风格窗口（纯 Win32 API 手绘，不依赖 Edge/Chrome/WebView2）；Android WebView 同款界面；也可只用浏览器，或纯后台</span></div>
+</div>
+
+<h2 id="intro">1. 软件是什么</h2>
+<p>FXQE 是一个自托管的点对点加密聊天工具，面向熟人小圈子：没有中心账号服务器，身份就是本机生成的一对密钥；消息、群聊、文件、通话都直接或经中继加密传输；内置 <b>EasyTier</b> 组网内核，可跨局域网通过公共或自建节点打通。</p>
+<p>它融合了多个开源去中心化聊天项目的思路，并全部用 Rust 实现：</p>
+<div class="tablewrap"><table>
+<tr><th>借鉴来源</th><th>在 FXQE 中的落地</th></tr>
+<tr><td>FOC</td><td>信封级 PoW（先验工作量证明再验签）、中继批量转发（≤32 条/帧，TTL 转发去重）、签名节点列表、presence 心跳时间窗、暗色主题</td></tr>
+<tr><td>Delta Chat（SecureJoin）</td><td>二维码带公钥指纹，加好友时校验指纹不符直接拒绝，好友显示 <code>[已验]</code></td></tr>
+<tr><td>Cwtch</td><td>离线托管 / 存储转发：群消息按成员归档，72 小时过期，上线自动投递验签</td></tr>
+<tr><td>SimpleX</td><td>一次性邀请码（1 小时、用一次即失效）；群密钥 content_key 按成员名册用 X448 密封盒逐人包裹</td></tr>
+<tr><td>Signal / Session</td><td>单聊完整版 Double Ratchet（DH 棘轮 + 双链 + 跳过密钥缓存）</td></tr>
+<tr><td>Tox</td><td>媒体交给外部播放器/程序（<code>fxqe open</code>、通话外部采集/播放），媒体流仍走自己的加密会话</td></tr>
+</table></div>
+
+<div class="box ok"><b>2.3.1 内测版更新（三端同步）：</b>① <b>拉好友进群</b>：群主在群成员面板（网页）、Windows 原生窗口「拉友进群」按钮、Android「更多 → 拉好友进群（勾选自己的好友）」里从自己的好友列表勾选，一次把多位好友拉进当前群；群主重新按名册包裹群密钥并在线推送签名群资料 + 群密钥，对方立即入群并能收发群消息（接口 <code>POST /api/groups/add_members</code>）。② <b>Windows 便携版 + Linux 版合并</b>：同一个压缩包 <code>fxqe-pc.zip</code> 同时含 <code>FXQE.exe</code>、<code>FXQE-linux-x64</code>、两套内置 EasyTier 与数据目录；在 PowerShell 窗口运行 <code>.\Start-FXQE.ps1</code>（或双击 <code>Start-FXQE.cmd</code>）自动识别系统并启动对应版本，其余参数原样传给 FXQE。③ <b>纯净源码包</b>：<code>fxqe-src.zip</code> 只含 Rust 源码、Android/iOS/Harmony/macOS 工程文件、构建脚本与文档，不含 exe/APK/EasyTier 二进制/数据库/密钥/jar 等杂物，可直接上传开源网站；Android 构建脚本缺少 ZXing 时会自动从 Maven 下载。④ Windows 仍只有便携版，无安装器。</div>
+<div class="box ok"><b>2.3.1 新增（全平台）：</b>图片 / 视频 / 表情包发送（走已有加密文件通道，SHA-256 + 签名校验 + 分片续传）；图片/视频在网页内联预览，并可交给系统外部关联程序打开（网页/Windows 用本机默认程序，Android 用系统图片/视频播放器通过 <code>content://top.fxqe.app.files</code> 打开）；语音通话、视频通话、观看对方屏幕三个入口进入网页顶栏、Windows 原生窗口第二行按钮、Android 输入栏与「更多」菜单，媒体流仍走 FXQE 已加密 link 会话，采集/播放交给外部 ffmpeg/ffplay 或自配命令；Android 与 Windows 可在界面里配置 <code>call_player</code> / <code>call_capture</code> / <code>screen_capture</code>。</div>
+<div class="box ok"><b>2.3.1 新增（全平台补齐）：</b>① <b>群聊升级</b>：群内发图片/视频/表情/文件（群主或群成员发送时逐个分发给群成员）；群改名/公告/模式 A-B 切换/管理员/敏感词（<code>POST /api/groups/update</code>）；移出成员（<code>/api/groups/kick</code>，被踢者本地立即删群并收到签名踢人帧）；转让群主（<code>/api/groups/transfer</code>，群主签名移交）；② <b>文件库与共享</b>：本机文件库（<code>GET /api/files</code> / <code>POST /api/file/delete</code>），网页「文件」标签页可查看已收文件并一键转发给好友/群；聊天文件消息带直接下载/外部打开按钮；③ <b>真实远控</b>：除了看屏，新增系统级鼠标键盘输入注入（Windows 原生 Win32 <code>SetCursorPos/mouse_event/keybd_event/SendInput</code>，Linux 用 <code>xdotool</code> 或自定义 <code>remote_input_cmd</code>），支持点击/右键/移动/滚轮/按键/输入文字；网页与 Windows 新增「远控」面板（生成邀请复制、粘贴邀请建立会话、会话列表、触控板、文字/按键）；Android 新增群管理/群成员/文件库/远控入口。</div>
+<div class="box ok"><b>2.3.1 新增（三端同一水平线）：</b>① <b>文件发送</b>（点对点传文件：对方本地立即收到完整文件进入文件库/聊天，选择「保存到本地」即可落盘；网页端支持右键文件→保存/另存为，以及<b>直接从窗口拖到桌面或文件夹</b>保存；Windows 原生窗口新增「文件库」独立窗口，左键把文件<b>拖出窗口</b>到桌面即可保存，<b>右键文件→保存文件到本地…</b>弹出系统另存为对话框，也可发送到当前会话；Android 文件库/聊天文件点开可选「保存到本机」，走系统文件选择器保存）。② <b>文件夹共享</b>（与文件发送不同：把本机某个文件夹按只读/可读写共享给好友，对方可<b>远程浏览、下载、上传、新建文件夹、改名、删除</b>里面的内容，全部走加密 link 会话并限制在共享根目录内，拒绝 .. 越界与只读修改）。网页新增「文件共享」标签页与文件夹浏览器；Windows 原生窗口第三行新增「文件夹共享」命令面板；Android「更多 → 文件夹共享」可创建共享、浏览并远程修改对方文件夹。③ <b>Windows 取消安装版</b>：只提供便携版（解压即用，数据在 data\ 目录；原 FXQE-setup 安装器已移除）。</div>
+
+<h2 id="crypto">2. 加密与身份模型</h2>
+<h3>2.1 身份与启动口令</h3>
+<ul>
+<li>首次运行生成 <b>ML-DSA-87</b> 身份密钥对（Level 5，抗量子），保存在 <code>identity.keystore.json</code>。</li>
+<li>私钥用 <b>Argon2id</b>（随机盐）从启动口令派生密钥后再加密。<b>启动必须输入口令</b>：命令行可用 <code>--password</code> 或环境变量 <code>FXQE_PASSWORD</code>，否则交互输入；Windows 原生窗口模式在控制台窗口设置/输入；Android 首次进入设置口令。</li>
+<li>口令错误无法解锁，程序直接退出；<b>口令忘记则身份不可恢复</b>（无服务器托管）。口令至少 4 位，建议更长。</li>
+<li>自己的公钥/网络 ID/指纹可在界面「我的二维码 / 我的 ID」或 <code>/api/me</code> 查看。<code>fxqe run --name 昵称</code> 每次启动都会更新对外昵称。</li>
+</ul>
+<h3>2.2 对方的公钥如何保存与核对</h3>
+<ul>
+<li>加好友成功或收到对方 <code>friend_hello</code> 时，对方公钥会用<b>你自己私钥派生的密钥</b>加密后落盘（<code>contacts.public_key_sealed</code>，ChaCha20-Poly1305）。</li>
+<li>收到单聊/群消息时，若本地存有该发送者封存的公钥，会解封比对消息里携带的公钥，不一致直接拒收。</li>
+<li>发消息始终用本机私钥签名（ML-DSA-87），对方用你的公钥验签。</li>
+</ul>
+<h3>2.3 链路与消息加密</h3>
+<ul>
+<li>链路：X448 密钥协商，ChaCha20-Poly1305 帧加密，双向独立密钥 + 方向隔离 nonce。</li>
+<li><b>单聊（完整版 Double Ratchet，<code>qdr1:</code>）</b>：初始根密钥 = 双方静态 X448 包裹密钥 ECDH 派生；每轮随机生成新 X448 DH 棘轮密钥对推进根密钥；发送链/接收链各自推进，每条消息一把独立密钥；支持乱序/离线补发（缓存跳过的消息密钥，最多 400 个）；状态存 SQLite 表 <code>ratchet_state</code>，库里只存 <code>qdr1:&lt;dh_pub&gt;:&lt;pn&gt;:&lt;n&gt;:&lt;nonce&gt;:&lt;密文&gt;</code>，明文缓存于 <code>plain_cache</code>。收到密文当场推进棘轮并解密。旧 <code>qr1:</code> 和明文消息仍兼容可读。</li>
+<li><b>群聊（<code>qe1:</code>）</b>：每群一条 32 字节随机 <code>content_key</code>，群主通过已交换的 X448 静态公钥把群密钥逐成员密封包裹（<code>group_key_wraps</code> 表）；群消息用该密钥 ChaCha20-Poly1305 加密（AAD 绑定群 ID），本地库、中继、离线托管里都是密文，缺失密钥时显示「[加密消息：缺少群密钥或内容被篡改]」。</li>
+<li><b>PoW 抗滥用</b>：每条消息签名前对信封摘要做工作量证明（默认 16 bit 前导零）；环境变量 <code>FXQE_POW_BITS</code> 可调（8–24，0 关闭，仅测试/兼容用）。</li>
+</ul>
+
+<h2 id="pkg">3. 安装包与目录</h2>
+<div class="tablewrap"><table>
+<tr><th>文件</th><th>用途</th></tr>
+<tr><td><code>fxqe-pc.zip</code></td><td><b>Windows + Linux 合并便携包</b>：解压即用，含 <code>FXQE.exe</code>、<code>FXQE-linux-x64</code>、<code>easytier\</code>（Windows）、<code>easytier-linux\</code>（Linux）、<code>data\</code>、<code>portable.flag</code>、<code>easytier.toml</code>、<code>Start-FXQE.ps1</code> / <code>Start-FXQE.cmd</code> 与使用说明；数据全在 <code>data\</code>，整个文件夹拷走即搬家</td></tr>
+<tr><td><code>fxqe.apk</code></td><td>Android arm64 安装包（原生控件界面，不用 WebView）</td></tr>
+<tr><td><code>fxqe-src.zip</code></td><td><b>纯净源码包</b>：Rust 全平台源码 + 构建脚本 + 文档，无二进制/APK/EasyTier/数据/密钥，可直接上传开源仓库</td></tr>
+<tr><td><code>fxqe-all.zip</code></td><td>汇总包：合并便携包 + APK + 纯净源码包 + 使用说明</td></tr>
+</table></div>
+<div class="box warn"><b>注意：</b>Windows exe 未做代码签名，首次运行 SmartScreen 可能提示「未知发布者」，选「更多信息 → 仍要运行」。杀软对常驻 P2P 监听可能误报，请自行加白。</div>
+
+<h2 id="install-win">4. Windows 便携版与启动</h2>
+<h3>4.1 便携版（Windows 仅此一种，无安装版）</h3>
+<ol>
+<li>解压 <code>fxqe-pc.zip</code> 到任意目录（路径尽量不含中文以外特殊符号）。</li>
+<li>在解压出的文件夹打开 <b>PowerShell</b> 窗口，运行 <code>.\Start-FXQE.ps1</code>（脚本会自动识别 Windows / Linux 并启动对应程序，额外参数原样传入，例如 <code>.\Start-FXQE.ps1 run --browser</code>）；也可以双击 <code>Start-FXQE.cmd</code> 一键用 PowerShell 启动，Windows 下也可直接双击 <code>FXQE.exe</code>。</li>
+<li>数据在旁边的 <code>data\</code> 里；U 盘拷贝整个目录即可带走。</li>
+<li>首次启动会要求设置启动口令（至少 4 位），之后每次启动输入该口令解锁私钥。</li>
+<li>如 PowerShell 提示禁止运行脚本，先在窗口执行一次 <code>Set-ExecutionPolicy -Scope Process Bypass</code>，或用 <code>Start-FXQE.cmd</code> 启动。</li>
+</ol>
+<h3>4.2 启动方式开关</h3>
+<div class="tablewrap"><table>
+<tr><th>命令或参数</th><th>效果</th></tr>
+<tr><td><code>FXQE.exe</code>（无参数）</td><td>默认：Win32 原生 QQ 风格窗口 + 后台服务（双击 EXE 直接打开，无命令行，不依赖浏览器）</td></tr>
+<tr><td><code>--browser</code> 或 <code>--web</code></td><td>不弹原生窗口，只用默认浏览器打开同一网页 GUI（<code>http://127.0.0.1:8737</code>）</td></tr>
+<tr><td><code>--no-open</code></td><td>两个界面都不开，只跑后台服务（给脚本/服务器用）</td></tr>
+<tr><td><code>--name 昵称</code></td><td>设置/更新对外显示昵称</td></tr>
+<tr><td><code>--port 8801 --listen 12401</code></td><td>指定网页端口与监听端口（被占自动顺延）</td></tr>
+<tr><td><code>--home D:\fxqe-demo</code></td><td>指定独立数据目录（一机多实例）</td></tr>
+<tr><td><code>--password 口令</code></td><td>非交互提供启动口令（也可用环境变量 <code>FXQE_PASSWORD</code>）</td></tr>
+<tr><td><code>--et</code> / <code>--et-setup</code></td><td>同时拉起内置 EasyTier；首次自动进入配置向导，已配置想重配加 <code>--et-setup</code></td></tr>
+<tr><td><code>--rendezvous host:port</code></td><td>启动时向汇聚服务器发布自己地址，支持只凭网络 ID 加好友</td></tr>
+</table></div>
+<div class="box ok"><b>提示：</b>在安装目录打开 PowerShell/CMD 后输入 <code>.\FXQE.exe --browser</code> 可切到纯网页模式；便携版同理。默认监听端口 12000、网页端口 8737、EasyTier 使用 UDP 11010（由 EasyTier 配置决定）。</div>
+
+<h2 id="install-android">5. Android 安装与启动</h2>
+<ol>
+<li>把 <code>fxqe.apk</code> 传到手机（arm64 机型），允许「安装未知来源应用」后安装，或 <code>adb install -r fxqe.apk</code>。</li>
+<li><b>启动密码（每次打开都要输）</b>：首次使用弹出「设置启动密码」，输入两次（至少 6 位）；之后<b>每次打开都弹出密码框</b>，输入正确才进入，输错可重新输入，不会退出应用，也不会保存密码到手机上。密码同时用于加密身份私钥，忘记无法找回。</li>
+<li>进入后是原生 Android 控件界面（深色主题，不依赖浏览器/WebView）：
+  <ul><li><b>我的二维码</b>：好友页点「我的二维码」，弹出<b>真实可扫的二维码图片</b>（白底黑块，260dp 大图）+ 网络 ID + 指纹；对方用 FXQE「扫一扫加好友」或系统相机/微信扫一扫识别即可加你。群二维码在群聊列表<b>长按该群</b>显示；一次性邀请码生成后也会同时画出二维码。</li>
+  <li><b>扫一扫</b>：加好友 / 加群 / 邀请码窗口都有「扫一扫」按钮，可选「相机扫一扫」（应用内相机 + ZXing 本地解码，首次会申请相机权限）或「从相册图片识别」（选相册里的二维码截图/照片识别）；识别后自动完成加好友/加群/接受邀请。</li></ul>
+  <ul>
+  <li>顶栏：<code>FXQE</code> 标志、「好友 / 群聊 / 节点」三个标签、「＋ 加好友/加群/加节点」按钮、「更多」菜单；</li>
+  <li>标签下方是随页面变化的<b>快捷按钮行</b>：好友页「加好友（扫码/ID/地址）/ 我的名片 / 邀请码」；群聊页「加入群聊 / 创建群聊」；节点页「加节点（EasyTier 中转）/ 探测在线」；</li>
+  <li>「更多」菜单：加好友、加群、创建群聊、加节点、探测节点在线、我的名片 / 二维码、一次性邀请码、修改昵称、汇聚设置、同步、帮助、刷新；</li>
+  <li>「节点」页列出 EasyTier 节点清单（✓ 启用 / ✗ 停用、可中转/仅直连、探测结果），点某条节点可切换启用/停用、设为可中转/仅直连、复制地址、删除；</li>
+  <li>中间列表与消息流，底部输入框、「发送」与我的网络 ID（点按复制）。</li>
+  </ul>
+</li>
+<li>加好友支持三种：整段粘贴对方名片二维码 <code>fxqe://add/...</code>；填「网络 ID 空格 地址 ip:端口」；只填地址。加群粘 <code>fxqe://group/...</code> 或「群ID 群主地址」。</li>
+<li>好友列表显示 <code>[已验]</code>（指纹互验通过），群消息加密时在发送者前显示 <code>[ENC加密]</code>。</li>
+<li>跨网段连接：在「更多 → 汇聚设置」填 <code>host:port</code>，或用 EasyTier 组网；节点页可管理 EasyTier 中转节点地址（格式 <code>tcp://主机:端口</code>，默认端口 11010）。</li>
+</ol>
+
+<h2 id="install-linux">6. Linux 使用</h2>
+<pre><code># 与 Windows 版在同一个合并便携包里
+chmod +x FXQE-linux-x64 easytier-linux/easytier-core
+./FXQE-linux-x64 run --name 我的昵称
+# 或在 pwsh 中：
+pwsh ./Start-FXQE.ps1 run --name 我的昵称</code></pre>
+<p>Linux 桌面（<code>run</code> 的行为等同网页模式，会自动打开系统浏览器；服务器/无桌面环境请用 <code>--no-open</code> 或加 <code>--browser</code> 自行访问 <code>http://127.0.0.1:8737</code>）。</p>
+
+<h2 id="firstrun">7. 首次启动：口令与身份</h2>
+<ol>
+<li>运行 <code>fxqe run --name 昵称</code>（或双击 FXQE.exe）。没有身份时会自动生成；若交互式会要求设置启动口令（至少 4 位）。</li>
+<li>程序启动监听（默认 12000，顺延）、本地界面服务（默认 8737，顺延）和 UDP 11011 局域网发现。</li>
+<li>记下你的网络 ID、指纹与二维码：界面「我的二维码 / 我的 ID」，或 <code>/api/me</code>、<code>fxqe id --password 口令</code>。别人加你、你加别人都靠它。</li>
+<li>想手工初始化：<code>fxqe init --password 你的密码 --name 昵称</code>。</li>
+</ol>
+<div class="box"><b>小贴士：</b>启动口令 = 加密私钥的密码。启动后在界面里看到的「我的公钥」可以发给对方核对；对方加你时如果二维码带指纹（<code>fxqe://add/&lt;ID&gt;?v=2&amp;fp=&lt;指纹&gt;</code>）会校验指纹，不一致直接拒绝。</div>
+
+<h2 id="gui">8. 界面介绍（原生 / 网页）</h2>
+<h3>8.1 Windows Win32 原生 QQ 风格窗口</h3>
+<div class="box ok"><b>纯 Win32 原生实现、双击 EXE 直接打开：</b><code>apps/cli/src/gui_win.rs</code> 使用 Win32 API 手绘 QQ 风格界面 + 原生 EDIT 输入框，<b>不依赖 Edge/Chrome、WebView2 或任何第三方 GUI 库</b>。<b>直接双击 <code>FXQE.exe</code> 即可</b>（不用点 CMD、不用敲任何命令）：首次启动弹出图形窗口设置并确认口令（两次），接着是两步「虚拟局域网」向导（起名 + 已自动生成好的网络密钥，直接回车即可）；以后每次启动弹出图形窗口验证口令；左侧新增「虚拟网」页面（查看/改名/开关）；黑框控制台自动隐藏，错误提示也用图形对话框。<code>Start-FXQE.cmd</code> 仅是可选的维护菜单；<code>--browser</code> / <code>--web</code> 才用默认浏览器打开网页版，<code>--no-open</code> 纯后台。</div>
+<ul>
+<li><b>QQ 风格布局</b>：左侧蓝色竖排导航（消息 / 群聊 / 附近 / 节点 / 文件 / 远控 / 虚拟网 / 帮助）；中间会话列表（头像、在线圆点、最后消息预览、时间、未读红点，支持滚轮）；右侧聊天区（好友/群头像、在线与端到端加密状态、时间分隔、左右气泡自动换行、群聊显示发送者昵称）；底部工具条（图片/表情、文件、语音、视频、看屏、远控、打开文件）+ 圆角输入框与蓝色发送按钮。</li>
+<li><b>全部功能都在图形界面</b>：左上角「＋」= 加好友 / 加群 / 建群 / 附近的人 / 节点管理 / 同步；右上角「同步 / 二维码 / 文件 / 更多」的「更多」包含复制我的 ID、改昵称、公网直连开关（EasyTier on/off）、汇聚设置、加/测节点、发图片视频表情、发文件、打开收到的文件、文件库、文件夹共享、语音/视频通话、看屏、通话与外部程序设置、RustDesk 远控、一次性邀请、群管理/群成员/群二维码/拉友进群/踢成员/转群主、完整功能面板（网页面板：搜索/小程序/话题/日历等）、同步与帮助。全部通过本机 <code>127.0.0.1</code> 界面服务同一套 <code>/api/*</code> 接口完成；面板输入在聊天区居中卡片中显示。</li>
+<li><b>Wine 实测</b>：Wine 6.0.3 + 文泉驿正黑中文字体、1920×1080 下原生窗口直接显示；无参数双击 EXE 全流程实测：首次启动图形对话框设置/确认口令 → 创建身份 → 图形「虚拟局域网」向导（默认名称已全选，直接输入替换为 <code>WineAlice的虚拟局域网</code>；随机密钥已全选填好，直接回车）→ 自动进入 QQ 风格窗口；左侧「虚拟网」页面正常显示本机网络/虚拟 IP/已开启状态与说明；图形改名、开关按钮、刷新均生效；在 Wine 窗口里「＋ → 加好友」添加一台 Linux 节点，双方自动交换虚拟局域网配置，Wine 侧「好友的虚拟局域网」出现对方网络（「自动组网」标记）且本网成员显示对方在线与本网虚拟 IP，Linux 侧 <code>/api/lan</code> 同样出现 Wine 侧网络与成员（双方成员列表对称）；再次无参数启动 → 只弹图形口令验证（不再重复局域网向导）→ 日志显示 EasyTier 同时组网 2 个网络；选中好友会话、气泡发送/接收（对端收到 <code>hello from native win32</code>）、左上角＋菜单、加好友卡片、更多菜单、回车发送与未读/在线状态均正常。当前测试环境无 TUN 权限，EasyTier 实际建虚拟网卡一步未在 Wine/沙箱中打通；真实 Windows 11 上未在本环境实机运行，使用的是同一套 Win32 API 实现。</li>
+</ul>
+<h3>8.1.1 每台电脑自己的虚拟局域网（EasyTier）</h3>
+<ul>
+<li><b>首次启动向导</b>：口令设置完成后，依次设置「本机虚拟局域网名称」和「网络密钥」（默认已随机生成并填好，直接回车）。名称随时可在左侧「虚拟网」或网页设置里改；网络密钥只以<b>本机私钥封装后的密文</b>保存，界面和接口都不显示明文。</li>
+<li><b>不同人不必填成一样</b>：每台机器有自己的网络标识（<code>fxqe-lan-&lt;网络ID前12位&gt;</code>）、自己的密钥；每个网络独立 /20 网段（按网络名确定性推导，约 100 万个网段互不冲突），EasyTier 监听端口在 34000-59999、FXQE 应用端口在 14000-32999，不会抢端口。</li>
+<li><b>加好友自动交换、自动同时组网</b>：加好友的加密握手 <code>friend_hello</code> 自动携带双方虚拟局域网配置；接收方<b>用接收方自己的私钥加密</b>（ChaCha20-Poly1305，密钥由本机 X448 私钥派生）后存入本机 <code>config</code> 表（<code>lan_join_&lt;对方ID&gt;</code>）。本机启动 EasyTier 时用<b>同一个进程多份配置（<code>-c a.toml -c b.toml</code>）</b>同时运行「自己的网络 + 所有好友的网络」，无需手动填参数。</li>
+<li><b>安全加固</b>：握手接收邀请强制校验 owner 等于连接对端 peer_id、网络标识必须是该 owner 的确定性网络名，自填 IP/端口不采信一律重算；成员入列需校验基于网络密钥的知情证明（哈希证明，不暴露密钥），防止伪造邀请与冒名成员；删除好友时同时清掉其虚拟局域网邀请（含密文密钥）与成员记录，重启后不再自动加入对方网络。</li>
+<li><b>图形界面直接看 + 改名</b>：原生 QQ 窗口左侧「虚拟网」：我的虚拟局域网（名称、开关、虚拟 IP、网络标识、密钥已加密保存、本网成员在线状态与成员虚拟 IP）+ 好友的虚拟局域网列表（自动加入/已保存标记）；按钮「改名」「开关虚拟网」「刷新」。改名会通过加密链路通知好友更新其本机保存的显示名。网页版「设置 / 虚拟局域网」可查看名称/地址/好友网络数量/成员数并改名。</li>
+<li><b>运行与接口</b>：开启后生成 <code>&lt;数据目录&gt;/easytier-runtime/net-*.toml</code>（权限 0600，独立网段/实例名/监听端口/随机管理端口）并多 <code>-c</code> 拉起内置 EasyTier，读取启动 3 秒后删除整个运行目录（UAC 提权时延后 30 秒清理）；<code>GET /api/lan</code>、<code>POST /api/lan/rename</code>、<code>POST /api/lan/enable</code>、<code>POST /api/lan/setup</code>；旧 <code>public_mesh</code> 字段兼容映射到 <code>lan_enabled</code>。</li>
+<li><b>实测与边界</b>：Linux 双实例实测加好友后双方都自动保存对方网络、双方成员列表互相出现且在线、成员 IP 按各自 /20 网段推导；运行配置两份网段/端口互不冲突，EasyTier 2.6.4 实测可同时加载两份配置并绑定两个监听端口（当前沙箱无 TUN 权限，未实际建虚拟网卡）；数据库 <code>lan_join_*</code> 无明文；核心测试 84 项通过；Windows 向导/「虚拟网」页面在 Wine 6 实测。Android APK 本轮未重打包（仍是上一版公共网络方案）。</li>
+</ul>
+<h3>8.2 QQ 风格界面（Windows 原生窗口 / Android / 网页同款体验）</h3>
+<ul>
+<li><b>Windows</b>：<code>FXQE.exe run</code> 或 <code>Start-FXQE.cmd</code> 默认打开 Win32 原生 QQ 风格窗口（纯 Win32 API 手绘，聊天气泡/会话列表/导航/底部输入栏，不依赖浏览器）；<code>--browser</code> / <code>--web</code> 改用默认浏览器打开网页版。</li>
+<li><b>Android</b>：安装后默认直接进入内置 WebView 加载的 QQ 风格界面（支持文件选择、外链跳系统浏览器）；右上角悬浮「原生」按钮可随时切回原生界面，原生「更多」菜单也能切回「QQ 网页同款界面（推荐）」。</li>
+<li><b>Linux / 浏览器</b>：<code>fxqe run --web</code>（或默认自动打开浏览器）打开即同款界面，访问 <code>http://127.0.0.1:端口/</code> 也能看到。</li>
+<li><b>布局</b>：最左是 QQ 式竖排导航（消息 / 联系人 / 群聊 / 附近 / 节点 / 文件 / 共享 / 深浅色切换）；中间是会话/联系人列表 + 搜索 + 底部「我的头像卡片」；右侧是聊天窗口（标题栏显示在线状态/地址/🔒端到端加密，群聊显示「成员 / 群码 / 群管理 / 同步」）。手机窄屏自动变成「列表 ↔ 聊天」单栏切换，左上角 ‹ 返回。</li>
+<li><b>消息气泡</b>：对方白色气泡、自己蓝色渐变气泡、圆形头像、今天/昨天/日期时间分隔；图片/视频/语音/文件仍是 QQ 式气泡卡片，可拖出、右键保存、外部打开；发送失败会提示「若不在同一网络，请双方开启公网直连」。</li>
+<li><b>群聊 / 文件 / 共享 / 节点 / 远控 / 二维码</b>：功能与旧版完全一致，入口在聊天右上角工具栏或左侧导航；「我的二维码」「群二维码」用 canvas 绘制真实可扫二维码。</li>
+</ul>
+<h3>8.3 公网直连（内置跨公网加好友、聊天方案）</h3>
+<ul>
+<li><b>怎么用（推荐给 QQ 用户）</b>：双方都在「⚙ 设置 / 公网直连」勾选「公网直连」→ 保存 → 重启 FXQE（Windows 会弹管理员授权，用于创建 EasyTier 虚拟网卡；Linux 需要 root 或给 <code>easytier-core</code> 相应能力）。之后只需把 <b>32 位网络 ID</b> 发给对方，对方「＋ 加好友」只填 ID 即可，不用再问 IP 或端口。</li>
+<li><b>原理</b>：内置公共 EasyTier 网络预设 <code>fxqe-community</code>（公共节点列表），网络 ID → 确定性虚拟 IP（<code>10.126.x.x</code>）与监听端口（14000–32999）；<code>--public</code> 显式开启（<code>--no-public</code> 关闭），也记忆在配置 <code>public_mesh=1</code>，下次启动自动拉起。安全信任根仍是 FXQE 自己的 link 握手 + ML-DSA-87 验签 + 逐消息端到端加密，EasyTier 只负责把包送到对方虚拟 IP。</li>
+<li><b>汇聚服务器（Android 友好兜底）</b>：设置里填 <code>IP:端口</code>（自建：<code>fxqe rendezvous --port 12490</code>），Android 端会每 45 秒发布一次「ID → 我的地址」，加好友时按 ID 反查地址；也可直接使用双方同网的 EasyTier 虚拟 IP。</li>
+<li><b>命令行</b>：<code>fxqe run --public</code>（开启内置公共组网）、<code>fxqe run --no-public</code>（关闭）、<code>fxqe run --public --web</code>；<code>Start-FXQE.cmd menu</code> 第 28/29 项分别「公网直连 GUI」「公网直连网页」。</li>
+<li><b>诚实边界</b>：公共 EasyTier 组网依赖第三方公共节点可达性与你本机创建 TUN 虚拟网卡的权限，本环境无法替你验证你的网络/防火墙是否放行；<b>Android 端已内置 arm64 版 <code>easytier-core</code>（v2.6.4，打包为 <code>libeasytier-core.so</code>）</b>：APK 启动时默认把 <code>public_mesh</code> 置 1 并在后台自动拉起，无需手动点开关；<b>已切换为免 root 的「无 TUN」模式</b>（<code>--no-tun</code>，配置写入 <code>no_tun=true</code>，不依赖 <code>/dev/net/tun</code>），并在本机回环地址开启 SOCKS5 出口（端口 21000–29999 按网络 ID 推导，只监听 <code>127.0.0.1</code>）。FXQE 主动连接其他节点（<code>10.126.*</code> 公网直连地址）时自动经该 SOCKS5 走 EasyTier 虚拟网；其他节点也可通过虚拟 IP 访问本机。运行日志在应用数据目录 <code>easytier.log</code>；若端口被占用可在设置里关闭再开启公网直连，跨网仍可加配汇聚服务器兜底。跨公网加好友/聊天 ≠ 导入 QQ 账号或聊天记录：QQ 无官方开放接口，FXQE 只做 QQ 风格的交互与「只发一个 ID 就能加人聊天」的无缝体验，好友名单/记录不互通。</li>
+<li><b>安卓被控端（第三阶段）</b>：安卓 App 内置被控端，不依赖外部 RustDesk APK。远控弹窗新增「开启安卓被控 / 停止被控 / 开启无障碍（控制）」；<code>FxqeScreenService</code>（mediaProjection 前台服务）用 MediaProjection + VirtualDisplay + ImageReader 抓屏（长边 ≤1280），RGBA 帧经 JNI 交给 Rust 内置引擎；<code>FxqeAccessibilityService</code> 用无障碍手势执行点击/滚动，用 ACTION_SET_TEXT/IME Enter 输入文字，全局动作处理 Esc/Home；剪贴板走系统 ClipboardManager。新增 FOREGROUND_SERVICE_MEDIA_PROJECTION 权限与无障碍资源配置；70 项单元测试通过、APK 编译与 JNI 符号/Manifest 资源检查通过、Chromium 模拟安卓桥验证按钮调用；真机录屏/无障碍/剪贴板尚未实测（当前环境无真机/KVM 模拟器）。官方 hbbs/hbbr rendezvous/中继互通仍未做。</li>
+<li><b>远控固定默认 RustDesk（随包内置 · 默认全屏）</b>：远控弹窗顶部为「远控 · RustDesk（固定默认 · 全屏）」，主按钮「打开 RustDesk（全屏）」。Windows 便携包随包内置官方 <code>rustdesk/rustdesk.exe</code>（1.5.5 x86_64），无需联网下载；启动后由 FXQE 的 Win32 窗口抓取线程把主窗口设为无边框全屏并置前（最长轮询约 45 秒，每 250ms 一次）。旧 FXQE 内置远控（6 位短码、VP8 连续帧、键鼠、剪贴板）收进「FXQE 内置远控（备用 · 6 位短码）」折叠区，<code>remote_engine_mode</code> 默认 <code>external</code>。快捷入口：<code>Start-FXQE.cmd</code> 菜单第 30 项、命令行 <code>fxqe rustdesk</code>（<code>--no-fullscreen</code> 关闭全屏）、原生窗口「远控」按钮。接口 <code>GET /api/rc/engine</code> 返回 <code>default_engine:"rustdesk"</code>、<code>default_fullscreen:true</code>、<code>bundled</code>；<code>POST /api/rc/engine/start</code> 支持 <code>fullscreen</code>（默认 true）并自动切 <code>external</code>，<code>install/stop</code> 保留。说明：官方 RustDesk 桌面版没有 <code>--fullscreen</code> 启动参数，全屏由 Windows 侧 Win32 <code>WS_POPUP</code> + 覆盖显示器实现；Linux/Android 不强制全屏。RustDesk 的 rendezvous/中继/账号/端到端加密归 RustDesk 自身，未替换进 FXQE 自有链路。</li>
+<li><b>Wine 验证（Wine 9.0 64 位 prefix + 文泉驿正黑中文字体）</b>：FXQE 原生 Win32 窗口中文正常；「远控」按钮、<code>FXQE.exe rustdesk</code>、<code>Start-FXQE.cmd rustdesk</code> 都能拉起随包内置 RustDesk，并由 FXQE 把主窗口设为无边框 1920×1080 全屏（约 17~22 秒，便携版首次解压较慢，超时上限 45 秒）。Wine 9 下 RustDesk 官方 1.5.5 的 Flutter 内容区黑屏（Wine d3d11 <code>CheckFormatSupport</code> 部分 stub，属兼容层限制），RustDesk 实际界面/远控画面需真实 Windows 验证；FXQE 自身窗口与中文显示在 Wine 下已验证。</li>
+<li><b>RustDesk 远控源码（方案 B）</b>：源码内置 <code>third_party/rustdesk-1.5.5/</code>（AGPL-3.0）。已接入：① <code>rd::proto</code>（RustDesk Message/VideoFrame/KeyEvent/MouseEvent protobuf 子集 + BytesCodec 帧头）；② <code>rd::input</code> 输入注入（Win32/xdotool）；③ <code>rd::capture</code> 内置抓屏（Windows GDI / Linux X11，无需 ffmpeg）；④ <b>编码帧通道</b>：<code>rd::stream</code> 连续抓屏（约 8 帧/秒）→ ffmpeg libvpx 编成 VP8 → 装入 RustDesk <code>Message.video_frame.vp8s</code> protobuf，主控端 <code>POST /api/rc/fr</code> 轮询取帧，浏览器 WebCodecs <code>VideoDecoder</code> 解码到 canvas；实测 800×450 连续逐帧下发（关键帧 + delta）。浏览器不支持 WebCodecs 时「连看」自动退回内置 BMP 轮询（约 1 秒/帧）。编码连看需被控端有带 libvpx 的 ffmpeg（查找顺序：<code>FXQE_FFMPEG</code> → <code>FXQE.exe</code> 同目录的 <code>ffmpeg.exe</code> → PATH）；首次启动最多等 3 秒让编码器就绪，页面显示「正在启动编码器…」，没有 ffmpeg 时网页自动退回内置抓屏 BMP 连看并显示回退原因。⑤ <b>短邀请码</b>：被控端点「生成邀请码」得到 6 位码（如 <code>K7M2QX</code>），对方在「对方的邀请码」填码点「连接看屏」，客户端经加密链路向主机取回签名邀请并自动建会话，不再复制长串 JSON。旧长邀请 JSON 接口 <code>/api/rc/req</code> 仍兼容。⑥ <b>远控剪贴板</b>：<code>POST /api/remote/clip</code>（短路径 <code>/api/rc/clip</code>）<code>{session, op:"get"|"set", text?}</code> 读写被控端剪贴板文本（上限 64KB）；网页远控面板新增剪贴板文本框与「读取被控端 / 发送到被控端」按钮。读取需有效会话，写入遵循三档权限。Windows 用 Win32 API，Linux 用 <code>xclip/xsel/wl-clipboard</code>，macOS 用 <code>pbcopy/pbpaste</code>，Android 作为被控端暂不支持。⑦ <b>安全与结构</b>：远控输入/截屏/编码帧/剪贴板统一经 <code>Store::remote_session</code> 读会话并校验 <code>guest_peer</code> 与有效期；<code>ui_server</code> 抽出 <code>remote_target_addr</code>、<code>accept_remote_session</code> 去重。已在本机 Linux 与 Wine 6（最新 Windows 版 exe，不设 WINEPATH）双实例实测：短码加入、GDI 抓屏、VP8 连续编码帧、剪贴板读写通过（Linux xclip 与 Windows/Wine Win32 剪贴板中文/Emoji 往返一致，仅观看写入被拒，Chromium 页面按钮往返通过）；仅靠 exe 同目录 <code>ffmpeg.exe</code> 自动发现，首轮 <code>/api/rc/fr</code> 约 2-3 秒返回关键帧；被控端缺 ffmpeg 时自动退回内置抓屏 BMP 800×450 并显示回退原因。核心测试 64 项通过。Android WebView 顶栏已按系统状态栏高度下移（已编入最新 APK）。RustDesk 官方客户端互通/登录握手/中继/硬件编码尚未接入。</li>
+</ul>
+<h2 id="friends">9. 加好友（4 种方式）</h2>
+<h3>方式 A：二维码（推荐，带指纹校验）</h3>
+<ol>
+<li>对方打开「我的二维码」，你点「加好友」扫描/粘贴 <code>fxqe://add/&lt;对方ID&gt;?v=2&amp;fp=&lt;指纹&gt;&amp;addr=ip:端口</code>。</li>
+<li>程序校验公钥指纹并拨号（二维码里带地址，可直接跨网段；也支持逗号分隔多个地址）。</li>
+<li>成功后对方出现在好友列表，带 <code>[已验]</code>。</li>
+</ol>
+<h3>方式 B：一次性邀请码（SimpleX 式）</h3>
+<ol>
+<li>发起方在界面生成邀请码，或调用 <code>POST /api/invite/create</code> / 命令行 <code>fxqe invite --port 8801</code>，得到 <code>fxqe://invite/&lt;token&gt;?addr=...</code>。</li>
+<li>对方在「加好友」里粘贴该邀请码（或 <code>POST /api/invite/join {"invite":"..."}</code>）。</li>
+<li>邀请码 1 小时内有效、<b>只能用一次</b>，第二次使用提示「邀请码无效或已过期」。好处：不必先暴露永久网络 ID。</li>
+</ol>
+<h3>方式 C：对方网络 ID + 汇聚服务器（地址发现）</h3>
+<ol>
+<li>双方启动时都带 <code>--rendezvous host:port</code>（Windows 窗口里用「汇聚设置」填同一服务器；服务器可由任意一方运行 <code>fxqe rendezvous --port 12490</code>）。</li>
+<li>程序启动时及之后每 45 秒向汇聚服务器发布 <code>peer_id → 地址</code>。</li>
+<li>你在「加好友」里只填对方网络 ID，程序先试局域网发现，找不到就向汇聚服务器 <code>LOOKUP</code> 再用对方地址拨号。</li>
+</ol>
+<h3>方式 D：直接填 <code>ip:端口</code></h3>
+<p>知道对方监听地址（如 EasyTier 虚拟 IP <code>10.144.144.3:12000</code> 或公网端口映射）时直接填。多个候选地址用英文逗号分隔，程序并行竞速握手，谁先成功用谁（例如 <code>127.0.0.1:1,127.0.0.1:12402</code>）。</p>
+<div class="box"><b>拨号顺序：</b>手填/二维码地址 → 局域网发现（UDP 11011）地址 → 汇聚服务器按 peer_id 解析地址，三路并行，先通者胜。好友公钥在握手成功后用你自己的私钥派生密钥封存到本地。</div>
+
+<h2 id="groups">10. 群聊与群管理</h2>
+<ul>
+<li><b>建群</b>：界面「建群」按钮（Windows 原生窗口 / Android 菜单）或网页「加群 → 建群」；命令行 <code>fxqe group create --id g1 --name 群名 [--mode A|B]</code>；API <code>POST /api/group</code>。</li>
+<li><b>加群</b>：扫/粘贴群二维码 <code>fxqe://group/&lt;群ID&gt;?addr=ip:port</code>，或 API <code>POST /api/groups/join</code>。</li>
+<li><b>拉好友进群</b>（仅群主，2.3.1）：选一个群聊后，网页在「成员」面板点「＋ 拉好友进群」，Windows 原生窗口点第三行「拉友进群」，Android 在「更多 → 拉好友进群（勾选自己的好友）」；三端都会列出你的好友（自动排除已在群里的），多选提交 <code>POST /api/groups/add_members {group, peers:[好友ID或前几位]}</code>。群主校验自己是群主后把好友加入名册、重新包裹群密钥，并主动连接在线好友推送 <code>group_invite</code>（签名群资料 + 名册 + 该好友专属包裹的群密钥）；好友确认后本地即出现该群且可直接解密群消息。若好友尚未交换过 X448 包裹公钥会先自动握一次手，仍失败则逐人返回原因。群聊里也可以直接发图片/视频/表情/文件给所有成员。</li>
+<li><b>群权限模式</b>：模式 A 仅群主可改；模式 B 管理员可改非核心字段。核心字段（敏感词、管理员名单、群主移交、撤回计时、模式切换）任何变更强制群主签名（ML-DSA-87）。</li>
+<li><b>禁言</b>：群主/管理员在「成员」面板点禁言（可设分钟数，0 为一直禁到手动解除）→ 签名指令 <code>mute_order</code> 通知在线成员 → 对方验签落库，被禁言者本地发群消息被拦。</li>
+<li><b>群密钥</b>：建群时生成随机 <code>content_key</code>，通过 X448 密封盒按成员名册逐人包裹（<code>/api/groups</code> 返回 <code>key_ready</code>、<code>key_wraps</code>）；成员加群后取回并解开，得到同一把群钥匙。</li>
+<li><b>群消息加密</b>：<code>/api/group/send</code> 签发一条消息（只签一次、只挖一次 PoW），以 <code>qe1:</code> 密文写本地库并进中继队列；后台每 700ms 聚合成一帧 <code>relay_batch</code>（≤32 条 / 64KB）转发给已知节点，节点验 PoW + 验签后按 TTL（初始 4，最大 8）继续转发，按信封摘要去重（<code>relay_seen</code> 表，重启不重复转发）。</li>
+<li><b>离线托管</b>：发送端/中继端按群成员各归档一份（<code>offline_archive</code> 表，72 小时过期、每目标最多 100 条），成员上线连上任意持有归档的节点自动投递并验签入库。</li>
+<li><b>消息撤回</b>：<code>fxqe revoke-msg --to ip:port --uuid ID</code>；撤回是全局旁路，已撤回不可再打删除标记。</li>
+</ul>
+
+<h2 id="chat">11. 聊天、加密与消息功能</h2>
+<h3>11.1 单聊加密流程（Double Ratchet）</h3>
+<ol>
+<li>双方加好友时交换 X448 静态包裹公钥（<code>friend_hello</code> / 二维码）。</li>
+<li>首条消息：发送方以对方静态公钥 + 自己的随机 DH 棘轮密钥对推进根密钥，建立发送链；消息头带 <code>(dh_pub, pn, n)</code>。</li>
+<li>接收方收到新 <code>dh_pub</code>：用自己当前 DH 私钥与之 ECDH 推进根密钥建立接收链，同时生成新的 DH 密钥对作为自己的发送棘轮，返回的每条消息都带动新公钥。</li>
+<li>每条消息从链密钥派生一次性的消息密钥加密，发送后链密钥单向推进；乱序到达时先缓存跳过的消息密钥再用对应密钥解密。</li>
+<li>收到的单聊密文在落库那一刻就尝试解密并推进状态（否则先发后收交替聊天会错位）；解不开时显示「[加密消息：缺少会话密钥或内容被篡改]」。</li>
+</ol>
+<h3>11.2 消息状态与功能</h3>
+<div class="tablewrap"><table>
+<tr><th>功能</th><th>入口</th></tr>
+<tr><td>状态机</td><td>draft / pending / sent / remote_ack / delivered / revoked / failed / waiting_file / cancelled；失败分流：临时网络失败进待发队列重试（60 秒一轮，最多 6 次），签名/校验失败直接锁死</td></tr>
+<tr><td>去重与排序</td><td><code>uuid</code> 全局去重 + 发送方序列号排序；冲突按 HLC 裁决，<code>fxqe conflicts</code> 查看合并记录，<code>fxqe order --conv c1</code> 按逻辑时钟显示</td></tr>
+<tr><td>已读 / 未读</td><td><code>fxqe unread</code>；已读游标独立于「已收到最大序号」</td></tr>
+<tr><td>本地搜索</td><td><code>fxqe search --q 关键字 [--conv c1]</code>；网页/窗口内也可搜</td></tr>
+<tr><td>消息编辑</td><td><code>fxqe edit --to ip:port --uuid ID --text 新内容</code>（沿用原 uuid 重新签名，对方验签后替换）</td></tr>
+<tr><td>单条本地删除</td><td><code>fxqe delete-one --uuid ID</code>（不通知对方；已撤回的消息不可删）</td></tr>
+<tr><td>转发</td><td><code>fxqe forward --to ip:port --uuid ID [--text 附言]</code></td></tr>
+<tr><td>联系人备注</td><td><code>fxqe contacts --set --peer &lt;id&gt; --name 备注</code>（只改本地显示）</td></tr>
+<tr><td>置顶 / 静音 / 黑名单</td><td><code>fxqe pin|mute|block --conv c1|--peer id [--off]</code></td></tr>
+<tr><td>草稿</td><td><code>fxqe draft --conv c1 [--text 草稿内容]</code></td></tr>
+<tr><td>定时销毁</td><td><code>fxqe ttl --conv c1 --days 7</code>（0 关闭，到期物理删除）</td></tr>
+<tr><td>清空 / 按天数清理</td><td><code>fxqe clear --conv c1 [--before-days 30]</code>、<code>fxqe clean --days 30</code></td></tr>
+<tr><td>导出会话</td><td><code>fxqe export --conv c1 [--json]</code>、<code>fxqe html --conv c1</code>（Markdown/JSON/HTML）</td></tr>
+<tr><td>表情包</td><td><code>fxqe emoji import --path 文件 [--group 名称]</code>、<code>emoji list</code>、<code>emoji gc</code></td></tr>
+<tr><td>敏感词拦截</td><td>发送前校验：私聊用本地词表，群聊合并群主签名词表</td></tr>
+<tr><td>同步</td><td>上线遍历已知节点 → 连通性测试 → 心跳 → 双向增量同步（群元数据 + 消息游标）；窗口/网页「同步」按钮或 <code>fxqe sync --addr ip:port</code></td></tr>
+</table></div>
+
+<h2 id="files">12. 文件传输与打开</h2>
+<ul>
+<li><b>发送</b>：<code>fxqe send-file --to ip:port --path 文件 [--expire-days 7] [--alt ip:port ...]</code>；网页/窗口聊天里也可发文件。</li>
+<li><b>流程</b>：先发签名元数据（uuid/会话/发送者/文件名/大小/SHA-256/分片数/有效期），对方确认后按 <b>256 KiB</b> 分片在已加密的 link 会话内传输（<code>file_meta</code>/<code>file_chunk</code>/<code>file_done</code>），单片失败自动重传 3 次，收齐后复核整体 SHA-256。</li>
+<li><b>落盘</b>：接收端存到 <code>data/files/&lt;uuid&gt;_&lt;文件名&gt;</code>，并记一条 file 消息（delivered / failed）；过期文件拒收；<code>--expire-days 0</code> 为不限。</li>
+<li><b>断点续传</b>：文件 ID = 内容 SHA-256 前 16 位 + 会话哈希（同文件重发同 ID）；每片写 <code>files/.part/&lt;ID&gt;/&lt;片号&gt;.bin</code> 并记进度表，重启不丢；下次 <code>file_meta</code> 接收方回 <code>have:[已有片号]</code>，发送方跳过（实测 20MB / 77 片半途断线后续传 cmp 一致）。</li>
+<li><b>多源</b>：<code>--alt</code> 可挂多个备用地址，主地址失败自动换下一个。</li>
+<li><b>用外部程序打开</b>：<code>fxqe open &lt;文件名或绝对路径&gt;</code> 调系统默认程序（Windows <code>start</code>、macOS <code>open</code>、Linux <code>xdg-open</code>）；相对文件名会在收到文件的目录里找。</li>
+<li><b>2.3.1 图片/视频/表情包界面入口</b>：网页聊天输入框上方「🖼 图片」「🎬 视频」「😀 表情」；Windows 原生窗口第二行「发图片/视频/表情」；Android 输入栏「🖼 / 🎬 / 😀」。图片/视频通过 <code>POST /api/file/send</code>（本地路径）或 <code>POST /api/file/upload?conv=&amp;name=</code>（网页原始字节上传）走加密文件通道；不是本地文件的输入会按 emoji/表情文本发送。收到的图片消息在网页内联显示并可点击外部打开；视频/音频内联播放并可「外部播放器打开」；Android 点消息里的蓝色文件名用系统外部应用打开；Windows 用「打开收到的文件」输入原文件名后调系统外部程序打开。文件读取接口 <code>GET /api/file/get?name=</code>，外部打开接口 <code>POST /api/file/open</code>。图片/视频/表情文件消息目前仅支持好友直连（群聊仍为文本）。</li>
+</ul>
+
+<h2 id="call">13. 语音 / 视频通话</h2>
+<div class="box ok"><b>设计：</b>媒体采集与播放交给外部程序（如 ffmpeg / ffplay 或你指定的任意播放器），<b>媒体流走 FXQE 自己已验证加密的 link 会话</b>（<code>call_open</code> / <code>call_chunk</code> / <code>call_end</code> 帧），不另开端口、不依赖第三方通话服务。</div>
+<h3>13.1 用法</h3>
+<pre><code># 接收端先正常运行（窗口/网页/后台都行），默认用 ffplay 播放
+./fxqe run --name B --no-open --port 8802 --listen 12402
+
+# 发起端：默认用 ffmpeg 采集麦克风/摄像头
+./fxqe call --to 127.0.0.1:12402 --media audio
+./fxqe call --to 127.0.0.1:12402 --media video</code></pre>
+<h3>13.2 自定义采集/播放</h3>
+<ul>
+<li>发起端 <code>--input-cmd "你的采集命令"</code>：命令的 stdout 会被按每块 1200 字节读出发送（到 EOF 或按 Ctrl+C 结束通话）。</li>
+<li>接收端环境变量 <code>FXQE_CALL_PLAYER="你的播放命令"</code>：命令的 stdin 接收媒体流（到通话结束关闭 stdin）。</li>
+<li>默认命令：Linux 音频 <code>ffmpeg ... -f pulse -i default -f s16le -ar 16000 -ac 1 -</code>，视频 Linux 用 <code>x11grab</code>；Windows 用 <code>dshow</code> / <code>gdigrab</code>；播放默认 <code>ffplay -loglevel quiet -autoexit -nodisp -i -</code>（视频去掉 <code>-nodisp</code> 并设窗口标题 FXQE）。</li>
+<li>Windows 默认音频设备名是 <code>virtual-audio-capturer</code>，若你的声卡不同请用 <code>--input-cmd</code> 指定真实设备名，例如：<br><code>--input-cmd "ffmpeg -f dshow -i audio=\"麦克风 (Realtek Audio)\" -f s16le -ar 16000 -ac 1 -"</code></li>
+</ul>
+<h3>13.3 实测与边界</h3>
+<ul>
+<li>已实测：用 <code>cat 文件</code> 冒充采集、<code>cat &gt; 文件</code> 冒充播放，50000 字节随机数据经加密会话传输后逐字节一致。</li>
+<li>界面入口（2.3.1）：网页聊天上方「🎙 语音通话 / 📹 视频通话 / 🖥 看对方屏幕」→ <code>POST /api/call {conv, media: audio|video|screen}</code>；Windows 原生窗口第二行「语音通话 / 视频通话 / 看对方屏幕」；Android「更多」菜单同名三项。服务端在独立大栈线程里调用 <code>call::run_call</code>，与 CLI <code>fxqe call</code> 同一套加密媒体流；<code>screen</code> 复用 <code>call_open/call_chunk/call_end</code>，采集命令默认改为抓屏（Linux <code>x11grab</code> / Windows <code>gdigrab</code>），接收端用播放器窗口显示，相当于「观看对方屏幕」。</li>
+<li>外部程序设置：<code>POST /api/settings {call_player, call_capture, screen_capture}</code> 保存到本地数据库，接收端 <code>call_open</code> 优先用 <code>call_player</code>，发起端优先用 <code>call_capture</code> / <code>screen_capture</code>；也可用环境变量 <code>FXQE_CALL_PLAYER</code>。Windows 窗口第二行「通话/外部程序设置」输入 <code>player=...;capture=...;screen=...</code>；Android「更多 → 通话/外部程序设置」。手机端若没有 ffmpeg/ffplay，需要安装带 ffmpeg 的环境或在设置里指向可用命令；本次未在安卓真机验证真实音视频采集。</li>
+<li>限制：当前仍是<b>单向推流</b>（发起方采集、接收方播放），不是双向同时语音；需要本机安装 ffmpeg/ffplay 或自备命令；<b>未用真实麦克风/摄像头/屏幕做端到端真机验证</b>（仅验证接口受理、加密会话与文本流回环；无 ffplay 环境会被对方拒绝/报错）。</li>
+</ul>
+
+<h2 id="easytier">14. EasyTier 组网与配置向导</h2>
+<h3>14.1 内置 EasyTier</h3>
+<p>安装包 <code>bin/easytier-windows/</code>、<code>bin/easytier-linux/</code> 与便携版 <code>easytier/</code> 已附 EasyTier v2.6.4 的 <code>easytier-core</code>（Windows 含 WinDivert64.sys / wintun.dll / Packet.dll）。<code>fxqe run --et</code> / <code>fxqe et up</code> 自动找同目录内置程序，<code>--bin</code> 可覆盖。拉起虚拟网卡需要权限：Windows UAC、Linux <code>pkexec</code>/<code>sudo</code>（或 CAP_NET_ADMIN）。</p>
+<h3>14.2 启动前配置向导（保存到本地 easytier.toml）</h3>
+<p><code>fxqe et setup</code>；首次 <code>fxqe run --et</code> 自动进入；已配置想重配加 <code>--et-setup</code>。逐项询问、回车用默认值：</p>
+<div class="tablewrap"><table>
+<tr><th>参数</th><th>含义</th></tr>
+<tr><td><code>inst_name</code></td><td>本实例名</td></tr>
+<tr><td><code>network_name</code> / <code>network_secret</code></td><td>虚拟网络名与密钥（<b>双方必须一致</b>，同时写回本地库）</td></tr>
+<tr><td>虚拟 IPv4</td><td>如 <code>10.144.144.2</code>；留空即 DHCP</td></tr>
+<tr><td>监听地址</td><td>本机 EasyTier 监听，如 <code>0.0.0.0:11010</code></td></tr>
+<tr><td>公共节点模式</td><td><code>online</code> 只写实测在线节点 / <code>all</code> 全部内置 / <code>none</code> 不用公共节点</td></tr>
+<tr><td>自建节点</td><td>一行一个 <code>tcp://host:11010</code> 或 <code>udp://host:11010</code></td></tr>
+<tr><td>主机名</td><td>可选</td></tr>
+</table></div>
+<p>无终端环境自动用默认值生成。配置落在数据目录的 <code>easytier.toml</code>。也可不用向导：<code>fxqe et config --network 网络名 --ip 10.144.144.2</code>。</p>
+<h3>14.3 启动与自动更新</h3>
+<ul>
+<li><code>fxqe run --et</code> 会起后台线程（不阻塞界面）：① 查 GitHub 最新 release（跟随 <code>releases/latest</code> 302，不走易限流 API），比本地新就下载 <code>easytier-{linux|windows}-{x86_64|aarch64}-vX.Y.Z.zip</code> 解压替换同目录 <code>easytier-core</code>（Windows 同时替换 WinDivert64.sys / wintun.dll / Packet.dll），版本记 <code>easytier.version</code>，网络失败则跳过用现有版本；② 实测公共节点，只有确认可连的写进 <code>online_peers.txt</code>，并在 <code>easytier.toml</code> 不存在时用它生成配置；③ 按权限逻辑启动 EasyTier。</li>
+<li>手动：<code>fxqe et update [--force]</code> 立即更新；<code>fxqe et online</code> 立即探测并把在线清单写 <code>online_peers.txt</code>（24 小时内有效，<code>et config</code> 优先使用）；<code>fxqe et probe</code> 看所有节点实测结果。</li>
+</ul>
+<div class="box warn"><b>如实说明：</b>构建机受网络限制探测不到公共节点，<b>不代表你本机网络</b>；请在你自己机器上运行 <code>fxqe et probe</code>。内置的 21 条端点来自 5 个历史主机（public.easytier.top、public.easytier.cn、easytier.public.kkrainbow.top、public2.easytier.cn、public.easytier.com）× tcp/udp/ws/wss/quic 变体；截至 2026-12-14 实测这些公共节点全部不可用（域名已失效或 11010 关闭），所以想稳定跨网段请<b>自建一个公网节点</b>（<code>easytier-core</code> 不带参数即共享节点，VPS + UDP 11010）并加入清单。</div>
+
+<h2 id="nodes">15. 节点清单、探测与体检</h2>
+<ul>
+<li>本地清单 <code>$FXQE_HOME/nodes.json</code>，每条：<code>url / name / source / relay / enabled / note</code>。界面「节点清单」可勾选启用、选「可中转」、增删行、保存、点「实测延迟」。</li>
+<li>命令：<code>fxqe nodes list|add --url --name|rm 序号|relay 序号 yes|no|unknown|enable|disable|probe|validate|export|import|reset</code>。</li>
+<li>模板与批量：<code>fxqe nodes template --list</code>（vps / vps-udp / ddns / wss / lan / custom）、<code>fxqe nodes template --id vps --host 1.2.3.4 --name 名称</code>、<code>fxqe nodes paste --file list.txt</code>（一行一个地址，一行 <code>#</code> 注释）。手工加的节点默认 <code>relay=可中转</code>；内置历史节点默认待确认。</li>
+<li>排序：<code>et config</code> 生成 peers 时按「可中转 → 待确认 → 不可中转」，同档按清单顺序。</li>
+<li>测速：<code>fxqe rank --addr a --addr b</code> 按 RTT 从快到慢排序，不通排最后。</li>
+<li>体检：<code>fxqe heal</code>（并发探测 + 自动停用连续不可达的中继，<code>--timeout 1200 --dry</code> 可选）、<code>fxqe heal restore --url 地址</code> 恢复、<code>fxqe heal prune</code> 删除确认死亡节点。</li>
+<li><code>peers.txt</code>（一行一个地址，<code>#</code> 注释）与内置清单合并去重一起探测；<code>fxqe et config</code> 把公共节点写入 easytier.toml。</li>
+<li>节点市场/签名节点列表：连接建立后互发 <code>node_list</code> 帧（含签名与 10 分钟时间戳窗口）；接收方只当候选，后台逐条实连并通过 <code>peer_id</code> 一致性校验后才写入联系人表。presence 只接受 2 分钟内的心跳，旧心跳重放无法续命。</li>
+</ul>
+
+<h2 id="multi">16. 一机多实例与便携版</h2>
+<pre><code># 实例 A
+FXQE.exe run --name A --home D:\fxqe\a --port 8801 --listen 12401
+# 实例 B（同时运行）
+FXQE.exe run --name B --home D:\fxqe\b --port 8802 --listen 12402</code></pre>
+<ul>
+<li>每个实例独立数据目录（<code>--home</code> 等价 <code>FXQE_HOME</code>），网页端口 <code>--port</code>、监听端口 <code>--listen</code>、EasyTier 虚拟 IP 都要不同；端口被占自动顺延。</li>
+<li>便携版判断：exe 旁边有 <code>data\</code> 目录即用便携模式，数据全部在 <code>data\</code>；否则用 <code>%USERPROFILE%\.fxqe</code>。</li>
+<li>只跑网页不弹窗：加 <code>--browser</code>（自动开浏览器）或 <code>--no-open</code>（纯后台，自己访问 <code>http://127.0.0.1:端口</code>）。</li>
+</ul>
+
+<h2 id="remote">17. 远程协助</h2>
+<div class="tablewrap"><table>
+<tr><th>档位</th><th>行为</th></tr>
+<tr><td><code>view</code>（仅观看）</td><td>能看画面，输入指令一律拒绝</td></tr>
+<tr><td><code>control</code>（完全控制）</td><td>有效期内可持续操作</td></tr>
+<tr><td><code>temp</code>（临时控制）</td><td>一次性，第一次输入后授权被消费，再次输入要重新授权</td></tr>
+</table></div>
+<pre><code># 被控端生成邀请（默认 600 秒有效）→ 只把 6 位邀请码告诉对方
+./fxqe remote invite --perm temp --ttl 600
+# 主控端用邀请发起
+./fxqe remote request --to 10.144.144.2:12000 --invite-file 邀请.json
+# 查看 / 断开
+./fxqe remote list
+./fxqe remote end --to 10.144.144.3:12000 --session 会话ID</code></pre>
+<p><b>2.3.1 观看屏幕：</b>聊天界面的「看对方屏幕」按钮使用通话媒体通道（<code>/api/call {media:"screen"}</code>），由对方或其他一端发起屏幕采集流并在接收方外部播放器窗口显示；不依赖浏览器 WebRTC。真正的鼠标键盘注入（<code>remote_input</code>）仍只有权限计数校验与信令骨架，<b>未实现系统级输入注入</b>，本版本请以「观看屏幕」为准。</p>
+<p>邀请本身是签名凭证，篡改任何字段验签失败；邀请过期即失效；被控端随时可断。<code>rtc_offer / rtc_answer / rtc_ice</code> 信令走同一条加密链路（只中转、不解析媒体），媒体流交给系统浏览器/客户端；<code>remote_bye</code> 优雅断开。网页远控面板操作；短 API：<code>/api/rc/inv</code>、<code>/api/rc/join</code>、<code>/api/rc/fr</code>、<code>/api/rc/shot</code>、<code>/api/rc/sess</code>、<code>/api/rc/end</code>。</p>
+
+<h2 id="backup">18. 备份、迁移与销毁</h2>
+<ul>
+<li><b>全量加密备份（含身份）</b>：<code>fxqe backup --password 口令</code> 导出；<code>fxqe restore --file 备份 --password 口令</code> 恢复，错密码必有报错。</li>
+<li><b>只导出私钥</b>：<code>fxqe key export --file me.qkey --password 口令 [--note 说明]</code>（Argon2id + ChaCha20 加密）；<code>fxqe key inspect --file me.qkey</code> 只看指纹；<code>fxqe key import --file me.qkey --password 口令 --new-password 新口令</code> 恢复身份。</li>
+<li><b>密钥撤销</b>：<code>fxqe revoke --password 口令 [--reason 原因]</code> 生成撤销声明，接收方校验；<code>fxqe status --password 口令</code> 看本地状态。</li>
+<li><b>日志与诊断</b>：<code>fxqe logs export</code> 导出 CSV 诊断包；<code>fxqe stats</code> 统计；界面有事件日志。</li>
+<li><b>紧急销毁</b>：<code>fxqe wipe --yes</code> 删除身份密钥库、数据库、easytier.toml、节点缓存等本地数据（<b>必须显式 --yes</b>，否则只提示不删，误加 --yes 不可恢复）。</li>
+</ul>
+
+<h2 id="cli">19. 命令速查</h2>
+<div class="tablewrap"><table>
+<tr><th>命令</th><th>作用</th></tr>
+<tr><td><code>fxqe run [--name 昵称] [--home 目录] [--port 8737] [--listen 12000] [--browser|--web] [--no-open] [--et] [--et-setup] [--rendezvous h:p] [--public-addr] [--addr-hint]</code></td><td>一键启动（没身份自动建）：原生窗口/网页/纯后台</td></tr>
+<tr><td><code>fxqe init --password 密码 [--name 昵称]</code></td><td>生成身份密钥 + 建库</td></tr>
+<tr><td><code>fxqe id --password 密码</code></td><td>显示本机节点 ID / 公钥</td></tr>
+<tr><td><code>fxqe ui --password 密码 [--port 8737]</code></td><td>仅打开本地网页界面</td></tr>
+<tr><td><code>fxqe serve --password 密码 [--port 12000]</code></td><td>纯后台监听（含上线同步）</td></tr>
+<tr><td><code>fxqe send --password 密码 --to ip:port --text "内容"</code></td><td>发一条签名消息</td></tr>
+<tr><td><code>fxqe sync --password 密码 --addr ip:port</code></td><td>上线同步：连通测试→心跳→双向增量同步</td></tr>
+<tr><td><code>fxqe send-file --password 密码 --to ip:port --path 文件 [--expire-days 7] [--alt ip:port]</code></td><td>发文件（签名+分片+续传+多源）</td></tr>
+<tr><td><code>fxqe call --to ip:port [--media audio|video] [--input-cmd "..."] [--password 口令]</code></td><td>语音/视频通话（外部采集播放，流走加密会话）</td></tr>
+<tr><td><code>fxqe open &lt;文件名或路径&gt;</code></td><td>用系统默认外部程序打开收到的文件</td></tr>
+<tr><td><code>fxqe invite [--port 8801]</code></td><td>生成一次性加好友邀请码</td></tr>
+<tr><td><code>fxqe group create --id g1 --name 群名 [--mode A|B]</code> / <code>fxqe group list</code></td><td>建群 / 列群</td></tr>
+<tr><td><code>fxqe revoke-msg --password 密码 --to ip:port --uuid 消息ID</code></td><td>撤回已发消息</td></tr>
+<tr><td><code>fxqe edit --to ip:port --uuid ID --text 新内容</code></td><td>编辑消息（重新签名）</td></tr>
+<tr><td><code>fxqe forward --to ip:port --uuid ID [--text 附言]</code></td><td>转发消息</td></tr>
+<tr><td><code>fxqe contacts --set --peer id --name 备注</code></td><td>本地备注名</td></tr>
+<tr><td><code>fxqe unread</code> / <code>fxqe search --q 关键字 [--conv c1]</code> / <code>fxqe order --conv c1</code></td><td>未读数 / 全文搜索 / 逻辑时钟排序</td></tr>
+<tr><td><code>fxqe delete-one --uuid ID</code> / <code>fxqe clear --conv c1 [--before-days 30]</code> / <code>fxqe clean --days 30</code></td><td>单条本地删除 / 清空 / 按天数清理</td></tr>
+<tr><td><code>fxqe export --conv c1 [--json]</code> / <code>fxqe html --conv c1</code></td><td>导出会话（Markdown/JSON/HTML）</td></tr>
+<tr><td><code>fxqe pin|mute|block --conv c1|--peer id [--off]</code></td><td>置顶 / 静音 / 黑名单</td></tr>
+<tr><td><code>fxqe draft --conv c1 [--text ...]</code> / <code>fxqe ttl --conv c1 --days 7</code></td><td>草稿 / 定时销毁</td></tr>
+<tr><td><code>fxqe emoji import --path 文件 [--group 名]</code> / <code>emoji list</code> / <code>emoji gc</code></td><td>表情包</td></tr>
+<tr><td><code>fxqe retry</code> / <code>fxqe rank --addr a --addr b</code></td><td>重试待发队列 / 节点测速排序</td></tr>
+<tr><td><code>fxqe logs export</code> / <code>fxqe stats</code> / <code>fxqe conflicts [--limit 20]</code></td><td>诊断 CSV / 统计 / 冲突记录</td></tr>
+<tr><td><code>fxqe et setup|config|probe|online|update|up</code></td><td>EasyTier 配置向导 / 生成配置 / 探测 / 在线清单 / 更新 / 启动</td></tr>
+<tr><td><code>fxqe rendezvous [--port 12490]</code></td><td>启动 UDP 汇聚服务器（PUB/LOOKUP 地址发现 + 打洞）</td></tr>
+<tr><td><code>fxqe punch --server h:p --to peer_id --me 我的id</code> / <code>fxqe listen-punch --server h:p --me 我的id</code></td><td>UDP 打洞 / 等待打洞（只做地址发现，认证仍靠加密握手）</td></tr>
+<tr><td><code>fxqe nodes ...</code> / <code>fxqe heal [...]</code></td><td>节点清单管理 / 节点体检</td></tr>
+<tr><td><code>fxqe remote invite|request|list|end ...</code></td><td>远程协助</td></tr>
+<tr><td><code>fxqe backup|restore|key export|inspect|import|revoke|status</code></td><td>备份 / 恢复 / 私钥 / 撤销 / 状态</td></tr>
+<tr><td><code>fxqe wipe --yes</code> / <code>fxqe version</code> / <code>fxqe --help</code></td><td>销毁本地数据 / 版本 / 帮助</td></tr>
+</table></div>
+
+<h2 id="api">20. 本地 HTTP API（默认 http://127.0.0.1:8737）</h2>
+<p>仅监听本机，供界面与脚本调用：</p>
+<div class="tablewrap"><table>
+<tr><th>接口</th><th>说明</th></tr>
+<tr><td><code>GET /api/me</code></td><td>我的 peer_id / 昵称 / 公钥 / 指纹</td></tr>
+<tr><td><code>GET /api/qr</code> / <code>GET /api/profile</code> / <code>GET /api/status</code></td><td>我的二维码 / 资料 / 状态</td></tr>
+<tr><td><code>GET /api/friends</code> / <code>POST /api/friends/add {"id","addr","name","fp","wp"}</code> / <code>POST /api/friends/rm</code></td><td>好友列表（含 verified、解封的 public_key）/ 加好友（支持多候选竞速+汇聚解析）/ 删除</td></tr>
+<tr><td><code>POST /api/invite/create</code> / <code>POST /api/invite/join {"invite"}</code></td><td>生成一次性邀请码 / 用邀请码加好友</td></tr>
+<tr><td><code>POST /api/send {"to","conv","text"}</code></td><td>发单聊消息（Double Ratchet 加密）</td></tr>
+<tr><td><code>GET /api/messages?conv=</code></td><td>拉取会话消息（自动解密；encrypted 标记密文）</td></tr>
+<tr><td><code>GET /api/groups</code> / <code>POST /api/group</code> / <code>POST /api/groups/join</code> / <code>leave</code> / <code>members</code> / <code>mute</code></td><td>群列表 / 建群 / 加群 / 退群 / 成员 / 禁言</td></tr>
+<tr><td><code>POST /api/group/send {"group","text"}</code></td><td>发群消息（群密钥加密 + 中继批量转发）</td></tr>
+<tr><td><code>GET /api/nodes</code> / <code>/api/nodes/probe</code> / <code>/api/probe</code> / <code>/api/discover</code></td><td>节点清单 / 节点测速 / 公共节点实测 / 局域网发现</td></tr>
+<tr><td><code>GET|POST /api/settings</code></td><td>读写设置（如 <code>rendezvous_server</code>，保存后自动起发布线程）</td></tr>
+<tr><td><code>GET /api/events</code> / <code>POST /api/sync</code> / <code>GET /api/file</code></td><td>事件日志 / 触发同步 / 取文件</td></tr>
+<tr><td><code>/api/remote/invite</code> / <code>/api/remote/sessions</code> / <code>/api/remote/end</code></td><td>远程协助邀请 / 会话列表 / 断开</td></tr>
+</table></div>
+
+<h2 id="env">21. 环境变量与数据文件</h2>
+<div class="tablewrap"><table>
+<tr><th>变量 / 路径</th><th>说明</th></tr>
+<tr><td><code>FXQE_HOME</code></td><td>数据目录（默认 <code>~/.fxqe</code>，Windows <code>%USERPROFILE%\.fxqe</code>；便携版为 exe 旁 <code>data\</code>）</td></tr>
+<tr><td><code>FXQE_PASSWORD</code></td><td>启动口令（等价 <code>--password</code>）</td></tr>
+<tr><td><code>FXQE_POW_BITS</code></td><td>PoW 位数（默认 16，范围 8–24，0 关闭，仅测试/兼容）</td></tr>
+<tr><td><code>FXQE_CALL_PLAYER</code></td><td>通话接收端播放命令（覆盖默认 ffplay）</td></tr>
+<tr><td><code>FXQE_ET_SETUP_NONINTERACTIVE</code></td><td>EasyTier 向导非交互，直接用默认值</td></tr>
+<tr><td><code>identity.keystore.json</code></td><td>ML-DSA-87 身份密钥加密文件（Argon2id+ChaCha20）</td></tr>
+<tr><td><code>fxqe.db</code>（SQLite）</td><td>消息、联系人、群、ratchet_state、plain_cache、relay_seen、offline_archive、group_key_wraps、invites、file_transfers 等</td></tr>
+<tr><td><code>easytier.toml</code> / <code>easytier.version</code></td><td>EasyTier 配置 / 本地版本记录</td></tr>
+<tr><td><code>nodes.json</code> / <code>peers.txt</code> / <code>online_peers.txt</code></td><td>节点清单 / 自填节点 / 实测在线节点</td></tr>
+<tr><td><code>files/&lt;uuid&gt;_&lt;文件名&gt;</code> / <code>files/.part/&lt;ID&gt;/</code></td><td>收到的文件 / 分片续传目录</td></tr>
+<tr><td><code>invites</code> 表</td><td>一次性邀请码</td></tr>
+</table></div>
+
+<h2 id="build">22. 从源码编译</h2>
+<pre><code># Linux / macOS
+cargo build --release -p fxqe
+# Windows 交叉编译（需 mingw-w64）
+cargo build --release -p fxqe --target x86_64-pc-windows-gnu
+# Windows MSVC（需 VS Build Tools）
+cargo build --release -p fxqe --target x86_64-pc-windows-msvc
+# Android（需 Android SDK/NDK，脚本见 packaging/android/build-apk.sh）
+bash packaging/android/build-apk.sh</code></pre>
+<p>Rust workspace：<code>crates/core</code>（核心库）、<code>apps/cli</code>（命令行 + Win32 原生 QQ 风格窗口）、<code>apps/android</code>（安卓壳：<code>MainActivity.java</code> 原生控件 + Rust <code>libfxqe.so</code> JNI）。产物纯静态链接 SQLite，无运行时依赖。</p>
+
+<h2 id="helpdoc">23. 内置帮助与名称说明</h2>
+<h3>23.1 名称与标识（全部统一为 FXQE）</h3>
+<div class="tablewrap"><table>
+<tr><th>项目</th><th>取值</th></tr>
+<tr><td>正式名称</td><td>FXQE</td></tr>
+<tr><td>命令行程序</td><td><code>fxqe</code>（Windows 主程序 <code>FXQE.exe</code>）</td></tr>
+<tr><td>二维码协议</td><td><code>fxqe://</code>（只认这个前缀，不兼容其他）</td></tr>
+<tr><td>数据目录</td><td><code>~/.fxqe</code> / <code>%USERPROFILE%\.fxqe</code></td></tr>
+<tr><td>数据库</td><td><code>fxqe.db</code></td></tr>
+<tr><td>环境变量</td><td><code>FXQE_HOME</code> <code>FXQE_PASSWORD</code> <code>FXQE_POW_BITS</code> <code>FXQE_CALL_PLAYER</code></td></tr>
+<tr><td>Android 包名</td><td><code>top.fxqe.app</code>（界面标签 FXQE）</td></tr>
+<tr><td>内部 crate / 库</td><td><code>fxqe-core</code> <code>fxqe</code> <code>fxqe-android</code>（so 库 <code>libfxqe.so</code>）</td></tr>
+</table></div>
+<h3>23.2 手册已内嵌在程序里（三种打开方式）</h3>
+<ol>
+<li><b>Windows 原生 QQ 窗口</b>：左侧栏底部「帮助」或右上角「更多 → 帮助」→ 打开内置速查（与网页端同一份 HTML）。</li>
+<li><b>浏览器 / 网页模式</b>：顶栏「帮助」按钮（新标签打开），或直接访问 <code>http://127.0.0.1:&lt;网页端口&gt;/help</code>（默认 8737），返回的就是这份完整手册，随二进制分发、不依赖外部文件。</li>
+<li><b>导出成文件</b>：<code>fxqe doc --out 说明.html</code>；不带 <code>--out</code> 时自动写到数据目录 <code>使用说明.html</code> 并提示路径。</li>
+</ol>
+<div class="box ok"><b>实现方式：</b>HTML 手册用 <code>include_str!</code> 编译进二进制（<code>fxqe_core::HELP_HTML</code>），本地界面服务新增 <code>GET /help</code> 路由；因此即使删掉所有外部文档，程序里仍自带完整说明。</div>
+<h3>23.3 旧 Windows 原生窗口按钮一览（已移除，仅存档）</h3>
+<p>好友 / 群聊 / 节点 · 加好友 · 加群 · 建群 · 加节点 · 测节点 · 同步 · 复制我的ID · <b>我的二维码</b> · 汇聚设置 · <b>帮助</b> · 发送</p>
+
+<h2 id="group220">群聊管理</h2>
+<ul>
+<li><b>群文件/群图片/群视频/群表情</b>：网页聊天顶部选择群后，用「🖼 图片 / 🎬 视频 / 😀 表情 / 文件」发送，后端 <code>POST /api/file/send {conv:群ID, path|stored}</code> 会把文件用当前群密钥加密后逐个发给其他成员（返回 <code>group:true, ok_count</code>）；<code>POST /api/file/upload?conv=群ID&name=...</code> 上传同样支持群。</li>
+<li><b>群设置</b>：网页聊天头部「群管理」或 <code>POST /api/groups/update {group, name?, notice?, mode?, admins?, sensitive_words?}</code>。群主可改全部；管理员在模式 B/白名单下可改允许项；版本号 +1 后用群主私钥签名并逐个通知成员 <code>group_update</code>。</li>
+<li><b>踢人</b>：网页「群管理 → 成员 → 移出」或 <code>POST /api/groups/kick {group, peer}</code>（成员 ID 或前缀）。服务端先快照全体成员，再移除并广播签名 <code>group_kick</code>；被踢端收帧后删本地群、不再显示。</li>
+<li><b>转让群主</b>：仅群主，<code>POST /api/groups/transfer {group, peer}</code>；版本 +1、群主签名 <code>owner=新群主公钥</code> 并通知全员；旧群主自动降为普通成员。</li>
+<li><b>限制</b>：被踢后重新入群需群主重新包裹群密钥；群文件不做离线托管（只发给当前名册成员）。</li>
+</ul>
+<h2 id="files220">文件库与文件共享</h2>
+<ul>
+<li><b>文件库</b>：<code>GET /api/files</code> 列出 <code>data/files/</code> 下所有已接收文件（文件名、大小、时间、类型、下载 URL）；<code>POST /api/file/delete {name}</code> 删除；网页新增「文件」标签页可浏览、下载、外部打开、选一个发给当前好友或群（<code>POST /api/file/send {conv, stored:文件名}</code>）。</li>
+<li><b>文件消息直链</b>：<code>GET /api/messages</code> 返回文件消息时带 <code>file</code>（本地名）、<code>name</code>（原始文件名）、<code>url: /api/file/get?name=...</code>，网页内可直接点开/下载/系统关联程序打开。</li>
+<li><b>群文件分发</b>：见“群聊管理”；好友仍是单发（<code>resolve_addr</code> 用好友地址）。文件内容仍走 SHA-256 + 签名校验 + 分片续传的加密文件通道。</li>
+</ul>
+<h2 id="remote220">远程协助：真实输入注入</h2>
+<ul>
+<li><b>权限与会话</b>：被控端生成邀请 <code>POST /api/remote/invite {perm: view|control|temp, ttl}</code> 返回 6 位 <code>code</code>；主控端只填码调 <code>POST /api/remote/join {conv|to, code}</code> 自动取回签名邀请并建立会话（旧的 <code>POST /api/remote/request {conv, invite}</code> 仍兼容）。<code>view</code> 只能看屏，<code>temp</code> 只允许一次输入动作（实测第二次返回 <code>permission_denied</code>），<code>control</code> 可多次。</li>
+<li><b>发送输入</b>：<code>POST /api/remote/input {conv|to, session, action, ...}</code>，<code>action</code> 支持 <code>move/click/scroll/key/text</code>，<code>x,y</code> 为 0~1 屏幕比例，<code>button</code> 为 left/right/middle，<code>delta</code> 为滚轮格数，<code>key</code> 为键名（Enter/Tab/Esc/Backspace/字母等），<code>text</code> 为要键入的文字。</li>
+<li><b>被控端真实注入</b>：Windows 编译走原生 Win32 API（<code>SetCursorPos / mouse_event / keybd_event / SendInput</code>）；Linux 默认调用 <code>xdotool</code>；也可在「通话/外部程序设置」或 <code>POST /api/settings {remote_input_cmd:"你的命令"}</code> 配置外部命令，动作 JSON 放在环境变量 <code>FXQE_REMOTE_INPUT</code>（本机实测用 shell 命令成功接收并写出 JSON）。</li>
+<li><b>入口</b>：网页聊天头部「远控」、Windows 原生 QQ 窗口的远控入口（命令式：<code>invite [view|control|temp] [秒]</code>、<code>join &lt;好友ID前缀/地址&gt; &lt;邀请JSON&gt;</code>、<code>click x y</code>、<code>right x y</code>、<code>move x y</code>、<code>scroll x y 格数</code>、<code>key Enter</code>、<code>text 文字</code>）、Android「更多 → 远控生成邀请 / 远控连接与控制」、CLI <code>fxqe remote input --to ... --session ... --action ...</code>。</li>
+<li><b>未验证项</b>：Windows 原生 Win32 注入仅完成 MinGW 编译，未在真机 Windows 验证实际光标/键盘效果；Linux 未装 <code>xdotool</code> 时需自定义 <code>remote_input_cmd</code>；网页触控板/Android 新弹窗仅编译与接口层验证。</li>
+</ul>
+
+<h2 id="share221">文件发送与文件夹共享</h2>
+<h3>15.8.1 文件发送（点对点传输，收到即拥有本地副本）</h3>
+<ul>
+<li>网页：聊天输入框上方「🖼/🎬/😀」或聊天里发文件；接收端文件立即落到 <code>data/files/</code> 并写入文件库。文件气泡中文件名为可拖拽链接，<b>左键拖到桌面/文件夹即可保存</b>；<b>右键文件</b>弹出菜单：保存文件到本地 / 另存为（选择保存位置，支持 File System Access API 时弹系统保存框）/ 外部打开 / 转发。文件库「文件」标签页每条也有「保存」按钮并支持拖拽、右键。</li>
+<li>Windows 原生窗口：第三行新增「文件库」按钮，打开独立文件库窗口；列表里<b>左键按住文件拖出窗口</b>到桌面或文件夹即可保存（OLE 拖放，CF_HDROP）；<b>右键文件</b>→「保存文件到本地…」弹出系统另存为对话框（GetSaveFileNameW）复制到所选位置；也可右键发送到当前聊天会话或用外部程序打开。</li>
+<li>Android：聊天里文件条目点击弹出「用外部应用打开 / 保存到本机（选择保存位置）/ 发送到当前会话」；文件库列表同样可选「保存到本机」，调用系统 ACTION_CREATE_DOCUMENT 选择位置后复制到本地。</li>
+</ul>
+<h3>15.8.2 文件夹共享（远程操作对方共享的文件夹）</h3>
+<ul>
+<li><b>共享端创建</b>：网页「文件共享」标签 →「＋ 共享我的文件夹」；Windows「文件夹共享」→ <code>share &lt;本机文件夹绝对路径&gt; [ro|rw] [允许好友ID前缀,..]</code>；Android「更多 → 文件夹共享 → 共享我的一个文件夹」。可设只读 <code>ro</code> 或可读写 <code>rw</code>，允许名单留空=所有好友。</li>
+<li><b>访问端远程操作</b>：网页「文件共享」→ 选中好友 → 刷新好友共享 → 打开共享进入文件夹浏览器，可进入子目录、下载/保存、上传文件、新建文件夹、改名、删除；Windows <code>list &lt;好友&gt;</code>、<code>ls &lt;好友&gt; &lt;共享ID&gt; [路径]</code>、<code>get &lt;好友&gt; &lt;共享ID&gt; &lt;远程路径&gt;</code>、<code>put &lt;好友&gt; &lt;共享ID&gt; &lt;远程目录&gt; &lt;本地文件&gt;</code>、<code>mkdir/rm/mv ...</code>；Android 好友共享列表点进文件夹后可点目录进入、点文件下载并另存、上方按钮新建文件夹/上传，文件行带改名/删除（仅 rw）。</li>
+<li><b>安全</b>：所有请求经现有加密 link 会话；服务端校验共享 ID + 对方网络 ID 允许名单；<code>ro</code> 共享拒绝一切写操作；路径清洗拒绝 <code>..</code>、绝对路径、盘符与符号链接逃逸；上传先写临时文件，大小与 SHA-256 校验通过后才落盘；单文件上限 1GiB，分片 128KiB。</li>
+<li><b>接口</b>：本机 <code>GET/POST /api/shares</code>、<code>POST /api/shares/delete</code>、<code>GET /api/shares/remote?conv=</code>、<code>GET /api/share/list?conv=&amp;share=&amp;path=</code>、<code>GET /api/share/download?...</code>、<code>POST /api/share/upload?conv=&amp;share=&amp;path=&amp;name=</code>（原始字节体）、<code>POST /api/share/mkdir|delete|rename</code>。</li>
+</ul>
+
+<h2 id="sos-miniapp">SOS 位置播报与小程序接口</h2>
+<p>界面升级为清新蓝紫毛玻璃主题（深色主题与手机端同步适配）。顶部新增「🆘 SOS」和「🧩 小程序」入口。</p>
+<p><b>SOS 位置播报：</b>弹窗内可自动定位（浏览器/WebView 定位，失败可手动填经纬度），填写备注并选择全部好友和群广播、指定好友或指定群，点「立即发送播报」。消息为红色 SOS 卡片，包含姓名、经纬度、备注、高德地图链接和时间；<code>POST /api/sos</code> 发送，<code>GET /api/sos</code> 查看最近 30 条记录。安卓端已声明定位权限并接入 WebView 定位授权与 <code>FxqeAndroid.ensureLocation()</code>。</p>
+<p><b>小程序开发接口 v1：</b>小程序运行在 <code>sandbox="allow-scripts"</code> 的 iframe 中，只通过 postMessage 与宿主通信。引入 <code>/api/miniapps/sdk.js</code> 后可用 <code>FXQE.getMe / getFriends / call('groups') / sendMessage / sendSos / storageGet / storageSet / toast</code>。权限在 manifest 中声明：<code>chat.read</code>、<code>chat.send</code>、<code>sos</code>、<code>storage</code>，宿主逐项校验。REST 接口：<code>GET /api/miniapps</code>、<code>POST /api/miniapps/register</code>、<code>POST /api/miniapps/remove</code>、<code>POST /api/miniapps/storage</code>、<code>GET /api/miniapps/sdk.js</code>、<code>GET /miniapps/&lt;id&gt;/&lt;file&gt;</code>。内置示例小程序「SOS 定位卡片」（<code>sos-card</code>）。</p>
+<h2 id="miniapp-v11">小程序中心</h2>
+<p>内置示例新增「⚡ 快捷短语」「📝 便签」，并把「SOS 定位卡片」升级到 1.1.0；内置小程序受保护不可直接改写或删除，可「复制为新」。中心界面支持搜索、权限徽章、刷新/放大/导出/编辑/复制/删除工具栏和<strong>调试控制台</strong>（记录宿主调用与小程序日志/报错）；开发界面支持模板载入、图标/分类、字符计数、<code>Ctrl+S</code> 保存、JSON 包导入导出。</p>
+<p><b>SDK v1.1：</b>新增 <code>FXQE.getHost()</code>、<code>getGroups()</code>、<code>getTheme()</code>、<code>on('theme', fn)</code>、<code>storageKeys()</code>、<code>storageRemove(key)</code>、<code>storageClear()</code>、<code>log(...)</code>，宿主侧每应用每分钟最多 180 次调用。</p>
+<p><b>多文件/存储/导入导出：</b><code>GET /api/miniapps/files?id=</code>、<code>POST /api/miniapps/file</code>、<code>POST /api/miniapps/file/delete</code>（仅文本文件，≤256KB/个，防路径穿越）；<code>POST /api/miniapps/register</code> 可带 <code>files</code> 映射；<code>storage</code> 支持 <code>keys</code>/<code>clear</code>；<code>GET /api/miniapps/export?id=</code> 与 <code>POST /api/miniapps/import</code>。同时修复 GET 查询参数解析。</p>
+<h2 id="miniapp-v2">小程序 2.0：常用功能</h2>
+<p>页面仍使用标准 HTML/CSS/JS，不兼容 WXML/WXSS；SDK 提供 <code>FXQE</code> 并把 <code>wx</code> / <code>fx</code> 作为同一对象别名，新 API 同时支持 Promise 与 <code>success/fail/complete</code> 回调。</p>
+<ul>
+<li><b>多页面/标签栏：</b><code>navigateTo / redirectTo / navigateBack / reLaunch / switchTab / getCurrentPages / getRoute</code>，页面栈最多 10 层；manifest 的 <code>tab_bar</code> 配置底部标签栏（≤5 项）。</li>
+<li><b>界面交互：</b><code>showToast/hideToast</code>、<code>showModal</code>、<code>showActionSheet</code>、<code>showLoading/hideLoading</code>、<code>setNavigationBarTitle</code>、<code>previewImage</code>。</li>
+<li><b>系统与事件：</b><code>getHost / getMe / getSystemInfo / getSystemInfoSync</code>，<code>on('theme'|'appShow'|'appHide'|'resize')</code>。</li>
+<li><b>聊天、存储、位置、剪贴板、媒体：</b><code>getFriends/getGroups/sendMessage/sendSos</code>；存储新旧别名；<code>getLocation/openLocation</code>；<code>getClipboardData/setClipboardData</code>（浏览器失败自动回退本地 <code>/api/clipboard</code>）；<code>chooseImage/chooseFile/previewImage</code>（dataURL，≤4MB）。</li>
+<li><b>网络请求：</b><code>FXQE.request</code> 返回 <code>{statusCode,data,header}</code>；需 network 权限与 manifest.domains 域名白名单（支持 <code>*.example.com</code>）；桌面端走浏览器 fetch，目标需允许 CORS。</li>
+<li><b>权限：</b><code>chat.read/chat.send/sos/storage/network/clipboard/location/media</code>；开发界面可勾选并填域名白名单，导出导入包保留新字段。</li>
+<li><b>内置示例：</b>新增「🧭 功能演示」（fxqe-demo，两页面 + 底部标签栏 + v2 能力演示）。</li>
+</ul>
+<p><b>未实现：</b>WXML/WXSS 模板语法、微信登录/支付/云开发/订阅消息/开放平台、scanCode 扫码、makePhoneCall、蓝牙/NFC、chooseLocation 选点、实时相机/录音、分享卡片、后台定时等。</p>
+
+<h2 id="miniapp-v21">小程序 2.1：高性能 WASM（Rust / C / C++）</h2>
+<ul>
+<li><b>高性能语言小程序：</b>支持把 Rust / C / C++ 编译的 <code>.wasm</code>（≤2MB，需 <code>\0asm</code> 魔数）放进小程序，在沙箱 WebAssembly 引擎中执行；模块不能直接碰文件/网络，只能经宿主已授权接口通信。开发界面「WASM 模块」区可直接上传/删除，接口为 <code>POST/GET /api/miniapps/file_b64</code>；页面里 <code>const w = await FXQE.loadWasm('rust_core.wasm'); w.exports.fib(30)</code>（SDK v2.1.0）。导出/导入包保留 <code>binary_files</code>。</li>
+<li><b>谨慎运行提示与防护：</b>含 WASM 的小程序每个版本首次打开都会弹出「⚠️ 谨慎运行提示」，列出 CPU/内存风险与已声明权限；取消则不加载，确认后宿主才放行 <code>wasm_file</code> 桥。后端额外校验魔数、≤2MB、仅 .wasm 后缀、防路径穿越，内置小程序只读。</li>
+<li><b>内置示例「⚙️ 高性能 WASM」：</b><code>fxqe-wasm</code> 内置 <code>rust_core.wasm</code>（fib/sum_squares/reverse_bits）、<code>c_core.wasm</code>（gcd/sum_to/is_prime）、<code>cpp_core.wasm</code>（fib_iter/collatz_steps/sum_primes），打开点按钮即可运行；源码与编译脚本在 <code>p2p-im/examples/miniapps/</code>。</li>
+<li><b>全局聊天搜索（对标 QQ/微信/Telegram 搜一搜）：</b>顶部「🔍 搜索」或左侧筛选框回车打开；支持全部会话/仅当前会话，<code>GET /api/search?q=&amp;conv=</code> 本机解密后过滤、前端高亮并点击跳转。缺少密钥的加密消息搜不到。</li>
+<li><b>聊天软件对标：</b>微信（小程序/权限/搜索）、QQ（群文件/远控/群发）、Telegram（端到端/多端/扩展）、Signal（强加密）、SimpleX（群密钥分发）已有对应或借鉴；飞书/Slack 式话题线程、日历、富文本，以及 Signal 式阅后即焚和实验性 Matrix 互联见下方章节。</li>
+</ul>
+
+
+<h2 id="advanced-features">话题线程、日历、阅后即焚与 Matrix 互联</h2>
+<ul>
+<li><b>话题线程：</b>消息下方「🧵 回复」挂在话题根下；根消息显示「💬 N 条回复 · 查看话题」，可查看窗口外的完整话题（最多 300 条）；会话列表预览前带 ↪ 标识。</li>
+<li><b>富文本：</b>支持 <code>**加粗**</code>、<code>*斜体*</code>、<code>~~删除线~~</code>、行内代码、代码块、标题、链接与引用；代码内容不会被误转，链接仅允许 http/https。</li>
+<li><b>阅后即焚：</b>可选 10 秒 / 1 分钟 / 5 分钟 / 1 小时 / 1 天；两端显示销毁倒计时，到期立即从页面、列表、预览与搜索中消失；后台每 30 秒清理一次过期消息。</li>
+<li><b>日历 / 日程：</b>月历支持新建、编辑、删除，并可将日程发到当前聊天；开启提醒后，日程前 30 分钟显示应用内提醒条或系统通知；数据保存在本机 <code>calendar.json</code>。</li>
+<li><b>Matrix 互联（实验性）：</b>可填写已有 Matrix 账号的 homeserver、access token、用户 ID 与房间，支持测试连接、加入房间、拉取与发送文本；最近 120 条时间线保存在 <code>matrix_timeline.json</code>，弹窗关闭时每 15 秒静默拉取并在「🌐 Matrix」显示未读角标；配置与时间线文件权限为 0600。不支持端到端加密房间、媒体、编辑与已读回执。</li>
+<li><b>聊天细节：</b>聊天页显示最近 200 条；向上翻历史时刷新不跳回顶部，有新消息显示「↓ 有新消息 (N)」；输入内容按会话保存草稿；Esc 关闭弹窗，Ctrl/Cmd+Enter 发送，输入框自动增高。</li>
+</ul>
+
+<h2 id="offline-sync">离线消息与双在线自动同步</h2>
+<ul>
+<li><b>对方离线也能发（单聊）：</b>好友离线或地址暂时不通时，消息在本机签名并用 Double Ratchet 加密后存入本地库（状态 <code>pending</code>），气泡显示「⏳ 待同步 · 对方上线后自动送达」。消息只保存在发送方本机，不经过中继或离线托管；话题归属与阅后即焚时间保留，过期后不再同步。</li>
+<li><b>双在线自动同步：</b>应用内置后台线程 <code>fxqe-auto-sync</code>；只有双方同时在线、拨通并收到 <code>sync_ack</code> 后，才推送待同步消息并把状态改为 <code>delivered</code>。有待同步消息时每 4 秒一轮，空闲时每 12 秒一轮；对方持续不在线时退避到 8 秒一轮，新消息入队或同步成功立即恢复。CLI、Windows 桌面与安卓共用，无需手动点「同步」。</li>
+<li><b>不丢消息、不反复等待：</b>推送游标在对方确认收到后才提交；离线发送快速判定并进入本地队列，连续离线发送会跳过重复拨号；同步落库保留原始签名内容，旧库被改写的消息会在下次同步自动修复。</li>
+<li><b>状态展示：</b><code>/api/messages</code> 与话题接口返回 <code>state</code>；自己的 <code>pending</code> 消息显示「⏳ 待同步」，<code>failed</code> 显示「❌ 发送失败」；会话列表预览同步显示 ⏳ / ❌。</li>
+</ul>
+
+<h2 id="sync-security">同步安全、性能与界面优化</h2>
+<ul>
+<li><b>同步范围隔离：</b>同步只推送和拉取当前对端自己的单聊会话；群列表只同步双方共同所在的群；服务端拒绝第三方会话游标与无关 UUID 的对账请求，避免把与其他好友的聊天暴露给当前连接的对端。</li>
+<li><b>在线状态与连接效率：</b>在线状态依据最近一次成功通信时间判断（15 秒内在线），不再每 4 秒对好友做 TCP 探测；后台同步直接握手（连接超时 1.5 秒），跳过预探，离线好友每轮连接数减半。</li>
+<li><b>界面流畅：</b>聊天消息与会话列表均按内容签名增量更新，无变化不重建 DOM、不丢输入焦点与滚动位置；页签切到后台后刷新间隔降为 15 秒，切回前台立即刷新；窗口标题显示未读总数，如 <code>(2) FXQE</code>。</li>
+<li><b>本地存储：</b>SQLite 开启 <code>busy_timeout=5s</code>、WAL 下 <code>synchronous=NORMAL</code> 与 <code>temp_store=MEMORY</code>；过期消息由后台 GC 线程清理，界面轮询不再反复执行删除；每小时清理 30 天前的运行日志；<code>/api/status</code> 提供 <code>pending_sync</code> 待同步消息数。</li>
+</ul>
+
+<h2 id="limits">24. 已知限制与安全提醒</h2>
+<ul>
+<li>这是<b>熟人小圈子</b>工具，不是公开社交产品；私钥口令忘记无法恢复。</li>
+<li>Windows exe 未做代码签名；公共中转节点是第三方免费服务，可用性与稳定性不受你控制（流量本身在 X448 + ML-DSA-87 层受保护）。</li>
+<li><b>未验证项</b>：真实麦克风/摄像头通话采集（需本机 ffmpeg 与设备）；Double Ratchet 乱序/跨设备同步场景（单测与双进程顺序 4 条已通过）；Windows/Android 真机 GUI 新界面仅在 Wine/编译层面验证。</li>
+<li>通话是单向推流（发起方采集）；窗口和 Android 暂无通话按钮，请用命令行。</li>
+<li>macOS / iOS 二进制未提供（需 Mac + Xcode，iOS 还需 Apple 开发者签名）；鸿蒙仅工程骨架（ArkTS Web 页 + 权限声明，需 DevEco + 华为签名）。</li>
+<li>蓝牙 / Wi-Fi Direct 传输未做；数据库暂不做版本迁移；中继文件托管未做（文件走已加密会话直连通道）。</li>
+<li>2.3.1 已补：文件发送的本地保存（网页拖拽/右键保存、Windows 文件库窗口 OLE 拖出+右键另存为、Android 系统保存对话框）与文件夹共享（只读/可读写、远程浏览/下载/上传/新建/改名/删除）。未验证：Windows 文件库 OLE 拖出与右键另存为仅完成 MinGW 编译，未在真机 Windows 验证；Android 文件夹共享与保存对话框仅编译验证，未在真机逐项点击；文件夹共享不做断点续传与离线中转（要求共享端在线）。</li>
+<li>公共 EasyTier 节点 2026-12-14 实测全部不可用（见第 14 节），稳定跨网段请自建节点。</li>
+</ul>
+
+<h2 id="faq">25. 常见问题排查</h2>
+<div class="tablewrap"><table>
+<tr><th>现象</th><th>排查</th></tr>
+<tr><td>Windows 双击没反应/白窗口</td><td>确认是包含内置 EasyTier 的新版包，并确认系统有 Edge 或 Chrome（Win11 自带 Edge）；若仍异常，用 <code>FXQE.exe --browser</code> 用默认浏览器打开同一网页版，或开 CMD 看报错输出</td></tr>
+<tr><td>想用浏览器界面</td><td><code>FXQE.exe --browser</code>（自动打开 <code>http://127.0.0.1:8737</code>）；或 <code>--no-open</code> 后手动访问</td></tr>
+<tr><td>端口被占</td><td>程序会自动顺延；也可 <code>--port 8801 --listen 12401</code> 显式指定</td></tr>
+<tr><td>加好友只填 ID 找不到</td><td>需要双方都配置同一个汇聚服务器（<code>--rendezvous</code> 或「汇聚设置」），或改用带地址的二维码/邀请码/直接 ip:端口</td></tr>
+<tr><td>对方收不到/解不开单聊</td><td>确认双方已通过二维码/邀请码正常加好友（交换过 X448 包裹公钥）；旧 <code>qr1:</code> 仍兼容，新消息为 <code>qdr1:</code>；显示「缺少会话密钥或内容被篡改」说明端状态不一致或被篡改</td></tr>
+<tr><td>群消息显示「缺少群密钥」</td><td>你尚未拿到群密钥包裹（需群主按名册包裹，你上线/同步后取回），或内容被篡改</td></tr>
+<tr><td>EasyTier 起不来</td><td>需要管理员/TUN 权限；先 <code>fxqe et probe</code> 看节点；首次先 <code>fxqe et setup</code> 填好网络名/密钥（双方一致）；内置程序在同目录 <code>easytier*</code>，找不到用 <code>--bin</code> 指定</td></tr>
+<tr><td>通话没声音/失败</td><td>确认本机有 ffmpeg/ffplay；Windows 用 <code>--input-cmd</code> 指定真实 dshow 设备名；接收端可用 <code>FXQE_CALL_PLAYER</code> 换播放器；先确认 <code>fxqe call --to</code> 的地址端口就是对方监听地址</td></tr>
+<tr><td>Android 装不上</td><td>仅 arm64；允许未知来源；部分系统需关闭「纯净模式」或用 adb 安装</td></tr>
+<tr><td>忘记口令</td><td>无法恢复身份；如之前做过 <code>fxqe backup</code> 或 <code>fxqe key export</code>，用对应口令恢复</td></tr>
+</table></div>
+
+<h2 id="profile-rules">25. 个人昵称、头像与软件图标 / 群规则</h2>
+<h3>25.1 设置昵称、头像，并让头像成为软件图标</h3>
+<ul>
+<li><b>入口</b>：网页版（含 Android WebView）左上角「我的资料」可改昵称、选择头像、清除头像；Windows 原生窗口「更多 → 改昵称 / 设置头像（同时作为软件图标） / 清除头像」，设置头像会打开系统文件选择框。</li>
+<li><b>规格</b>：24/32 位未压缩 BMP，建议 64×64、≤256KB；Windows 上也可直接选 PNG/JPG/WebP/GIF，由系统自带 PowerShell + System.Drawing 自动裁成 64×64 BMP（首次可能慢 1～2 秒）。</li>
+<li><b>联动范围</b>：左侧栏软件 Logo、会话列表头像、聊天头部头像、聊天气泡旁头像、Windows 窗口/任务栏图标；网页版同时替换浏览器标签页 favicon。清除后恢复默认「FX」图标。</li>
+<li><b>好友同步</b>：改昵称/换头像会通过已加密连接向在线好友推送 <code>profile_update</code>；加好友、拉群、邀请握手也会携带当前昵称与头像，对方保存到 <code>avatars/&lt;网络ID&gt;.bmp</code> 并按哈希缓存刷新。离线好友不会实时收到，等其上线同步/重新握手后更新。</li>
+<li><b>实测</b>：Linux 双实例验证了头像上传、改名、好友握手双向携带头像与 <code>/api/avatar</code> 拉取；Wine 下验证了 Windows 原生窗口文件选择、头像上传、侧栏/气泡/标题栏图标联动与好友头像显示。真实 Windows 11 的 PNG/JPG PowerShell 转换未实机验证；Wine 无 PowerShell，选 PNG/JPG 会提示先转 BMP（BMP 与网页版上传不受影响）。</li>
+</ul>
+<h3>25.2 群规则：任意语言自然语言 + 自定义规则 + 自动分发</h3>
+<ul>
+<li><b>入口</b>：Windows 原生窗口「更多 → 群规则（任意语言 / 自定义）」；网页版群管理里的「群规则（自然语言）」与「自定义规则（每行一条）」，输入时实时预览识别结果。</li>
+<li><b>自然语言识别（直接描述，不用固定模板）</b>：本地自然语言规则解析器（不联网、不调用大模型），支持中文、英文、日文、韩文、俄文、西班牙文、法文、德文、葡萄牙文、意大利文、阿拉伯文、印地文、越南文、土耳其文、印尼文。支持：
+<ul>
+<li><b>否定作用域与列举</b>：<code>广告和链接请私聊，群里不要发</code>、<code>广告，链接，二维码都不允许</code>、<code>don't post any links, images, or videos</code>；后出现的例外覆盖前面，如 <code>可以发图片，但不要发广告</code>。</li>
+<li><b>数字词与模糊表达</b>：<code>别超过一百个字</code>、<code>二十三点到早上七点</code>、<code>twenty-three</code>、<code>每十秒最多发三条</code>；<code>消息别太长 / keep it short</code> 按最多 200 字处理。</li>
+<li><b>频率与日常说法</b>：<code>每5分钟只能发10条</code>、<code>每人每天最多发5条</code>、<code>one message per day maximum</code>。</li>
+<li><b>静音时段</b>：支持跨逗号与跨午夜，如 <code>晚上十一点到早上七点不要发消息</code>、<code>晚上11点后禁止发言，早上7点前可以</code>。</li>
+<li><b>其他规则</b>：<code>只能发文字</code>、<code>不要@所有人</code>（只拦 @全体成员）、<code>不要聊游戏和股票</code>（话题词加入禁词并拦截）、<code>每条消息必须以[公告]开头</code>、禁止广告/链接/图片/视频/语音/文件、禁止骂人/保持友善、禁止全大写、@ 上限、禁词、必须前缀。</li>
+</ul></li>
+<li><b>自定义规则</b>：网页版每行一条；Windows 原生窗口写在 <code>|</code> 后、多条用 <code>;</code> 分隔。键：<code>max_length=200</code>、<code>flood=5/10</code>、<code>ban=广告,加群</code>、<code>no_links=1</code>、<code>no_ads=1</code>、<code>no_images=1</code>、<code>no_video=1</code>、<code>no_audio=1</code>、<code>no_files=1</code>、<code>no_profanity=1</code>、<code>no_caps=1</code>、<code>no_everyone=1</code>、<code>only_text=1</code>、<code>quiet=23:00-07:00</code>、<code>prefix=公告:</code>、<code>mentions=3</code>；也支持中文键（字数/刷屏/禁链/禁广告/禁图/禁视频/禁语音/禁文件/禁脏话/禁全大写/@上限/夜间/禁词/前缀）。</li>
+<li><b>分发与执行</b>：规则写入群元数据 <code>GroupRules { text, custom }</code>，随群元数据签名并通过 <code>group_update</code> 广播给在线成员；各成员本机在发送文字、群文件/图片/视频/语音时拦截并给出中文原因（如「群规则拦截：命中禁词『加群』」）；离线成员上线同步后拿到最新规则。群主可改；模式 B 且 <code>admin_editable</code> 含 <code>rules</code> 时管理员可改。<code>POST /api/groups/rules/preview</code> 可只预览不保存。</li>
+<li><b>边界（如实说明）</b>：这是本地确定性的自然语言规则解析器，不是通用大语言模型，不会“理解一切”；能处理上述常见句式、否定/例外作用域、中英文数字词与十多种语言的同义表达。无法映射的指令（如「新人进群先自我介绍」「只允许群主发链接」）不猜着拦，会进入「仅记录（无法自动拦截）」提示；正向的「只聊技术」只记录提示，无法验证消息是否真的只在聊技术。规则不追溯历史消息；禁图/禁视频按扩展名识别；静音时段按本机时区。Windows 实机未逐项点测；Android 默认加载同款网页界面，包含头像与群规则界面（本次 APK 已重新打包，versionCode 8），原生控件回退界面不含群规则面板/头像设置，且未启动安卓模拟器逐项点测（当前环境无硬件虚拟化）。</li>
+</ul>
+
+
+<h2 id="dev-card">26. 开发者信息卡与启动等待</h2>
+<ul>
+<li><b>每次进入都会显示</b>：Windows 原生窗口、网页版和 Android 版每次启动/进入，先在屏幕中央显示一张圆角开发者信息卡，共 4 行：<br>
+1）<code>软件开发者</code>（最小，胶囊标签）<br>
+2）<code>xhy</code>（小写，中间最大、品牌蓝）<br>
+3）<code>QQ3623149967@qq.com</code>（次之）<br>
+4）<code>QQ3623149967</code>（与第 3 行同字号）</li>
+<li><b>启动等待 5 秒</b>：启动卡底部有 5 秒进度条，走完后自动淡出并进入主界面（Android 在密码框之前显示；默认网页界面通过 <code>?nosplash=1</code> 避免重复再等 5 秒）；期间界面被信息卡遮住，数据在后台预加载。</li>
+<li><b>点「帮助」多第 5 行</b>：Windows 原生窗口点左侧栏底部「帮助」或右上角「更多 → 帮助」、网页版/Android 网页界面点顶栏「帮助」、Android 原生回退界面点「更多 → 帮助」，都会再次弹出同一张卡，并多出第 5 行 <code>有问题请联系我 QQ</code>（与第 3 行同字号）。帮助弹窗不自动关闭：原生窗口点击「关闭」按钮（或任意处/回车/ESC）后继续显示内置速查；Android 原生回退界面关闭后继续显示快速上手；网页版有「打开完整说明」与「关闭」按钮。</li>
+<li><b>实测</b>：Wine 下实际截图验证了 Windows 原生启动卡、5 秒等待进度、点帮助弹出含第 5 行的卡片及关闭后进入帮助速查；Chromium 下验证网页版启动卡、5 秒自动关闭、点帮助出现第 5 行与关闭恢复。Windows 实机未逐项点测；Android 已在原生入口实现启动卡/帮助卡并重新打包 APK（versionCode 8），但当前环境无硬件虚拟化，未启动安卓模拟器逐项点测。</li>
+</ul>
+
+<footer>
+FXQE 2.3.1 使用说明 · 本文档由源码、命令帮助与实测结果整理；未测项已在第 23 节逐条标注。软件内旧文档 <code>docs/使用说明.md</code> 仍随源码保留。<br>
+<span style="color:#0099ff;font-weight:600">软件开发者 xhy · QQ3623149967@qq.com · QQ3623149967 · 有问题请联系我 QQ</span>
+</footer>
+</main>
+</div>
+
+<script>
+(function(){
+  var links = Array.prototype.slice.call(document.querySelectorAll('#toc a'));
+  var targets = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  function spy(){
+    var y = window.scrollY + 90, cur = 0;
+    targets.forEach(function(t,i){ if(t && t.offsetTop <= y) cur = i; });
+    links.forEach(function(a,i){ a.classList.toggle('on', i === cur); });
+  }
+  window.addEventListener('scroll', spy, {passive:true}); spy();
+
+  var q = document.getElementById('q');
+  var main = document.getElementById('main');
+  var walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT, null);
+  var nodes = [], n; while((n = walker.nextNode())) nodes.push(n);
+  var hideBlocks = main.querySelectorAll('p,li,tr,h2,h3,pre,.box,.card');
+  q.addEventListener('input', function(){
+    var kw = q.value.trim().toLowerCase();
+    if(!kw){
+      hideBlocks.forEach(function(el){ el.classList.remove('hidden'); });
+      links.forEach(function(a){ a.parentNode.classList.remove('hidden'); });
+      return;
+    }
+    hideBlocks.forEach(function(el){
+      if(el.classList.contains('hidden')) el.classList.remove('hidden');
+    });
+    // 先全部显示，再隐藏不匹配的叶级块
+    var leafSel = 'p,li,pre,tr,h2,h3';
+    main.querySelectorAll(leafSel).forEach(function(el){
+      if(el.querySelector(leafSel)) return;
+      el.classList.toggle('hidden', el.textContent.toLowerCase().indexOf(kw) === -1);
+    });
+    links.forEach(function(a){
+      var t = document.querySelector(a.getAttribute('href'));
+      var hit = t && (t.textContent.toLowerCase().indexOf(kw) !== -1);
+      // 标题命中则显示该节全部
+      a.parentNode.classList.toggle('hidden', !hit);
+      if(hit){ var sib = t.nextElementSibling; while(sib && !/^H2$/.test(sib.tagName)){ sib.classList.remove('hidden'); sib = sib.nextElementSibling; } }
+    });
+  });
+})();
+</script>
+
+<section id="v231">
+<h2 id="v231-title">27. 2.3.1 增补：三端形态、虚拟网参数、一起玩游戏、通话全屏与源码仓库</h2>
+<ul>
+<li><b>Android 去掉网页（WebView）</b>：只保留原生主界面；新增「联机与虚拟网」「登记开服」「虚拟网参数」「安卓被控：开始/停止共享本机屏幕」「摄像头查看（全屏）」。</li>
+<li><b>Windows 原生窗口与网页版同一水平线</b>：虚拟网页面新增「一起玩游戏 / 扫描开服 / 登记开服 / 虚拟网参数 / 退出联机」；菜单新增「看对方摄像头（全屏）」。搜索/小程序/日历/话题/Matrix 仍通过「更多 → 完整功能面板（网页版）」使用（同一核心与数据）。</li>
+<li><b>Linux 网页 + 全能 CLI</b>：<code>fxqe run</code> / <code>fxqe web</code> 启动网页同款界面；新增 <code>fxqe lan</code> 与 <code>fxqe game</code> 子命令（status/on/off/rename/setup/params；status/scan/start/stop/add/rm/list），<code>fxqe help</code> 查看全部。</li>
+<li><b>虚拟局域网参数面板</b>：P2P、UDP/TCP 打洞、IPv6、UDP 广播中继、UPnP（默认关）、延迟优先、仅 P2P、协议 tcp/udp/ws/wss/quic、MTU 1200–1500。默认不启用 UPnP、不转发任何公网端口；保存后重启生效。EasyTier 配置已修正为 v2.6 的 <code>[network_identity]</code> / <code>[[peer]]</code> / <code>[flags]</code>。</li>
+<li><b>一起玩游戏</b>：加好友后点「一起玩游戏」邀请对方进入同一虚拟局域网（<code>game_invite</code>/<code>game_ack</code>）；「扫描开服」发现好友开放的游戏地址并可复制；支持常见游戏端口自动识别与手动登记任意端口。</li>
+<li><b>通话优化</b>：新增摄像头媒体类型；视频/看屏/摄像头对方 <code>ffplay -fs</code> 全屏播放；发起前预检 ffmpeg 并明确提示缺少 FFmpeg；新增 <code>/api/call/status</code>；远控新增「全屏观看」。</li>
+<li><b>GitHub 源码整理</b>：根目录新增 README / LICENSE(AGPL-3.0) / NOTICE / SECURITY / CONTRIBUTING / .gitignore；源码包不含构建产物、APK、exe、二进制、数据库与密钥。</li>
+<li><b>未完成/未验证</b>：RustDesk 官方 rendezvous/中继/官方客户端互通、硬件编码未接入；Android 未真机逐项点测；Windows 原生窗口未重画搜索/小程序/日历/话题/Matrix；真实 Windows 11 实机与双机公网联机未验证。</li>
+</ul>
+</section>
+
+<section id="v231call">
+<h2>28. 2.3.1 通话修复与升级（语音 / 视频 / 看屏 / 摄像头）</h2>
+<ul>
+<li><b>播放端黑屏/闪退修复</b>：ffplay 读管道流显式指定 <code>-f mpegts -probesize 32 -analyzeduration 0 -fflags nobuffer -flags low_delay</code>；采集端 <code>libx264 -preset ultrafast -tune zerolatency -g 15 -muxdelay 0 -flush_packets 1</code>，延迟接近实时。</li>
+<li><b>设备自动探测</b>：Windows 通过 <code>ffmpeg -list_devices dshow</code> 自动选摄像头/麦克风；Linux 用 <code>/dev/video*</code> 与 <code>pulse</code>/<code>alsa</code>；macOS 用 <code>avfoundation</code>；也可用 <code>FXQE_CAMERA</code>/<code>FXQE_MIC</code> 指定。</li>
+<li><b>没有摄像头</b>：视频通话/摄像头自动改用桌面画面并在提示里说明。</li>
+<li><b>失败必有中文原因</b>：采集程序启动即退出或 8 秒无数据，会把 ffmpeg 真实报错显示到双方界面。</li>
+<li><b>挂断与清理</b>：新增 <code>POST /api/call/hangup</code>，按进程树结束 ffmpeg/ffplay 并通知对端；网页出现「通话中 00:12 / 挂断」浮动条；<code>GET /api/call/devices</code> 可查本机设备与 ffmpeg 状态。</li>
+<li><b>内置看屏</b>：不依赖 FFmpeg 的远控通道实测通过（6 位邀请码连接 → 1280×720 截屏、800×450 VP8 帧）。</li>
+<li><b>验证范围</b>：Linux 双实例实测通过；Windows 端同一份代码交叉编译，dshow 真机设备未逐台验证。</li>
+</ul>
+</section>
+<section id="v231mount">
+<h2>29. 共享文件夹挂载到本地 + 内置远控 GUI</h2>
+<h3>共享文件夹挂载到本地</h3>
+<ul>
+<li>「共享」页好友共享项旁点「📌 挂载到本地」；下方「我的本地挂载」可打开文件夹、立即同步、取消挂载。</li>
+<li>Windows 挂载到 <code>用户目录\FXQE挂载\&lt;共享名&gt;</code> 并自动 <code>subst</code> 成盘符（Z→A 找空闲），资源管理器当本地磁盘用；Linux/安卓在 <code>数据目录/FXQE挂载/</code>。</li>
+<li>每 15 秒巡检、30 秒未同步自动同步；只读共享会移除远端已删文件，可读写共享把本地新增/较新文件回传；先写 <code>.fxqe-part</code> 再原子改名并校验大小。</li>
+<li>接口：<code>GET /api/mounts</code>、<code>POST /api/mounts</code>、<code>POST /api/mounts/sync</code>、<code>/unmount</code>、<code>/auto</code>、<code>/open</code>。</li>
+</ul>
+<h3>内置远控 GUI（联机前应用内，联机后整屏）</h3>
+<ul>
+<li>默认引擎改为应用内内置，不再启动外部 RustDesk 窗口，不存在「关两次」。</li>
+<li>联机前：远控面板在应用内部——生成 6 位连接码 / 输入对方地址 + 6 位码。</li>
+<li>联机后：无边框置顶全屏只显示远程画面，右上角「× 关闭 (Esc)」一次点击或 Esc 即退出并结束会话。</li>
+<li>分块增量帧：<code>rc_dfr</code> / <code>POST /api/remote/tiles</code>，32×32 块差分、RGB565；实测首帧 240 块→静止 0 块→有变化 28 块。</li>
+<li>整屏内支持鼠标点击/移动/右键/滚轮、键盘、文字、剪贴板；Windows 原生「远控」菜单含生成码、连接、全屏观看、结束会话。</li>
+</ul>
+</section>
+</body>
+</html>
