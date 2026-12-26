@@ -97,6 +97,7 @@
   .composer textarea{flex:1;resize:none;height:64px;max-height:140px;padding:9px 11px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafd;line-height:1.5}
   .composer textarea:focus{background:#fff;border-color:#9ed6ff;box-shadow:0 0 0 3px rgba(0,153,255,.09)}
   .send-btn{padding:9px 22px;border-radius:10px;font-weight:600}
+  .send-btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
   #emojiBar{display:none;padding:4px 2px;cursor:pointer;background:#f8fbff;border-radius:10px}
   .mask{position:fixed;inset:0;background:rgba(15,25,45,.42);display:none;place-items:center;padding:20px;z-index:20;backdrop-filter:blur(2px)}
   .mask.on{display:grid}
@@ -483,8 +484,8 @@
         </div>
         <div id="emojiBar"></div>
         <div class="composer-row">
-          <textarea id="input" placeholder="输入消息（支持 **加粗**、*斜体*、`代码`、```代码块```、[链接](https://…)、### 标题），Enter 发送，Shift+Enter 换行，Ctrl+Enter 也可发送" onkeydown="onKey(event)" oninput="autoGrowInput(this);saveDraft()"></textarea>
-          <button class="btn primary send-btn" onclick="send()">发送</button>
+          <textarea id="input" placeholder="输入消息（支持 **加粗**、*斜体*、`代码`、```代码块```、[链接](https://…)、### 标题），Enter 发送，Shift+Enter 换行，Ctrl+Enter 也可发送" onkeydown="onKey(event)" oninput="autoGrowInput(this);saveDraft();updateSendState()"></textarea>
+          <button class="btn primary send-btn" id="sendBtn" onclick="send()" disabled title="输入内容后发送（Enter）">发送</button>
         </div>
       </div>
     </div>
@@ -1318,7 +1319,7 @@ function saveDraft(){
 }
 function loadDraft(){
   let v=''; try{ v=localStorage.getItem('FXQE-draft:'+(state.conv||''))||''; }catch(e){}
-  const i=$('input'); if(i){ i.value=v; autoGrowInput(i); }
+  const i=$('input'); if(i){ i.value=v; autoGrowInput(i); updateSendState(); }
 }
 async function openChat(conv, type){
   state.conv = conv; state.convType = type;
@@ -1610,16 +1611,16 @@ async function send(){
       if(f && f.addr) body.to = f.addr;
       const r = await api('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       if(r.ok){
-        $('input').value=''; autoGrowInput($('input')); saveDraft(); await loadMessages(); loadChats();
+        $('input').value=''; autoGrowInput($('input')); updateSendState(); saveDraft(); await loadMessages(); loadChats();
         if(r.state==='queued' && r.offline) toast('对方不在线，消息已存本机；双方同时在线后会自动同步');
       }
       else toast(r.error||'发送失败（若对方不在同一网络，请双方在「设置 → 虚拟局域网」开启并重启后重试）');
     } else {
       const r = await api('/api/group/send',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({group:state.conv, text, thread:state.threadRoot||undefined, ttl:state.ttl||0})});
-      if(r.ok){ $('input').value=''; autoGrowInput($('input')); saveDraft(); await loadMessages(); loadChats(); } else toast(r.error||'发送失败');
+      if(r.ok){ $('input').value=''; autoGrowInput($('input')); updateSendState(); saveDraft(); await loadMessages(); loadChats(); } else toast(r.error||'发送失败');
     }
-  } finally { if(btn) btn.disabled = false; }
+  } finally { updateSendState(); }
 }
 
 async function doSync(){
@@ -3217,6 +3218,12 @@ function autoGrowInput(el){
   if(!el) return;
   el.style.height='auto';
   el.style.height=Math.min(140, Math.max(64, el.scrollHeight))+'px';
+}
+function updateSendState(){
+  const el=$('input'), b=$('sendBtn'); if(!el||!b) return;
+  const empty=!el.value.trim();
+  b.disabled=empty;
+  b.title=empty?'输入内容后发送（Enter）':'发送（Enter）';
 }
 // 启动时先显示 5 秒开发者信息卡；点帮助时显示同一张卡并出现第 5 行
 window.__splashTimer = null;
