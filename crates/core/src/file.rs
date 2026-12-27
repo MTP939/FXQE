@@ -35,6 +35,9 @@ pub struct FileMeta {
     pub ts: i64,
     #[serde(default)]
     pub expire_at: i64,
+    /// 接收方只预览不保存到本机文件库（提示位，不参与签名，老客户端忽略）
+    #[serde(default)]
+    pub preview_only: bool,
     pub signature: String,
 }
 
@@ -54,14 +57,23 @@ struct SignedPart<'a> {
 
 impl FileMeta {
     pub fn new(id: &Identity, conv: &str, path: &Path, expire_at: i64) -> Result<Self, String> {
+        Self::new_named(id, conv, path, expire_at, None)
+    }
+
+    /// 同 new，但可以指定对端看到的文件名（签名覆盖的是传出去的名字）
+    pub fn new_named(id: &Identity, conv: &str, path: &Path, expire_at: i64, display_name: Option<&str>) -> Result<Self, String> {
         let data = std::fs::read(path).map_err(|e| format!("读取文件失败: {e}"))?;
         if data.len() as u64 > MAX_FILE {
             return Err("文件超过 4GiB 上限".into());
         }
-        let name = path
-            .file_name()
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_else(|| "unnamed.bin".into());
+        let name = display_name
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| {
+                path.file_name()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_else(|| "unnamed.bin".into())
+            });
         let sha = hex::encode(crate::crypto::sha256(&data));
         let size = data.len() as u64;
         let chunks = if size == 0 { 0 } else { (size + CHUNK as u64 - 1) / CHUNK as u64 };
@@ -95,6 +107,7 @@ impl FileMeta {
             chunks,
             ts,
             expire_at,
+            preview_only: false,
             signature,
         })
     }
@@ -198,12 +211,29 @@ pub fn files_dir(home: &Path) -> PathBuf {
     d
 }
 
+/// 收到的文件「仅预览」时放在这里：不算保存到本机文件库，可随时丢弃
+pub fn preview_dir(home: &Path) -> PathBuf {
+    files_dir(home).join("preview")
+}
+
 /// 发送文件：先发签名元数据，再逐片发；每片等确认，失败重传（最多 3 次）
 pub fn send_file(addr: &str, id: &Identity, store: &Store, conv: &str, path: &str, expire_days: i64) -> Result<(String, String), String> {
+    send_file_ex(addr, id, store, conv, path, expire_days, false)
+}
+
+/// preview=true：告诉对方「只预览，不用保存到本机文件库」
+pub fn send_file_ex(addr: &str, id: &Identity, store: &Store, conv: &str, path: &str, expire_days: i64, preview: bool) -> Result<(String, String), String> {
+    send_file_named_ex(addr, id, store, conv, path, expire_days, preview, None)
+}
+
+/// 同 send_file_ex，但可以指定对端看到的文件名（本地文件库里的名字带 uuid 前缀，不能直接当显示名）
+pub fn send_file_named_ex(addr: &str, id: &Identity, store: &Store, conv: &str, path: &str, expire_days: i64, preview: bool, display_name: Option<&str>) -> Result<(String, String), String> {
     let p = Path::new(path);
     let data = std::fs::read(p).map_err(|e| format!("读取文件失败: {e}"))?;
     let expire_at = if expire_days > 0 { crate::now() + expire_days * 86400 } else { 0 };
-    let mut meta = FileMeta::new(id, conv, p, expire_at)?;
+    let shown: Option<String> = display_name.map(|n| n.trim().chars().take(120).collect::<String>()).filter(|n| !n.is_empty());
+    let mut meta = FileMeta::new_named(id, conv, p, expire_at, shown.as_deref())?;
+    meta.preview_only = preview;
 
     if meta.name.is_empty() {
         meta.name = "unnamed.bin".into();
@@ -348,6 +378,11 @@ impl Incoming {
 
     /// 拼装 + 校验 + 落盘，返回 (路径, 是否校验通过)
     pub fn finish(&self, home: &Path) -> Result<(PathBuf, bool), String> {
+        self.finish_with(home, false)
+    }
+
+    /// preview=true 时落到 files/preview/（临时，用户点保存才进文件库）
+    pub fn finish_with(&self, home: &Path, preview: bool) -> Result<(PathBuf, bool), String> {
         let meta = self.meta.as_ref().ok_or("没有元数据")?;
         let mut all = Vec::with_capacity(meta.size as usize);
         for i in 0..meta.chunks {
@@ -356,7 +391,9 @@ impl Incoming {
         }
         let ok = hex::encode(crate::crypto::sha256(&all)) == meta.sha256;
         let safe_name = meta.name.replace(['/', '\\', ':'], "_");
-        let path = files_dir(home).join(format!("{}_{}", &meta.uuid, safe_name));
+        let dir = if preview { preview_dir(home) } else { files_dir(home) };
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join(format!("{}_{}", &meta.uuid, safe_name));
         let mut f = std::fs::File::create(&path).map_err(|e| e.to_string())?;
         f.write_all(&all).map_err(|e| e.to_string())?;
         Ok((path, ok))

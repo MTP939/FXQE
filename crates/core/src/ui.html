@@ -181,7 +181,7 @@
     .top-actions .btn{padding:4px 8px;font-size:12px}
   }
 
-  /* ===== 3.2.0 视觉升级（清新蓝紫 + 玻璃拟态） ===== */
+  /* ===== 3.3.1 视觉升级（清新蓝紫 + 玻璃拟态） ===== */
   :root{
     --brand:#2f7df6; --brand2:#5b9cff; --brand-soft:#e6f0ff; --ok:#19b26b; --bad:#f04a4a;
     --shadow:0 18px 50px rgba(20,45,95,.14); --ring:0 0 0 3px rgba(47,125,246,.16);
@@ -387,7 +387,7 @@
   @keyframes splashBar{from{width:0}to{width:100%}}
   @media (max-width:480px){.splash-name{font-size:72px}.splash-mail,.splash-qq,.splash-contact{font-size:19px}}
 
-  /* ===== 3.2.0 聊天气泡皮肤（仅本机显示） ===== */
+  /* ===== 3.3.1 聊天气泡皮肤（仅本机显示） ===== */
   .msg .bubble{background:var(--bubble-skin, var(--bubble))}
   .msg.mine .bubble{background:var(--bubble-skin-mine, linear-gradient(135deg,#3f8cff,#2969ee))}
   #chatBody.bubble-skinned .msg:not(.mine) .bubble{color:var(--bubble-skin-text, inherit)}
@@ -414,7 +414,7 @@
 </div>
 <div class="app" id="app">
   <div class="topbar">
-    <div class="brand"><div class="logo">FXQE</div><b>FXQE</b><span class="ver">QQ 风格 · 3.2.0</span></div>
+    <div class="brand"><div class="logo">FXQE</div><b>FXQE</b><span class="ver">QQ 风格 · 3.3.1</span></div>
     <div class="top-actions">
       <button class="btn primary" onclick="openAddFriend()">＋ 加好友</button>
       <button class="btn ghost" onclick="openSearch()" title="搜索聊天记录 / 好友 / 群">🔍 搜索</button>
@@ -441,6 +441,7 @@
       <button class="rail-btn" id="rNodes" onclick="switchTab('nodes')" title="节点">🌐<span>节点</span></button>
       <button class="rail-btn" id="rFiles" onclick="switchTab('files')" title="文件">📁<span>文件</span></button>
       <button class="rail-btn" id="rShare" onclick="switchTab('share')" title="共享">🗂<span>共享</span></button>
+      <button class="rail-btn" id="rMoments" onclick="openMoments()" title="朋友圈">🌤<span>朋友圈</span></button>
       <div style="flex:1"></div>
       <button class="rail-btn" id="btnTheme" onclick="toggleTheme()" title="深浅色切换">🌙</button>
     </div>
@@ -509,6 +510,26 @@
         </div>
       </div>
     </div>
+  </div>
+</div>
+
+<div class="mask" id="mMoments" onclick="if(event.target===this)closeMoments()">
+  <div class="modal" style="width:min(680px,94vw);max-height:88vh;overflow:auto">
+    <h3>🌤 朋友圈</h3>
+    <p class="hint">发点动态，好友在线会立刻收到，离线的好友下次上线自动同步。图片会压缩后随动态一起传过去，对方不用再单独下载。</p>
+    <div style="border:1px solid #e2e9f2;border-radius:10px;padding:10px;margin-bottom:12px;background:#fbfdff">
+      <textarea id="moText" maxlength="4000" placeholder="这一刻的想法…" style="width:100%;min-height:64px;border:none;outline:none;resize:vertical;background:transparent;font:inherit"></textarea>
+      <div id="moPicked" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"></div>
+      <div class="row" style="gap:8px">
+        <button class="btn" type="button" onclick="$('moPick').click()">🖼 选图片</button>
+        <input type="file" id="moPick" accept="image/*" multiple style="display:none" onchange="onPickMomentImages(this)">
+        <button class="btn primary" type="button" onclick="postMoment()">发布</button>
+        <button class="btn ghost" type="button" onclick="syncMoments(true)">🔄 刷新好友动态</button>
+        <span class="hint" id="moStatus" style="margin-left:auto"></span>
+      </div>
+    </div>
+    <div id="moFeed"><div class="hint">正在加载…</div></div>
+    <div class="row" style="margin-top:12px"><button class="btn" onclick="closeMoments()">关闭</button></div>
   </div>
 </div>
 
@@ -762,7 +783,17 @@
       <div class="hint" id="fontStatus">已添加的字体可以在聊天输入栏的「字体」下拉里选择。</div>
     </div>
     <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
-      <label style="margin:0">关于 FXQE · 当前版本 <span id="aboutVer">3.2.0</span></label>
+      <label style="margin:0">📦 大文件与接收保存</label>
+      <div class="hint" style="margin:4px 0">大文件预警阈值由你自己定：超过这个大小，发送前会先问你要不要发（0 = 不提醒，任何大小都直接发）。</div>
+      <div class="row" style="gap:8px;align-items:center">
+        <span class="sub">超过</span><input id="setLargeMb" inputmode="numeric" style="width:90px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)" placeholder="100"><span class="sub">MB 时先问我</span>
+        <button class="btn" type="button" onclick="saveTransferSettings()">保存阈值</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600"><input type="checkbox" id="setRecvPreview" style="width:18px;height:18px">收到的文件默认只预览，点「保存到本地」才存进文件库</label>
+      <div class="hint" style="margin-top:4px">不勾选：收到的文件直接存进本机文件库。勾选后文件只放在临时预览目录（消息气泡里可点保存 / 丢弃）。</div>
+    </div>
+    <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
+      <label style="margin:0">关于 FXQE · 当前版本 <span id="aboutVer">3.3.1</span></label>
       <div class="hint" style="margin:4px 0">查看最新版本、更新日志与下载地址（GitHub Release）。</div>
       <div class="row" style="gap:8px">
         <button class="btn" type="button" onclick="openLatestRelease()">🌐 检查更新 / 最新版本</button>
@@ -772,6 +803,18 @@
     <div class="field"><label>被控端输入注入命令（remote_input_cmd，留空=内置 Win/Linux）</label><input id="setRemote"></div>
     <div class="err" id="setErr"></div>
     <div class="row"><button class="btn primary" onclick="saveSettings()">保存设置</button><button class="btn" onclick="closeAll()">关闭</button></div>
+  </div>
+</div>
+<div class="mask" id="mSendFile" onclick="if(event.target===this)closeAll()">
+  <div class="modal">
+    <h3>📦 发送文件</h3>
+    <div id="sfInfo" class="hint" style="margin-bottom:10px"></div>
+    <div class="field"><label>对方怎么处理这个文件</label>
+      <label style="display:block;margin:6px 0"><input type="radio" name="sfSave" value="1" checked style="width:auto"> 保存到本地：对方收到后放进他的文件库，可随时打开</label>
+      <label style="display:block;margin:6px 0"><input type="radio" name="sfSave" value="0" style="width:auto"> 只预览：对方只在聊天里看，不保存到本机（临时文件，可随时丢弃）</label>
+    </div>
+    <div class="err" id="sfErr"></div>
+    <div class="row"><button class="btn primary" onclick="confirmSendFile()">确认发送</button><button class="btn" onclick="cancelSendFile()">取消</button></div>
   </div>
 </div>
 <div class="mask" id="mFontPick" onclick="if(event.target===this)closeAll()">
@@ -1041,7 +1084,7 @@ function toggleTheme(){
   applyTheme(cur);
 }
 try{ applyTheme(localStorage.getItem('FXQE-theme') || 'light') }catch(e){}
-let state = { me:null, tab:'chats', friends:[], groups:[], chats:[], near:[], nodes:[], nodeProbe:{}, files:[], conv:null, convType:null, msgs:[], members:[], remoteSessions:[], rcSession:null, shares:[], remoteShares:[], sb:null, fileMenu:null, settings:null, miniApps:[], miniAppId:null, appLogs:[], appSearch:'', appBig:false, appCallTimes:[], appPage:'', appStack:[], appPageTitle:'', wasmOk:{}, searchResults:[], searchQuery:'', threadRoot:null, threadFocus:null, ttl:0, calEvents:[], calYear:0, calMonth:0, calSel:'', calEditId:null, calReminded:{}, calLastCheck:0, matrixItems:[], matrixCfg:null, matrixOpen:false, matrixHistoryLoaded:false, matrixUnread:0, matrixSeen:[], matrixLastPoll:0, matrixPolling:false, font:'', chatBg:null, bubbleBg:null, sysFonts:[], extFonts:[], localFontFamilies:[], sysPickShown:[] };
+let state = { me:null, tab:'chats', friends:[], groups:[], chats:[], near:[], nodes:[], nodeProbe:{}, files:[], conv:null, convType:null, msgs:[], members:[], remoteSessions:[], rcSession:null, shares:[], remoteShares:[], sb:null, fileMenu:null, settings:null, miniApps:[], miniAppId:null, appLogs:[], appSearch:'', appBig:false, appCallTimes:[], appPage:'', appStack:[], appPageTitle:'', wasmOk:{}, searchResults:[], searchQuery:'', threadRoot:null, threadFocus:null, ttl:0, calEvents:[], calYear:0, calMonth:0, calSel:'', calEditId:null, calReminded:{}, calLastCheck:0, matrixItems:[], matrixCfg:null, matrixOpen:false, matrixHistoryLoaded:false, matrixUnread:0, matrixSeen:[], matrixLastPoll:0, matrixPolling:false, font:'', chatBg:null, bubbleBg:null, sysFonts:[], extFonts:[], localFontFamilies:[], sysPickShown:[], largeMb:100, recvPreview:false, sendFileCtx:null, fontTried:{}, convBubble:null, bubbleTried:{}, moments:[], moDraft:[], moBusy:false, moLastSync:0 };
 function $(id){return document.getElementById(id)}
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1800)}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -1055,7 +1098,14 @@ async function boot(){
     state.sysFonts = JSON.parse(localStorage.getItem('fxqe-sys-fonts') || '[]') || [];
     if(!Array.isArray(state.sysFonts)) state.sysFonts = [];
   }catch(e){ state.sysFonts = []; }
+  try{
+    const mb=parseInt(localStorage.getItem('fxqe-large-mb')||'',10);
+    if(!isNaN(mb) && mb>=0) state.largeMb=mb;
+    state.recvPreview = localStorage.getItem('fxqe-recv-preview')==='1';
+  }catch(e){}
   loadBubbleBg();
+  // 朋友圈：每 5 分钟和在线好友自动同步一次
+  setInterval(()=>{ if(Date.now()-(state.moLastSync||0)>300000) syncMoments(false); }, 60000);
   await loadExtFonts();
   loadChatBg(); window.__bgInitDone = true;
   const me = await api('/api/me');
@@ -1467,6 +1517,8 @@ async function loadMessages(){
   const prevCount = body.querySelectorAll('.msg').length;
   const threadKey = state.threadFocus || '';
   const sig = JSON.stringify(r.messages || []);
+  if(r.ok && Array.isArray(r.messages)) pullMissingFonts(r.messages);
+  if(r.ok && r.bubble){ state.convBubble=r.bubble; applyBubbleSkin(); pullConvBubble(); }
   // 内容没变化就不重建消息 DOM：4 秒轮询不再整页重绘，打字/选中文本时也不闪
   if(r.ok && r.messages && sameConv && body.dataset.thread === threadKey && body.dataset.sig === sig){
     state.msgs = r.messages;
@@ -1613,6 +1665,43 @@ function renderRich(tx){
   h=h.replace(/\u0000B(\d+)\u0000/g,(m,i)=>'<pre class="md-code">'+esc(blocks[+i])+'</pre>');
   return h;
 }
+// ===== 3.3.1 「只预览 / 保存到本地」与字体自动拉取 =====
+async function savePreviewFile(stored, orig){
+  const r=await api('/api/file/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:stored})});
+  if(r && r.ok){ toast('已保存到本机文件库：'+(orig||stored)); await loadMessages(); }
+  else toast((r&&r.error)||'保存失败');
+}
+async function discardPreviewFile(stored){
+  const r=await api('/api/file/discard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:stored})});
+  if(r && r.ok){ toast('已丢弃这个临时文件'); await loadMessages(); }
+  else toast((r&&r.error)||'丢弃失败');
+}
+async function saveTransferSettings(){
+  const mb=Math.max(0, parseInt(($('setLargeMb')?.value||'100').trim()||'0',10)||0);
+  const pv=!!($('setRecvPreview')?.checked);
+  const r=await api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({large_file_mb:mb, recv_file_preview_default:pv})});
+  if(r && r.ok){
+    state.largeMb=mb; state.recvPreview=pv;
+    try{ localStorage.setItem('fxqe-large-mb', String(mb)); localStorage.setItem('fxqe-recv-preview', pv?'1':'0'); }catch(e){}
+    toast('已保存：超过 '+(mb>0?(mb+' MB'):'（不提醒）')+' 时先问你；接收文件'+(pv?'默认只预览':'默认保存到本机'));
+  } else toast((r&&r.error)||'保存失败');
+}
+// 对方用了我没有的导入字体：自动去他那把字体文件取回来，取回后同款显示
+async function pullMissingFonts(list){
+  const mine=new Set((state.extFonts||[]).map(f=>f.id));
+  for(const m of (list||[])){
+    const f=String(m.font||'');
+    if(!f.startsWith('ext_')) continue;
+    const id=f.slice(4);
+    if(!id || mine.has(id) || state.fontTried[id]) continue;
+    state.fontTried[id]=Date.now();
+    toast('正在从对方接收字体，收到后按同款字体显示…');
+    const r=await api('/api/font/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({font:f, peer:m.sender})});
+    if(r && r.ok){ await loadExtFonts(); }
+    else { console.warn('字体接收失败', r); delete state.fontTried[id]; }
+    return; // 一次只拉一个，避免同时开多条连接
+  }
+}
 function copyMsgText(uuid){
   const tx=(window.__msgText&&window.__msgText[uuid])||'';
   if(!tx){ toast('这条消息没有可复制的文字'); return; }
@@ -1631,10 +1720,18 @@ function renderBubble(m){
   }
   const k=fileKindOf(m.name||m.text);
   const nm=esc(m.name||m.text), u=m.url||'', bn=esc(m.name||'');
-  if(k==='image') return `<div class="bubble"><img draggable="true" src="${u}" alt="${nm}" style="max-width:240px;max-height:240px;border-radius:8px;display:block;cursor:pointer" onclick="openExternal('${bn}')" oncontextmenu="fileMenu(event,'${bn}','${nm}');return false"><div style="font-size:12px;opacity:.75;margin-top:4px">🖼 ${nm} · 点图外部打开</div></div>`;
-  if(k==='video') return `<div class="bubble"><video src="${u}" controls style="max-width:260px;border-radius:8px;display:block"></video><div style="margin-top:6px"><button class="btn ghost" onclick="openExternal('${bn}')">外部播放器打开</button> <span style="font-size:12px;opacity:.75">🎬 ${nm}</span></div></div>`;
-  if(k==='audio') return `<div class="bubble"><audio src="${u}" controls style="max-width:240px"></audio><div style="margin-top:6px"><button class="btn ghost" onclick="openExternal('${bn}')">外部播放器打开</button> <span style="font-size:12px;opacity:.75">🎵 ${nm}</span></div></div>`;
-  return `<div class="bubble">📎 <a draggable="true" href="${u}" download="${nm}" ondragstart="dragFile(event,'${bn}','${nm}')" oncontextmenu="fileMenu(event,'${bn}','${nm}');return false" title="可直接拖到桌面/文件夹保存，或右键保存" style="cursor:grab">${nm}</a> <button class="btn ghost" onclick="saveFileDirect('${bn}','${nm}')">保存</button> <button class="btn ghost" onclick="openExternal('${bn}')">外部打开</button> <div style="font-size:11px;opacity:.7;margin-top:2px">可拖到桌面保存 · 右键更多</div></div>`;
+  const fn=esc(m.file||'');
+  const pv=!!m.preview, gone=!!m.missing;
+  if(gone){
+    return `<div class="bubble">📎 <span style="opacity:.75">${nm}</span><div style="font-size:11px;margin-top:4px;color:#b8860b">🗑 这个文件不在本机了（只预览未保存，或已被丢弃）。需要的话请对方重发一次。</div></div>`;
+  }
+  const pvTag = pv ? `<div style="font-size:11px;margin-top:4px;color:var(--warn,#b8860b)">👁 仅预览 · 未保存到本机</div>
+     <div style="margin-top:4px"><button class="btn ghost" onclick="savePreviewFile('${fn}','${nm}')">💾 保存到本地</button> <button class="btn ghost" onclick="discardPreviewFile('${fn}')">🗑 丢弃</button></div>` : '';
+  const saveBtn = pv ? '' : `<button class="btn ghost" onclick="saveFileDirect('${bn}','${nm}')">保存</button> `;
+  if(k==='image') return `<div class="bubble"><img draggable="true" src="${u}" alt="${nm}" style="max-width:240px;max-height:240px;border-radius:8px;display:block;cursor:pointer" onclick="openExternal('${bn}')" oncontextmenu="fileMenu(event,'${bn}','${nm}');return false"><div style="font-size:12px;opacity:.75;margin-top:4px">🖼 ${nm} · 点图外部打开</div>${pvTag}</div>`;
+  if(k==='video') return `<div class="bubble"><video src="${u}" controls style="max-width:260px;border-radius:8px;display:block"></video><div style="margin-top:6px"><button class="btn ghost" onclick="openExternal('${bn}')">外部播放器打开</button> <span style="font-size:12px;opacity:.75">🎬 ${nm}</span></div>${pvTag}</div>`;
+  if(k==='audio') return `<div class="bubble"><audio src="${u}" controls style="max-width:240px"></audio><div style="margin-top:6px"><button class="btn ghost" onclick="openExternal('${bn}')">外部播放器打开</button> <span style="font-size:12px;opacity:.75">🎵 ${nm}</span></div>${pvTag}</div>`;
+  return `<div class="bubble">📎 <a draggable="true" href="${u}" download="${nm}" ondragstart="dragFile(event,'${bn}','${nm}')" oncontextmenu="fileMenu(event,'${bn}','${nm}');return false" title="可直接拖到桌面/文件夹保存，或右键保存" style="cursor:grab">${nm}</a> ${saveBtn}<button class="btn ghost" onclick="openExternal('${bn}')">外部打开</button> <div style="font-size:11px;opacity:.7;margin-top:2px">可拖到桌面保存 · 右键更多</div>${pvTag}</div>`;
 }
 let pickAccept='image/*';
 function pickMedia(kind){
@@ -1649,15 +1746,51 @@ function toggleEmoji(){
   b.style.display = b.style.display==='none' ? 'block' : 'none';
 }
 function addEmoji(e){ const i=$('input'); i.value += e; i.focus(); }
-async function sendUploadFile(f){
+function fmtSize(n){
+  n=Number(n)||0;
+  if(n>=1024*1024*1024) return (n/1073741824).toFixed(2)+' GB';
+  if(n>=1024*1024) return (n/1048576).toFixed(1)+' MB';
+  if(n>=1024) return (n/1024).toFixed(1)+' KB';
+  return n+' B';
+}
+// 大文件（超过用户自己设的阈值）先问一句，并让对方选「保存到本地 / 只预览」
+function askSendFile(name, size){
+  return new Promise(resolve=>{
+    state.sendFileCtx={name, size, resolve};
+    const over = state.largeMb>0 && size > state.largeMb*1048576;
+    $('sfInfo').innerHTML = `文件：<b>${esc(name)}</b> · ${fmtSize(size)}` + (over ? `<br><span style="color:var(--bad)">超过你设置的大文件预警阈值 ${state.largeMb} MB，确认后再发。</span>` : '');
+    $('sfErr').textContent='';
+    $('mSendFile').classList.add('on');
+  });
+}
+function confirmSendFile(){
+  const ctx=state.sendFileCtx; if(!ctx) return;
+  const save=document.querySelector('input[name="sfSave"]:checked');
+  const preview = !(save && save.value==='1');
+  $('mSendFile').classList.remove('on');
+  state.sendFileCtx=null; ctx.resolve({preview});
+}
+function cancelSendFile(){
+  const ctx=state.sendFileCtx;
+  $('mSendFile').classList.remove('on'); state.sendFileCtx=null;
+  if(ctx) ctx.resolve(null);
+}
+async function sendUploadFile(f, opt){
   if(!f) return false;
   if(!state.conv){ toast('先选一个好友或群'); return false }
-  toast('正在加密发送 '+f.name+' …');
+  opt = opt || {};
+  let preview = !!opt.preview;
+  if(!opt.skipAsk && (opt.ask || (state.largeMb>0 && f.size > state.largeMb*1048576))){
+    const pick = await askSendFile(f.name, f.size);
+    if(!pick){ toast('已取消发送'); return false }
+    preview = !!pick.preview;
+  }
+  toast('正在加密发送 '+f.name+'（'+fmtSize(f.size)+'）…');
   try{
     const buf=await f.arrayBuffer();
-    const r=await fetch('/api/file/upload?conv='+encodeURIComponent(state.conv)+'&name='+encodeURIComponent(f.name),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:buf});
+    const r=await fetch('/api/file/upload?conv='+encodeURIComponent(state.conv)+'&name='+encodeURIComponent(f.name)+(preview?'&preview=1':''),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:buf});
     const j=await r.json();
-    if(j.ok){ toast('已发送：'+(j.name||f.name)); await loadMessages(); return true; }
+    if(j.ok){ toast('已发送：'+(j.name||f.name)+(preview?'（对方只预览，不保存到本机）':'（对方保存到本地）')); await loadMessages(); return true; }
     toast(j.error||'发送失败'); return false;
   }catch(e){ toast('发送失败：'+e); return false }
 }
@@ -2282,7 +2415,7 @@ window.addEventListener('message', async (ev)=>{
     state.appCallTimes.push(now);
     const done=(data)=>{ appLogsPush('OK', method+(method==='send_message'&&p.to?' → '+String(p.to).slice(0,24):'')); reply(true,data); };
     if(method==='toast'){ toast(String(p.text||'')); return done({}); }
-    if(method==='host_info'){ return done({app:'FXQE', version:'3.2.0', api_version:'2.1', sdk_version:'2.1.0', app_id:app.id, app_version:app.version||'1.0.0', theme:document.documentElement.getAttribute('data-theme')||'light', platform:isAndroidUA()?'android':'desktop', permissions:perms, domains:app.domains||[], page:state.appPage}); }
+    if(method==='host_info'){ return done({app:'FXQE', version:'3.3.1', api_version:'2.1', sdk_version:'2.1.0', app_id:app.id, app_version:app.version||'1.0.0', theme:document.documentElement.getAttribute('data-theme')||'light', platform:isAndroidUA()?'android':'desktop', permissions:perms, domains:app.domains||[], page:state.appPage}); }
     if(method==='theme'){ return done(document.documentElement.getAttribute('data-theme')||'light'); }
     if(method==='me'){ const me=await api('/api/me'); return done(me); }
     if(method==='friends'){ if(!perms.includes('chat.read')) throw new Error('缺少权限 chat.read'); const r=await api('/api/friends'); return done({friends:r.friends||[]}); }
@@ -2321,7 +2454,7 @@ window.addEventListener('message', async (ev)=>{
     if(method==='nav_title'){ state.appPageTitle=String(p.title||'').slice(0,40); renderAppToolbar(); return done({}); }
     if(method==='navigate'){ const r=appNavigate(String(p.mode||'navigateTo'), String(p.url||''), Number(p.delta)||1); return done(r); }
     if(method==='route_info'){ return done({page:state.appPage||app.entry||'index.html', pages:(state.appStack&&state.appStack.length?state.appStack:[app.entry||'index.html']).slice()}); }
-    if(method==='system_info'){ return done({platform:isAndroidUA()?'android':'desktop', system:isAndroidUA()?'Android':'Desktop', windowWidth:window.innerWidth, windowHeight:window.innerHeight, screenWidth:screen.width, screenHeight:screen.height, pixelRatio:window.devicePixelRatio||1, language:navigator.language||'zh-CN', theme:document.documentElement.getAttribute('data-theme')||'light', SDKVersion:'2.0.0', hostVersion:'3.2.0', appId:app.id, appVersion:app.version||'1.0.0'}); }
+    if(method==='system_info'){ return done({platform:isAndroidUA()?'android':'desktop', system:isAndroidUA()?'Android':'Desktop', windowWidth:window.innerWidth, windowHeight:window.innerHeight, screenWidth:screen.width, screenHeight:screen.height, pixelRatio:window.devicePixelRatio||1, language:navigator.language||'zh-CN', theme:document.documentElement.getAttribute('data-theme')||'light', SDKVersion:'2.0.0', hostVersion:'3.3.1', appId:app.id, appVersion:app.version||'1.0.0'}); }
     if(method==='ui_preview'){ const urls=Array.isArray(p.urls)?p.urls.map(x=>String(x)).filter(Boolean):[]; if(!urls.length) throw new Error('urls 不能为空'); fxUiPreview(urls, String(p.current||'')); return done({}); }
     if(method==='clipboard_set'){ if(!perms.includes('clipboard')) throw new Error('缺少权限 clipboard'); const text=String(p.data==null?'':p.data); let ok=false; try{ if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); ok=true; } }catch(e){} if(!ok){ const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.left='-9999px'; document.body.appendChild(ta); ta.select(); try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); } if(!ok){ const r=await api('/api/clipboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})}); if(!r.ok) throw new Error(r.error||'写入剪贴板失败'); } return done({}); }
     if(method==='clipboard_get'){ if(!perms.includes('clipboard')) throw new Error('缺少权限 clipboard'); let text=''; let ok=false; if(navigator.clipboard&&navigator.clipboard.readText){ try{ text=await navigator.clipboard.readText(); ok=true; }catch(e){} } if(!ok){ const r=await api('/api/clipboard'); if(r.ok){ text=r.text||''; ok=true; } else throw new Error(r.error||'读取剪贴板失败'); } return done({data:String(text||'')}); }
@@ -2437,6 +2570,8 @@ async function openSettings(){
     $('setScreen').value = r.screen_capture || '';
     if($('setCam')) $('setCam').value = r.camera_capture || '';
     $('setRemote').value = r.remote_input_cmd || '';
+    if($('setLargeMb')) $('setLargeMb').value = (r.large_file_mb!==undefined && r.large_file_mb!==null && r.large_file_mb!=='') ? r.large_file_mb : state.largeMb;
+    if($('setRecvPreview')) $('setRecvPreview').checked = !!r.recv_file_preview_default;
   }
   $('mSettings').classList.add('on');
   loadFfmpegStatus();
@@ -2670,7 +2805,7 @@ async function runRulePreview(){
   out+='\n保存后会随群元数据签名，自动分发给所有成员，各端本地执行。';
   box.textContent=out;
 }
-// ===== 3.2.0 文件传输保存 / 文件夹共享 =====
+// ===== 3.3.1 文件传输保存 / 文件夹共享 =====
 function fileUrl(name){ return '/api/file/get?name='+encodeURIComponent(name) }
 function anchorDownload(name, orig){
   const a=document.createElement('a'); a.href=fileUrl(name); a.download=orig||name; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),1000);
@@ -2865,9 +3000,25 @@ async function loadFiles(){
 }
 async function sendLibraryFile(stored){
   if(!state.conv){ toast('先在左边选一个好友或群'); return }
+  const meta=(state.files||[]).find(f=>f.stored===stored);
+  const size=meta?meta.size:0;
+  let preview=false;
+  if(state.largeMb>0 && size > state.largeMb*1048576){
+    const pick=await askSendFile((meta&&meta.name)||stored, size);
+    if(!pick){ toast('已取消发送'); return }
+    preview=!!pick.preview;
+  }
   toast('正在发送已共享文件…');
-  const r = await api('/api/file/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({conv:state.conv,stored})});
-  if(r.ok){ toast(r.group ? ('已分发给 '+r.ok_count+' 位在线群成员') : '已发送'); await loadMessages() } else toast(r.error||'发送失败');
+  const send=async(confirm)=>api('/api/file/send',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({conv:state.conv,stored,preview,confirm:!!confirm})});
+  let r=await send(false);
+  if(r && r.need_confirm){
+    const pick=await askSendFile((meta&&meta.name)||stored, r.size||size);
+    if(!pick){ toast('已取消发送'); return }
+    preview=!!pick.preview;
+    r=await send(true);
+  }
+  if(r.ok){ toast(r.group ? ('已分发给 '+r.ok_count+' 位在线群成员') : ('已发送'+(preview?'（对方只预览，不保存到本机）':'（对方保存到本地）'))); await loadMessages() } else toast(r.error||'发送失败');
 }
 function openRemote(){
   $('rcErr').textContent='';
@@ -3341,7 +3492,7 @@ function setMsgFont(v){
   toast(state.font ? ('字体已切换：'+fontLabel(state.font)) : '字体已恢复默认');
 }
 
-// ===== 3.2.0 字体管理：系统已安装字体 + 外部字体文件导入 =====
+// ===== 3.3.1 字体管理：系统已安装字体 + 外部字体文件导入 =====
 function saveSysFonts(){
   try{ localStorage.setItem('fxqe-sys-fonts', JSON.stringify(state.sysFonts||[])); }catch(e){}
 }
@@ -3426,7 +3577,6 @@ async function onPickFontFile(el){
   const f=el.files && el.files[0]; if(!f) return;
   const nm=String(f.name||'font.ttf');
   if(!/\.(ttf|otf|woff2?)$/i.test(nm)){ toast('只支持 .ttf / .otf / .woff / .woff2 字体文件'); el.value=''; return; }
-  if(f.size>24*1024*1024){ toast('字体文件超过 24MB，请换一个小一点的字体'); el.value=''; return; }
   const st=$('fontStatus'); if(st) st.textContent='正在导入字体 '+nm+' …';
   try{
     const buf=await f.arrayBuffer();
@@ -3525,7 +3675,7 @@ function onPickBg(el){
   img.src=url;
 }
 
-// ===== 3.2.0 聊天气泡背景（像 QQ 一样换消息气泡框：预设 + 上传图片，仅本机显示） =====
+// ===== 3.3.1 聊天气泡背景（像 QQ 一样换消息气泡框：预设 + 上传图片，仅本机显示） =====
 const BUBBLE_SKIN_PRESETS = {
   'default': {name:'默认', in:'', mine:'', text:''},
   'sky': {name:'天空蓝', in:'linear-gradient(135deg,#eaf5ff,#d7eaff)', mine:'linear-gradient(135deg,#38a0ff,#1a7fe8)', text:'#17324d'},
@@ -3545,7 +3695,12 @@ function bubblePresetsHtml(){
 }
 function applyBubbleSkin(){
   const root=document.documentElement, body=$('chatBody');
-  const bg=state.bubbleBg;
+  // 3.3.1：优先用这个会话共用的气泡皮肤（对方设过就跟着对方），否则用本机自己的
+  let bg=null;
+  const cb=state.convBubble;
+  if(cb && cb.kind==='image' && cb.url) bg={kind:'image', data:cb.url};
+  else if(cb && cb.kind==='preset' && cb.id && BUBBLE_SKIN_PRESETS[cb.id] && cb.id!=='default') bg={kind:'preset', id:cb.id};
+  if(!bg) bg=state.bubbleBg;
   let inBg='', mineBg='', text='';
   if(bg && bg.kind==='image' && bg.data){
     const u=String(bg.data).replace(/"/g,'');
@@ -3563,17 +3718,44 @@ function applyBubbleSkin(){
   const st=$('bubbleStatus');
   if(st){
     st.textContent = bg&&bg.kind==='image'
-      ? '当前：自定义上传图片（已压缩保存在本机，仅本设备可见；上面加了半透明底色保证字清楚）'
-      : ('当前：'+(BUBBLE_SKIN_PRESETS[(bg&&bg.id)||'default']||BUBBLE_SKIN_PRESETS['default']).name+'（仅本机显示）');
+      ? '当前：自定义上传图片（会自动压缩，并同步给这个聊天里的对方，双方看到同一张壁纸）'
+      : ('当前：'+(BUBBLE_SKIN_PRESETS[(bg&&bg.id)||'default']||BUBBLE_SKIN_PRESETS['default']).name+'（切换后会同步给对方）');
   }
 }
 function setBubbleBg(kind, id){
   if(kind==='preset'){
     state.bubbleBg=(!id || id==='default') ? {kind:'preset', id:'default'} : {kind:'preset', id};
     try{ localStorage.setItem('fxqe-bubble-bg', JSON.stringify(state.bubbleBg)); }catch(e){}
+    state.convBubble=(!id || id==='default') ? {kind:'default', id:''} : {kind:'preset', id};
     applyBubbleSkin();
-    if(window.__bgInitDone) toast('气泡背景已切换');
+    pushConvBubble({kind:(!id || id==='default')?'default':'preset', id:(!id||id==='default')?'':id});
+    if(window.__bgInitDone) toast('气泡背景已切换，并同步给对方');
   }
+}
+// 把当前会话的气泡皮肤告诉服务端（服务端存下来并推给对方）
+async function pushConvBubble(payload){
+  if(!state.conv) return null;
+  const body=Object.assign({conv:state.conv}, payload);
+  const r=await api('/api/bubble/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r && r.ok && r.bubble){ state.convBubble=r.bubble; applyBubbleSkin(); }
+  return r;
+}
+// 对方用了自定义气泡壁纸但我这里没有：自动去对方那取回图片
+function pullConvBubble(){
+  const cb=state.convBubble;
+  if(!cb || cb.kind!=='image' || !cb.missing || !cb.id) return;
+  const key=state.conv+'|'+cb.id;
+  if(state.bubbleTried[key]) return;
+  state.bubbleTried[key]=Date.now();
+  api('/api/bubble/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cb.id, peer:state.conv})})
+    .then(r=>{
+      if(r && r.ok){
+        state.convBubble={kind:'image', id:cb.id, url:r.url||('/api/bubble/file?id='+cb.id)};
+        applyBubbleSkin();
+        toast('已收到对方的聊天壁纸，现在按同款显示');
+      } else { delete state.bubbleTried[key]; }
+    })
+    .catch(()=>{ delete state.bubbleTried[key]; });
 }
 function loadBubbleBg(){
   try{
@@ -3587,7 +3769,7 @@ function onPickBubble(el){
   if(!String(f.type||'').startsWith('image/')){ toast('请选择图片文件（jpg/png/webp 等）'); el.value=''; return; }
   const url=URL.createObjectURL(f);
   const img=new Image();
-  img.onload=()=>{
+  img.onload=async ()=>{
     try{
       const max=1200; let w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
       if(!w || !h){ toast('图片尺寸异常，换一张试试'); return; }
@@ -3600,12 +3782,157 @@ function onPickBubble(el){
       const bg={kind:'image', data};
       try{
         localStorage.setItem('fxqe-bubble-bg', JSON.stringify(bg));
-        state.bubbleBg=bg; applyBubbleSkin(); toast('已设置气泡背景（仅本机显示）');
-      }catch(e){ toast('本地存储空间不足，图片没保存成功，换一张小一点的图片'); }
+        state.bubbleBg=bg; applyBubbleSkin();
+      }catch(e){ toast('本地存储空间不足，图片只用于本次显示'); }
+      try{
+        const up=await api('/api/bubble/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})});
+        if(up && up.ok){
+          state.convBubble={kind:'image', id:up.id, url:up.url};
+          applyBubbleSkin();
+          const r=await pushConvBubble({kind:'image', id:up.id});
+          toast(r&&r.ok ? '气泡壁纸已设置，并同步给对方（对方会自动收到这张图）' : '已设置，但没同步给对方（' + ((r&&r.error)||'对方不在线') + '）');
+        } else {
+          toast('已设置，但保存到服务端失败：'+((up&&up.error)||'未知原因'));
+        }
+      }catch(e){ toast('已设置，同步给对方失败：'+e.message); }
     } finally { try{ URL.revokeObjectURL(url); }catch(e){} el.value=''; }
   };
   img.onerror=()=>{ toast('图片读取失败，换一张图片试试'); try{ URL.revokeObjectURL(url); }catch(e){} el.value=''; };
   img.src=url;
+}
+
+// ================= 3.3.1 朋友圈 =================
+function fmtMomentTime(ts){
+  if(!ts) return '';
+  const d=new Date(ts*1000), n=new Date();
+  const pad=x=>String(x).padStart(2,'0');
+  if(d.toDateString()===n.toDateString()) return '今天 '+pad(d.getHours())+':'+pad(d.getMinutes());
+  if(d.getFullYear()===n.getFullYear()) return (d.getMonth()+1)+'月'+d.getDate()+'日 '+pad(d.getHours())+':'+pad(d.getMinutes());
+  return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+async function openMoments(){
+  $('mMoments').classList.add('on');
+  renderMoPicked();
+  await loadMoments();
+  syncMoments(false);
+  if(state.moPoll) clearInterval(state.moPoll);
+  state.moPoll=setInterval(()=>{ if($('mMoments')?.classList.contains('on')) loadMoments(); }, 8000);
+}
+function closeMoments(){
+  const m=$('mMoments'); if(m) m.classList.remove('on');
+  if(state.moPoll){ clearInterval(state.moPoll); state.moPoll=null; }
+}
+async function loadMoments(){
+  const r=await api('/api/moments');
+  if(!r || !r.ok){ if($('moFeed')) $('moFeed').innerHTML='<div class="hint">朋友圈加载失败：'+esc((r&&r.error)||'未知原因')+'</div>'; return; }
+  state.moments=r.items||[];
+  renderMoments();
+}
+function renderMoments(){
+  const box=$('moFeed'); if(!box) return;
+  const list=state.moments||[];
+  if(!list.length){ box.innerHTML='<div class="hint">还没有动态。发一条试试，好友上线会自动同步彼此的动态。</div>'; return; }
+  box.innerHTML=list.map(m=>{
+    const pics=(m.media||[]).slice(0,9).map((u,i)=>`<img src="${u}" style="width:110px;height:110px;object-fit:cover;border-radius:8px;cursor:zoom-in" onclick="zoomMomentImg('${esc(m.id)}',${i})">`).join('');
+    const grid=(m.media||[]).length ? `<div style="display:grid;grid-template-columns:repeat(3,110px);gap:6px;margin-top:8px">${pics}</div>` : '';
+    const mine=m.mine;
+    const del = mine ? ` · <a href="javascript:;" onclick="deleteMoment('${esc(m.id)}')" style="color:#c0392b">删除</a>` : '';
+    return `<div style="border-bottom:1px solid #eef3f9;padding:12px 2px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="avatar" style="width:34px;height:34px;line-height:34px;font-size:14px;${avatarStyle(m.author)}">${avatarHtml(m.author_name||'好友', friendAvatarUrl(m.author))}</div>
+        <div style="min-width:0">
+          <div style="font-weight:600">${esc(m.author_name||'好友')}${mine?'<span class="hint" style="margin-left:6px">我</span>':''}</div>
+          <div class="hint" style="font-size:12px">${fmtMomentTime(m.ts)}</div>
+        </div>
+      </div>
+      <div style="margin-top:8px;white-space:pre-wrap;line-height:1.65">${esc(m.text||'')}</div>
+      ${grid}
+      <div style="margin-top:8px;display:flex;gap:10px;align-items:center;font-size:12px">
+        <a href="javascript:;" onclick="likeMoment('${esc(m.id)}')" style="color:${m.liked?'#e0245e':'#5b7ba6'}">${m.liked?'❤️ 已赞':'🤍 赞'}${m.likes_count?(' '+m.likes_count):''}</a>
+        <span class="hint">${esc((m.author_name||'好友').slice(0,6))}${del}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+function zoomMomentImg(id,i){
+  const m=(state.moments||[]).find(x=>x.id===id); if(!m) return;
+  const u=(m.media||[])[i]; if(!u) return;
+  const w=window.open(''); if(w){ w.document.write('<img src="'+u+'" style="max-width:100%">'); }
+}
+function onPickMomentImages(el){
+  const files=[...(el.files||[])]; el.value='';
+  if(!files.length) return;
+  const room=9-(state.moDraft||[]).length;
+  if(room<=0){ toast('一条动态最多 9 张图'); return; }
+  const todo=files.slice(0,room);
+  Promise.all(todo.map(f=>new Promise(res=>{
+    if(!String(f.type||'').startsWith('image/')) return res(null);
+    const url=URL.createObjectURL(f), img=new Image();
+    img.onload=()=>{
+      try{
+        const max=1080; let w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+        if(!w||!h) return res(null);
+        const k=Math.min(1,max/Math.max(w,h)); w=Math.max(1,Math.round(w*k)); h=Math.max(1,Math.round(h*k));
+        const c=document.createElement('canvas'); c.width=w; c.height=h;
+        c.getContext('2d').drawImage(img,0,0,w,h);
+        let data=c.toDataURL('image/jpeg',0.8);
+        if(data.length>1.6e6) data=c.toDataURL('image/jpeg',0.6);
+        res(data);
+      } finally { try{ URL.revokeObjectURL(url); }catch(e){} }
+    };
+    img.onerror=()=>{ try{ URL.revokeObjectURL(url); }catch(e){} res(null); };
+    img.src=url;
+  }))).then(list=>{
+    state.moDraft=(state.moDraft||[]).concat(list.filter(Boolean));
+    renderMoPicked();
+  });
+}
+function renderMoPicked(){
+  const box=$('moPicked'); if(!box) return;
+  box.innerHTML=(state.moDraft||[]).map((u,i)=>`<span style="position:relative;display:inline-block"><img src="${u}" style="width:64px;height:64px;object-fit:cover;border-radius:6px"><a href="javascript:;" onclick="removeMoDraft(${i})" style="position:absolute;top:-6px;right:-6px;background:#f2555e;color:#fff;border-radius:50%;width:16px;height:16px;line-height:16px;text-align:center;font-size:11px;text-decoration:none">×</a></span>`).join('');
+}
+function removeMoDraft(i){ state.moDraft=(state.moDraft||[]).filter((_,k)=>k!==i); renderMoPicked(); }
+async function postMoment(){
+  if(state.moBusy) return;
+  const text=($('moText')?.value||'').trim();
+  const media=state.moDraft||[];
+  if(!text && !media.length){ toast('写点文字或选一张图片再发'); return; }
+  state.moBusy=true;
+  if($('moStatus')) $('moStatus').textContent='正在发布…';
+  try{
+    const r=await api('/api/moments/post',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text, media})});
+    if(r && r.ok){
+      if($('moText')) $('moText').value='';
+      state.moDraft=[]; renderMoPicked();
+      await loadMoments();
+      if($('moStatus')) $('moStatus').textContent='已发布，在线好友已收到';
+      toast('动态已发布');
+    } else {
+      const msg=(r&&r.error)||'发布失败';
+      if($('moStatus')) $('moStatus').textContent=msg;
+      toast(msg);
+    }
+  }catch(e){ toast('发布失败：'+e.message); }
+  state.moBusy=false;
+}
+async function likeMoment(id){
+  const r=await api('/api/moments/like',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+  if(r && r.ok) await loadMoments(); else toast((r&&r.error)||'操作失败');
+}
+async function deleteMoment(id){
+  if(!confirm('删除这条动态？删除后好友那边也会一起消失。')) return;
+  const r=await api('/api/moments/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+  if(r && r.ok){ await loadMoments(); toast('已删除'); } else toast((r&&r.error)||'删除失败');
+}
+async function syncMoments(showToast){
+  state.moLastSync=Date.now();
+  try{
+    const r=await api('/api/moments/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    if(r && r.ok){
+      if(showToast) toast(r.peers? ('已和 '+r.peers+' 位在线好友同步，新动态 '+r.new+' 条') : '暂时没有在线好友，等他们上线会自动同步');
+      if(r.new>0 || showToast) await loadMoments();
+    } else if(showToast) toast((r&&r.error)||'同步失败');
+  }catch(e){ if(showToast) toast('同步失败：'+e.message); }
 }
 
 async function requestNotify(){

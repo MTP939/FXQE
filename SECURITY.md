@@ -7,10 +7,10 @@
 >
 > | 平台 | 文件 | 直接下载 |
 > | --- | --- | --- |
-> | Windows 11/10 x64 + Linux x64 便携版 | `FXQE-3.2.0-pc.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/v3.2.0/FXQE-3.2.0-pc.zip) |
-> | Android 8+（arm64） | `FXQE-3.2.0-arm64.apk` | [下载](https://github.com/MTP939/FXQE/releases/download/v3.2.0/FXQE-3.2.0-arm64.apk) |
-> | 全套（说明 + APK + PC 包 + 源码包） | `FXQE-3.2.0-all.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/v3.2.0/FXQE-3.2.0-all.zip) |
-> | 纯净源码包 | `FXQE-3.2.0-src.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/v3.2.0/FXQE-3.2.0-src.zip) |
+> | Windows 11/10 x64 + Linux x64 便携版 | `FXQE-3.3.1-pc.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/v3.3.1/FXQE-3.3.1-pc.zip) |
+> | Android 8+（arm64） | `FXQE-3.3.1-arm64.apk` | [下载](https://github.com/MTP939/FXQE/releases/download/v3.3.1/FXQE-3.3.1-arm64.apk) |
+> | 全套（说明 + APK + PC 包 + 源码包） | `FXQE-3.3.1-all.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/v3.3.1/FXQE-3.3.1-all.zip) |
+> | 纯净源码包 | `FXQE-3.3.1-src.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/v3.3.1/FXQE-3.3.1-src.zip) |
 
 
 ## 报告安全问题

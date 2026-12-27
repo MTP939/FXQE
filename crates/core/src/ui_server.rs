@@ -198,11 +198,13 @@ fn find_local_file(home: &std::path::Path, name: &str) -> Option<std::path::Path
     }
     let a = crate::file::files_dir(home).join(name);
     if a.is_file() { return Some(a); }
+    let pa = crate::file::preview_dir(home).join(name);
+    if pa.is_file() { return Some(pa); }
     let b = crate::file::files_dir(&crate::default_home()).join(name);
     if b.is_file() { return Some(b); }
     // 也允许按原始文件名找（落盘名是 <uuid>_<原名>）
     let suffix = format!("_{}", name.replace(['/', '\\', ':'], "_"));
-    for dir in [crate::file::files_dir(home), crate::file::files_dir(&crate::default_home())] {
+    for dir in [crate::file::files_dir(home), crate::file::preview_dir(home), crate::file::files_dir(&crate::default_home())] {
         if let Ok(rd) = std::fs::read_dir(&dir) {
             for e in rd.flatten() {
                 let n = e.file_name().to_string_lossy().to_string();
@@ -256,7 +258,23 @@ fn member_addr(store: &Store, m: &crate::store::MemberRow) -> Option<String> {
 }
 
 /// 给好友或群发文件：群聊会逐个直连在线成员分发（离线成员由对方上线后同步补齐文本提示另行处理）。
-fn send_file_to_conv(store: &Store, id: &Identity, home: &std::path::Path, conv: &str, path: &str, days: i64) -> serde_json::Value {
+/// 本地文件库里的名字形如 `<uuid>_原名`（上传暂存是 `<时间戳>_原名`），给对方的显示名要剥掉前缀
+fn display_name_of(path: &str) -> String {
+    let base = std::path::Path::new(path)
+        .file_name()
+        .map(|x| x.to_string_lossy().to_string())
+        .unwrap_or_else(|| path.to_string());
+    if let Some((pre, rest)) = base.split_once('_') {
+        if !rest.is_empty() && !pre.is_empty() && pre.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+            return rest.to_string();
+        }
+    }
+    base
+}
+
+fn send_file_to_conv(store: &Store, id: &Identity, home: &std::path::Path, conv: &str, path: &str, days: i64, preview: bool) -> serde_json::Value {
+    let shown = display_name_of(path);
+    let shown = shown.as_str();
     if store.groups().iter().any(|g| g.id == conv) {
         let mut sent = 0u32;
         let mut failed: Vec<serde_json::Value> = Vec::new();
@@ -271,7 +289,7 @@ fn send_file_to_conv(store: &Store, id: &Identity, home: &std::path::Path, conv:
                 failed.push(serde_json::json!({"peer": m.peer_id, "error": "没有地址"}));
                 continue;
             };
-            match crate::file::send_file(&addr, id, store, conv, path, days) {
+            match crate::file::send_file_named_ex(&addr, id, store, conv, path, days, preview, Some(shown)) {
                 Ok((u, st)) => { sent += 1; if uuid0.is_empty() { uuid0 = u; state0 = st; } }
                 Err(e) => failed.push(serde_json::json!({"peer": m.peer_id, "error": e})),
             }
@@ -286,7 +304,7 @@ fn send_file_to_conv(store: &Store, id: &Identity, home: &std::path::Path, conv:
         None if conv.contains(':') => conv.to_string(),
         None => return serde_json::json!({"ok": false, "error": format!("找不到 {conv} 的收件地址：对方需要在线且已加好友，或直接填 ip:端口")}),
     };
-    match crate::file::send_file(&to, id, store, conv, path, days) {
+    match crate::file::send_file_named_ex(&to, id, store, conv, path, days, preview, Some(shown)) {
         Ok((uuid, state)) => serde_json::json!({"ok": true, "uuid": uuid, "state": state}),
         Err(e) => serde_json::json!({"ok": false, "error": e}),
     }
@@ -546,7 +564,7 @@ fn gen_group_number(store: &Store, except_gid: &str) -> String {
     n.to_string()
 }
 
-// ===== 3.2.0 外部字体文件（本机数据目录 fonts/，前端用 FontFace 加载） =====
+// ===== 3.3.1 外部字体文件（本机数据目录 fonts/，前端用 FontFace 加载） =====
 fn fonts_dir(home: &std::path::Path) -> std::path::PathBuf {
     home.join("fonts")
 }
@@ -572,6 +590,128 @@ fn fonts_list(home: &std::path::Path) -> Vec<serde_json::Value> {
     }
     out.sort_by_key(|v| v.get("ts").and_then(|x| x.as_i64()).unwrap_or(0));
     out
+}
+
+
+// ===== 3.3.1 气泡壁纸（聊天背景）传输 & 朋友圈辅助函数 =====
+fn bubbles_dir(home: &std::path::Path) -> std::path::PathBuf {
+    home.join("bubbles")
+}
+fn clean_bubble_id(s: &str) -> String {
+    s.chars().filter(|c| c.is_ascii_alphanumeric()).take(32).collect()
+}
+/// 把 data:image/...;base64,xxx 或纯 base64 存成气泡背景图片，返回 (id, ext, 字节数)
+fn save_bubble_image(home: &std::path::Path, data: &str, ext_hint: &str) -> Result<(String, String, usize), String> {
+    let (mime_ext, b64) = if let Some(pos) = data.find("base64,") {
+        let head = &data[..pos];
+        let ext = if head.contains("png") { "png" } else if head.contains("webp") { "webp" } else if head.contains("gif") { "gif" } else { "jpg" };
+        (ext.to_string(), &data[pos + 7..])
+    } else {
+        let e = ext_hint.trim().to_ascii_lowercase();
+        let e = if ["png", "jpg", "jpeg", "webp", "gif"].contains(&e.as_str()) { e } else { "jpg".to_string() };
+        (e, data)
+    };
+    let ext = if mime_ext == "jpeg" { "jpg".to_string() } else { mime_ext };
+    let bytes = crate::file::b64_decode(b64).ok_or_else(|| "图片数据损坏".to_string())?;
+    if bytes.is_empty() {
+        return Err("图片是空的".into());
+    }
+    let dir = bubbles_dir(home);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("无法创建气泡背景目录：{e}"))?;
+    let id = format!("bub{}", &crate::proto::new_uuid("b").replace('-', "")[..8].to_string());
+    std::fs::write(dir.join(format!("{id}.{ext}")), &bytes).map_err(|e| format!("保存图片失败：{e}"))?;
+    let meta = serde_json::json!({"id": id, "ext": ext, "size": bytes.len(), "ts": crate::now()});
+    let _ = std::fs::write(dir.join(format!("{id}.json")), meta.to_string());
+    Ok((id, ext, bytes.len()))
+}
+fn bubble_meta(home: &std::path::Path, id: &str) -> Option<serde_json::Value> {
+    let id = clean_bubble_id(id);
+    if id.is_empty() {
+        return None;
+    }
+    let txt = std::fs::read_to_string(bubbles_dir(home).join(format!("{id}.json"))).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&txt).ok()?;
+    let ext = v.get("ext").and_then(|x| x.as_str()).unwrap_or("jpg").to_string();
+    if !bubbles_dir(home).join(format!("{id}.{ext}")).is_file() {
+        return None;
+    }
+    Some(v)
+}
+/// 会话当前共用的气泡皮肤：{"kind":"default|preset|image","id":"..."}
+fn conv_bubble(store: &Store, conv: &str) -> serde_json::Value {
+    let raw = store.config_get(&format!("bubble:{conv}")).unwrap_or_default();
+    serde_json::from_str::<serde_json::Value>(&raw)
+        .ok()
+        .filter(|v| v.get("kind").and_then(|x| x.as_str()).is_some())
+        .unwrap_or_else(|| serde_json::json!({"kind": "default", "id": ""}))
+}
+fn conv_bubble_api(store: &Store, home: &std::path::Path, conv: &str) -> serde_json::Value {
+    let mut v = conv_bubble(store, conv);
+    let kind = v.get("kind").and_then(|x| x.as_str()).unwrap_or("default").to_string();
+    if kind == "image" {
+        let id = v.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        if bubble_meta(home, &id).is_some() {
+            v["url"] = serde_json::json!(format!("/api/bubble/file?id={id}"));
+        } else {
+            v["missing"] = serde_json::json!(true);
+        }
+    }
+    v
+}
+/// 朋友们（好友 + 群成员）的 peer_id 列表，用于广播气泡皮肤/动态
+fn conv_peer_ids(store: &Store, conv: &str) -> Vec<String> {
+    if conv.starts_with("g-") {
+        store
+            .members(conv)
+            .into_iter()
+            .map(|m| m.peer_id)
+            .filter(|p| !p.is_empty())
+            .collect()
+    } else {
+        vec![conv.to_string()]
+    }
+}
+/// 把气泡皮肤推给会话对端（地址先在当前线程解析，发送走后台线程，不阻塞请求）
+fn bubble_broadcast(store: &Store, id: &Identity, home: &std::path::Path, conv: &str, payload: serde_json::Value) {
+    let mut addrs: Vec<String> = Vec::new();
+    for p in conv_peer_ids(store, conv) {
+        if let Some(a) = resolve_addr(store, home, &p) {
+            if !addrs.contains(&a) {
+                addrs.push(a);
+            }
+        }
+    }
+    if addrs.is_empty() {
+        return;
+    }
+    let id = id.clone();
+    std::thread::spawn(move || {
+        for a in addrs {
+            let Ok(mut s) = link::dial(&a, &id) else { continue };
+            let _ = s.send_value(&frame("bubble_set", payload.clone()));
+        }
+    });
+}
+
+/// 把一条朋友圈动态推给所有好友（在线就即时送达；离线等下次自动同步）
+fn moment_broadcast_friends(store: &Store, id: &Identity, home: &std::path::Path, kind: &str, payload: serde_json::Value) {
+    let mut addrs: Vec<String> = Vec::new();
+    for c in store.contacts().unwrap_or_default() {
+        if let Some(a) = resolve_addr(store, home, &c.peer_id) {
+            addrs.push(a);
+        }
+    }
+    if addrs.is_empty() {
+        return;
+    }
+    let id = id.clone();
+    let kind = kind.to_string();
+    std::thread::spawn(move || {
+        for a in addrs {
+            let Ok(mut s) = link::dial(&a, &id) else { continue };
+            let _ = s.send_value(&frame(&kind, payload.clone()));
+        }
+    });
 }
 
 fn queue_friend_message(
@@ -1053,7 +1193,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             let to = jstr(Some(&v), "to");
             let path = jstr(Some(&v), "path");
             let days = v.get("expire_days").and_then(|x| x.as_i64()).unwrap_or(0);
-            match crate::file::send_file(&to, id, &store, "file", &path, days) {
+            match crate::file::send_file_ex(&to, id, &store, "file", &path, days, false) {
                 Ok((uuid, state)) => json_ok(
                     stream,
                     serde_json::json!({"ok": true, "uuid": uuid, "state": state}),
@@ -1085,8 +1225,20 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 }
             }
             let days = v.get("expire_days").and_then(|x| x.as_i64()).unwrap_or(7);
+            let preview = v.get("preview").and_then(|x| x.as_bool()).unwrap_or(false);
             if path.is_empty() || !std::path::Path::new(&path).is_file() {
                 json_ok(stream, serde_json::json!({"ok": false, "error": format!("本地文件不存在：{path}")}));
+                return;
+            }
+            // 大文件预警：超过用户自己设置的阈值（MB）时，没带 confirm=true 就先要一次确认
+            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            let limit_mb = store.config_get("large_file_mb").and_then(|x| x.trim().parse::<u64>().ok()).unwrap_or(100);
+            let confirmed = v.get("confirm").and_then(|x| x.as_bool()).unwrap_or(false);
+            if limit_mb > 0 && size > limit_mb * 1024 * 1024 && !confirmed {
+                json_ok(stream, serde_json::json!({
+                    "ok": false, "need_confirm": true, "size": size, "limit_mb": limit_mb,
+                    "error": format!("这个文件 {} MB，超过你设置的大文件预警阈值 {} MB，确认后再发", size / 1048576, limit_mb)
+                }));
                 return;
             }
             let target = if store.groups().iter().any(|g| g.id == key) { key } else { conv };
@@ -1097,7 +1249,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                     return;
                 }
             }
-            let res = send_file_to_conv(&store, id, home, &target, &path, days);
+            let res = send_file_to_conv(&store, id, home, &target, &path, days, preview);
             json_ok(stream, res);
         }
         // 网页/安卓网页端上传媒体（原始二进制 body + ?conv=&name=），落盘后按加密文件通道发给好友或群
@@ -1123,14 +1275,19 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 return;
             }
             let sp = tmp.to_string_lossy().to_string();
-            let mut res = send_file_to_conv(&store, id, home, &conv, &sp, 7);
+            let preview = query
+                .split('&')
+                .find_map(|kv| kv.strip_prefix("preview="))
+                .map(|x| x == "1" || x == "true")
+                .unwrap_or(false);
+            let mut res = send_file_to_conv(&store, id, home, &conv, &sp, 7, preview);
             if let Some(o) = res.as_object_mut() { o.insert("name".into(), serde_json::json!(name)); }
             json_ok(stream, res);
         }
         // 本地文件库（收发过的文件 / 已共享文件），供「文件」页与发送复用
         ("GET", "/api/files") => {
             let mut list: Vec<serde_json::Value> = Vec::new();
-            for dir in [crate::file::files_dir(home)] {
+            for (dir, is_prev) in [(crate::file::files_dir(home), false), (crate::file::preview_dir(home), true)] {
                 if let Ok(rd) = std::fs::read_dir(&dir) {
                     for e in rd.flatten() {
                         let path = e.path();
@@ -1144,12 +1301,53 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                             "stored": stored, "name": display, "size": size, "mtime": mtime,
                             "url": format!("/api/file/get?name={}", url_encode(&stored)),
                             "kind": crate::file::kind_of_name(&display),
+                            "preview": is_prev,
                         }));
                     }
                 }
             }
             list.sort_by(|a, b| b["mtime"].as_i64().unwrap_or(0).cmp(&a["mtime"].as_i64().unwrap_or(0)));
             json_ok(stream, serde_json::json!({"ok": true, "files": list, "dir": crate::file::files_dir(home).to_string_lossy()}));
+        }
+        // 预览 → 保存到本机文件库（「是的话再保存」）
+        ("POST", "/api/file/save") => {
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            let name = jstr(Some(&v), "name");
+            if name.is_empty() || name.contains('/') || name.contains('\\') || name.contains("..") {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "文件名不合法"}));
+                return;
+            }
+            let src = crate::file::preview_dir(home).join(&name);
+            if !src.is_file() {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "预览文件不存在（可能已丢弃或已保存）"}));
+                return;
+            }
+            let dst = crate::file::files_dir(home).join(&name);
+            match std::fs::rename(&src, &dst).or_else(|_| std::fs::copy(&src, &dst).map(|_| ()).and_then(|()| std::fs::remove_file(&src)).map(|_| ())) {
+                Ok(()) => {
+                    store.log("info", "file_saved", &name);
+                    json_ok(stream, serde_json::json!({"ok": true, "stored": name,
+                        "url": format!("/api/file/get?name={}", url_encode(&name))}));
+                }
+                Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": format!("保存失败：{e}")})),
+            }
+        }
+        // 预览文件直接丢弃（「否的话只展示」）
+        ("POST", "/api/file/discard") => {
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            let name = jstr(Some(&v), "name");
+            if name.is_empty() || name.contains('/') || name.contains('\\') || name.contains("..") {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "文件名不合法"}));
+                return;
+            }
+            let src = crate::file::preview_dir(home).join(&name);
+            match std::fs::remove_file(&src) {
+                Ok(()) => {
+                    store.log("info", "file_discarded", &name);
+                    json_ok(stream, serde_json::json!({"ok": true}));
+                }
+                Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": format!("丢弃失败：{e}")})),
+            }
         }
         ("POST", "/api/file/delete") => {
             let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
@@ -1479,15 +1677,24 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                     if kind == "file" {
                         let safe = raw.replace(['/', '\\', ':'], "_");
                         let base = uuid.strip_suffix("-m").unwrap_or(&uuid);
-                        item["file"] = serde_json::json!(format!("{}_{}", base, safe));
+                        let stored = format!("{}_{}", base, safe);
+                        item["file"] = serde_json::json!(stored);
                         item["name"] = serde_json::json!(raw);
-                        item["url"] = serde_json::json!(format!("/api/file/get?name={}", format!("{}_{}", base, safe)));
+                        item["url"] = serde_json::json!(format!("/api/file/get?name={}", stored));
+                        // 只预览没保存：frontend 显示「保存到本地 / 丢弃」
+                        let in_prev = crate::file::preview_dir(home).join(&stored).is_file();
+                        let in_lib = crate::file::files_dir(home).join(&stored).is_file();
+                        item["preview"] = serde_json::json!(in_prev && !in_lib);
+                        // 两边都没有：被丢弃或还没收到，前端只做提示，不给无效的保存按钮
+                        item["missing"] = serde_json::json!(!in_prev && !in_lib);
                     }
                     item
                 })
                 .collect();
             let _ = store.mark_read(&conv);
-            json_ok(stream, serde_json::json!({"ok": true, "messages": list}));
+            // 3.3.1：这个会话共用的气泡皮肤（对方设过就跟着对方显示）
+            let bubble = conv_bubble_api(&store, home, &conv);
+            json_ok(stream, serde_json::json!({"ok": true, "messages": list, "bubble": bubble}));
         }
         ("GET", "/api/chats") => {
             // QQ 风格「消息」列表：会话 + 最后一条消息预览 + 时间 + 未读数
@@ -1595,7 +1802,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 None => respond(stream, "404 Not Found", "text/plain; charset=utf-8", "还没有设置头像".as_bytes()),
             }
         }
-        // ===== 3.2.0 外部字体文件导入（存本机数据目录 fonts/，不发给对方） =====
+        // ===== 3.3.1 外部字体文件导入（存本机数据目录 fonts/，不发给对方） =====
         ("GET", "/api/fonts") => {
             json_ok(stream, serde_json::json!({"ok": true, "fonts": fonts_list(home)}));
         }
@@ -1613,10 +1820,6 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             }
             if body.is_empty() || body.len() < 256 {
                 json_ok(stream, serde_json::json!({"ok": false, "error": "字体文件是空的或已损坏"}));
-                return;
-            }
-            if body.len() > 24 * 1024 * 1024 {
-                json_ok(stream, serde_json::json!({"ok": false, "error": "字体文件超过 24MB，太大了，换一个小一点的字体"}));
                 return;
             }
             let mut disp: String = raw_name.chars().take(60).collect();
@@ -1660,6 +1863,86 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 Err(_) => respond(stream, "404 Not Found", "text/plain; charset=utf-8", "字体文件丢失".as_bytes()),
             }
         }
+        // 对方缺这个字体时，主动去他那把字体文件取回来（P2P，取回后本机可直接显示同款）
+        ("POST", "/api/font/request") => {
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            let key = jstr(Some(&v), "font");
+            let peer = jstr(Some(&v), "peer");
+            let fid: String = key
+                .trim()
+                .trim_start_matches("ext_")
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .take(24)
+                .collect();
+            if fid.is_empty() {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "字体标识不合法"}));
+                return;
+            }
+            if fonts_list(home).iter().any(|f| f.get("id").and_then(|x| x.as_str()) == Some(fid.as_str())) {
+                json_ok(stream, serde_json::json!({"ok": true, "already": true, "id": fid}));
+                return;
+            }
+            // 找对方的地址：好友表 → 群成员表
+            let addr = resolve_addr(&store, home, &peer).or_else(|| {
+                store
+                    .groups()
+                    .into_iter()
+                    .find_map(|g| store.members(&g.id).into_iter().find(|m| m.peer_id == peer).and_then(|m| m.addr))
+            });
+            let Some(addr) = addr else {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "对方当前没有可用地址（需要对方在线且已加好友/同群）"}));
+                return;
+            };
+            let mut sess = match link::dial(&addr, id) {
+                Ok(s) => s,
+                Err(e) => {
+                    json_ok(stream, serde_json::json!({"ok": false, "error": format!("连不上对方：{e}")}));
+                    return;
+                }
+            };
+            if sess.send_value(&frame("font_get", serde_json::json!({"id": fid}))).is_err() {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "请求字体失败"}));
+                return;
+            }
+            for _ in 0..3 {
+                let Ok(r) = sess.recv_value(20) else { break };
+                if crate::proto::frame_kind(&r) != Some("font_data") {
+                    continue;
+                }
+                let Some(p) = crate::proto::frame_payload(&r) else { break };
+                if !p.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) {
+                    json_ok(stream, serde_json::json!({"ok": false, "error": "对方那里没有这个字体文件"}));
+                    return;
+                }
+                let ext = p.get("ext").and_then(|x| x.as_str()).unwrap_or("ttf").to_ascii_lowercase();
+                let ext = if ["ttf", "otf", "woff", "woff2"].contains(&ext.as_str()) { ext } else { "ttf".into() };
+                let Some(bytes) = p.get("data").and_then(|x| x.as_str()).and_then(crate::file::b64_decode) else {
+                    json_ok(stream, serde_json::json!({"ok": false, "error": "字体数据损坏"}));
+                    return;
+                };
+                let dir = fonts_dir(&home);
+                if std::fs::create_dir_all(&dir).is_err() {
+                    json_ok(stream, serde_json::json!({"ok": false, "error": "无法创建字体目录"}));
+                    return;
+                }
+                let name = p.get("name").and_then(|x| x.as_str()).unwrap_or("对方字体");
+                let name: String = name.chars().take(60).collect();
+                if std::fs::write(dir.join(format!("{fid}.{ext}")), &bytes).is_err() {
+                    json_ok(stream, serde_json::json!({"ok": false, "error": "保存字体失败"}));
+                    return;
+                }
+                let meta = serde_json::json!({
+                    "id": fid, "name": name, "ext": ext, "file": format!("{fid}.{ext}"),
+                    "size": bytes.len(), "ts": crate::now(), "from": peer
+                });
+                let _ = std::fs::write(dir.join(format!("{fid}.json")), meta.to_string());
+                store.log("info", "font_recv", &format!("{fid} {}KB from {peer}", bytes.len() / 1024));
+                json_ok(stream, serde_json::json!({"ok": true, "font": meta}));
+                return;
+            }
+            json_ok(stream, serde_json::json!({"ok": false, "error": "对方没有响应字体请求"}));
+        }
         ("POST", "/api/fonts/delete") => {
             let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
             let id = clean_font_id(&jstr(Some(&v), "id"));
@@ -1673,6 +1956,232 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             }
             store.log("info", "font_delete", &id);
             json_ok(stream, serde_json::json!({"ok": true}));
+        }
+        // ===== 3.3.1 气泡壁纸（聊天背景）传输 =====
+        ("POST", "/api/bubble/upload") => {
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            let data = jstr(Some(&v), "data");
+            if data.is_empty() {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "缺少图片数据"}));
+                return;
+            }
+            match save_bubble_image(home, &data, &jstr(Some(&v), "ext")) {
+                Ok((bid, ext, size)) => {
+                    store.log("info", "bubble_upload", &format!("{bid} {}KB", size / 1024));
+                    json_ok(stream, serde_json::json!({"ok": true, "id": bid, "ext": ext, "size": size,
+                        "url": format!("/api/bubble/file?id={bid}")}));
+                }
+                Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": e})),
+            }
+        }
+        ("GET", "/api/bubble/file") => {
+            let id = clean_bubble_id(&query.split('&').find_map(|kv| kv.strip_prefix("id=")).map(|x| url_decode(x)).unwrap_or_default());
+            let Some(m) = bubble_meta(home, &id) else {
+                respond(stream, "404 Not Found", "text/plain; charset=utf-8", "没有这张气泡背景".as_bytes());
+                return;
+            };
+            let ext = m.get("ext").and_then(|x| x.as_str()).unwrap_or("jpg").to_string();
+            match std::fs::read(bubbles_dir(home).join(format!("{id}.{ext}"))) {
+                Ok(bytes) => respond(stream, "200 OK", media_mime(&format!("x.{ext}")), &bytes),
+                Err(_) => respond(stream, "404 Not Found", "text/plain; charset=utf-8", "读取失败".as_bytes()),
+            }
+        }
+        ("GET", "/api/bubble/get") => {
+            let conv = query.split('&').find_map(|kv| kv.strip_prefix("conv=")).map(|x| url_decode(x)).unwrap_or_default();
+            let conv = conv.as_str();
+            json_ok(stream, serde_json::json!({"ok": true, "bubble": conv_bubble_api(&store, home, conv)}));
+        }
+        ("POST", "/api/bubble/set") => {
+            // 设置本会话气泡皮肤：预设只传名字（id），上传图片则先存本机再把 id 发给对方
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            let conv = jstr(Some(&v), "conv");
+            if conv.is_empty() {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "缺少会话"}));
+                return;
+            }
+            let kind = jstr(Some(&v), "kind");
+            let mut payload = serde_json::json!({"conv": conv, "kind": "default", "id": ""});
+            if kind == "preset" {
+                let id: String = clean_bubble_id(&jstr(Some(&v), "id")).to_lowercase();
+                payload = serde_json::json!({"conv": conv, "kind": "preset", "id": id});
+            } else if kind == "image" {
+                let mut bid = clean_bubble_id(&jstr(Some(&v), "id"));
+                if bid.is_empty() || bubble_meta(home, &bid).is_none() {
+                    let data = jstr(Some(&v), "data");
+                    match save_bubble_image(home, &data, &jstr(Some(&v), "ext")) {
+                        Ok((nid, _, _)) => bid = nid,
+                        Err(e) => {
+                            json_ok(stream, serde_json::json!({"ok": false, "error": e}));
+                            return;
+                        }
+                    }
+                }
+                let ext = bubble_meta(home, &bid).and_then(|m| m.get("ext").and_then(|x| x.as_str()).map(|x| x.to_string())).unwrap_or_else(|| "jpg".into());
+                payload = serde_json::json!({"conv": conv, "kind": "image", "id": bid, "ext": ext});
+            }
+            store.config_set(&format!("bubble:{conv}"), &payload.to_string()).ok();
+            bubble_broadcast(&store, id, home, &conv, payload.clone());
+            store.log("info", "bubble_set", &format!("{conv} {}", payload.get("kind").and_then(|x| x.as_str()).unwrap_or("")));
+            json_ok(stream, serde_json::json!({"ok": true, "bubble": conv_bubble_api(&store, home, &conv)}));
+        }
+        ("POST", "/api/bubble/request") => {
+            // 对方用了自定义气泡图但我这里没有：连上对方把图片取回来
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            let bid = clean_bubble_id(&jstr(Some(&v), "id"));
+            let peer = jstr(Some(&v), "peer");
+            if bid.is_empty() {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "气泡背景标识不合法"}));
+                return;
+            }
+            if bubble_meta(home, &bid).is_some() {
+                json_ok(stream, serde_json::json!({"ok": true, "already": true, "id": bid}));
+                return;
+            }
+            let Some(addr) = resolve_addr(&store, home, &peer) else {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "对方当前没有可用地址（需要对方在线）"}));
+                return;
+            };
+            let mut sess = match link::dial(&addr, id) {
+                Ok(s) => s,
+                Err(e) => {
+                    json_ok(stream, serde_json::json!({"ok": false, "error": format!("连不上对方：{e}")}));
+                    return;
+                }
+            };
+            if sess.send_value(&frame("bubble_get", serde_json::json!({"id": bid}))).is_err() {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "请求气泡背景失败"}));
+                return;
+            }
+            for _ in 0..3 {
+                let Ok(r) = sess.recv_value(20) else { break };
+                if crate::proto::frame_kind(&r) != Some("bubble_data") {
+                    continue;
+                }
+                let Some(p) = crate::proto::frame_payload(&r) else { break };
+                if !p.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) {
+                    json_ok(stream, serde_json::json!({"ok": false, "error": "对方那里没有这张气泡背景"}));
+                    return;
+                }
+                let ext = p.get("ext").and_then(|x| x.as_str()).unwrap_or("jpg").to_ascii_lowercase();
+                let ext = if ["png", "jpg", "jpeg", "webp", "gif"].contains(&ext.as_str()) { ext } else { "jpg".into() };
+                let Some(bytes) = p.get("data").and_then(|x| x.as_str()).and_then(crate::file::b64_decode) else {
+                    json_ok(stream, serde_json::json!({"ok": false, "error": "图片数据损坏"}));
+                    return;
+                };
+                let dir = bubbles_dir(home);
+                if std::fs::create_dir_all(&dir).is_err() {
+                    json_ok(stream, serde_json::json!({"ok": false, "error": "无法创建气泡背景目录"}));
+                    return;
+                }
+                if std::fs::write(dir.join(format!("{bid}.{ext}")), &bytes).is_err() {
+                    json_ok(stream, serde_json::json!({"ok": false, "error": "保存气泡背景失败"}));
+                    return;
+                }
+                let meta = serde_json::json!({"id": bid, "ext": ext, "size": bytes.len(), "ts": crate::now(), "from": peer});
+                let _ = std::fs::write(dir.join(format!("{bid}.json")), meta.to_string());
+                store.log("info", "bubble_recv", &format!("{bid} {}KB from {peer}", bytes.len() / 1024));
+                json_ok(stream, serde_json::json!({"ok": true, "id": bid, "url": format!("/api/bubble/file?id={bid}")}));
+                return;
+            }
+            json_ok(stream, serde_json::json!({"ok": false, "error": "对方没有响应气泡背景请求"}));
+        }
+        // ===== 3.3.1 朋友圈 =====
+        ("GET", "/api/moments") => {
+            let me = id.peer_id();
+            let my_name = store.config_get("nickname").unwrap_or_else(|| "我".into());
+            let items: Vec<serde_json::Value> = crate::moments::feed(home)
+                .into_iter()
+                .map(|m| {
+                    let mine = m.author == me;
+                    let author_name = if mine { my_name.clone() } else { m.author_name.clone() };
+                    serde_json::json!({
+                        "id": m.id, "author": m.author, "author_name": author_name, "ts": m.ts,
+                        "text": m.text, "media": m.media, "likes": m.likes, "likes_count": m.likes.len(),
+                        "liked": m.likes.iter().any(|x| x == &me), "mine": mine
+                    })
+                })
+                .collect();
+            json_ok(stream, serde_json::json!({"ok": true, "items": items, "me": me, "me_name": my_name}));
+        }
+        ("POST", "/api/moments/post") => {
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            let media: Vec<String> = v
+                .get("media")
+                .and_then(|x| x.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                .unwrap_or_default();
+            let me = id.peer_id();
+            let my_name = store.config_get("nickname").unwrap_or_else(|| "我".into());
+            match crate::moments::make(&me, &my_name, &jstr(Some(&v), "text"), media)
+                .and_then(|m| crate::moments::add(home, m))
+            {
+                Ok(m) => {
+                    store.log("info", "moment_post", &format!("{} pics={}", m.id, m.media.len()));
+                    moment_broadcast_friends(&store, id, home, "moment_new", serde_json::json!({"item": m}));
+                    json_ok(stream, serde_json::json!({"ok": true, "item": m}));
+                }
+                Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": e})),
+            }
+        }
+        ("POST", "/api/moments/like") => {
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            let mid = jstr(Some(&v), "id");
+            let me = id.peer_id();
+            match crate::moments::toggle_like(home, &mid, &me) {
+                Ok(m) => {
+                    moment_broadcast_friends(&store, id, home, "moment_like", serde_json::json!({"id": m.id, "likes": m.likes}));
+                    json_ok(stream, serde_json::json!({"ok": true, "item": m}));
+                }
+                Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": e})),
+            }
+        }
+        ("POST", "/api/moments/delete") => {
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            let mid = jstr(Some(&v), "id");
+            let me = id.peer_id();
+            match crate::moments::remove(home, &mid, &me) {
+                Ok(m) => {
+                    moment_broadcast_friends(&store, id, home, "moment_del", serde_json::json!({"id": m.id}));
+                    json_ok(stream, serde_json::json!({"ok": true}));
+                }
+                Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": e})),
+            }
+        }
+        ("POST", "/api/moments/sync") => {
+            // 好友自动同步：逐个好友拉一次他们的动态（离线的好友下次再拉，不阻塞）
+            let mut addrs: Vec<String> = Vec::new();
+            for c in store.contacts().unwrap_or_default() {
+                if let Some(a) = resolve_addr(&store, home, &c.peer_id) {
+                    addrs.push(a);
+                }
+            }
+            let mut got = 0usize;
+            let mut peers = 0usize;
+            for a in addrs {
+                let Ok(mut sess) = link::dial(&a, id) else { continue };
+                if sess.send_value(&frame("moments_get", serde_json::json!({"since": 0}))).is_err() {
+                    continue;
+                }
+                peers += 1;
+                for _ in 0..3 {
+                    let Ok(r) = sess.recv_value(20) else { break };
+                    if crate::proto::frame_kind(&r) != Some("moments_data") {
+                        continue;
+                    }
+                    let Some(p) = crate::proto::frame_payload(&r) else { break };
+                    let items: Vec<crate::moments::Moment> = p
+                        .get("items")
+                        .cloned()
+                        .and_then(|x| serde_json::from_value(x).ok())
+                        .unwrap_or_default();
+                    if let Ok(n) = crate::moments::merge(home, items) {
+                        got += n;
+                    }
+                    break;
+                }
+            }
+            store.log("info", "moments_sync", &format!("peers={peers} new={got}"));
+            json_ok(stream, serde_json::json!({"ok": true, "peers": peers, "new": got}));
         }
         ("POST", "/api/invite/create") => {
             // 一次性邀请码（SimpleX 式）：对方凭邀请码加我，不必先知道/暴露我的永久网络 ID
@@ -1923,10 +2432,34 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 "lan_enabled": lan_on,
                 "lan_name": crate::lan::own(&store, id).map(|o| o.name).unwrap_or_default(),
                 "public_addr": crate::lan::lan_addr(&id.peer_id()),
+                "large_file_mb": store.config_get("large_file_mb").filter(|x| !x.trim().is_empty()).unwrap_or_else(|| "100".into()),
+                "recv_file_preview_default": store.config_get("recv_file_preview_default").map(|x| x == "1" || x == "true").unwrap_or(false),
             }));
         }
         ("POST", "/api/settings") => {
             let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            let mut saved_extra = serde_json::Map::new();
+            if let Some(x) = v.get("large_file_mb") {
+                let mb = x.as_u64().unwrap_or_else(|| x.as_str().and_then(|s| s.trim().parse().ok()).unwrap_or(0));
+                store.config_set("large_file_mb", &mb.min(1024 * 64).to_string()).ok();
+                saved_extra.insert("large_file_mb".into(), serde_json::json!(mb));
+                store.log("info", "settings_saved", &format!("large_file_mb={mb}"));
+            }
+            if let Some(x) = v.get("recv_file_preview_default") {
+                let on = x.as_bool().unwrap_or_else(|| x.as_str() == Some("1") || x.as_str() == Some("true"));
+                store.config_set("recv_file_preview_default", if on { "1" } else { "0" }).ok();
+                saved_extra.insert("recv_file_preview_default".into(), serde_json::json!(on));
+                store.log("info", "settings_saved", &format!("recv_file_preview_default={on}"));
+            }
+            if !saved_extra.is_empty() && v.get("public_mesh").is_none() && v.get("lan_enabled").is_none()
+                && v.get("rendezvous_server").is_none() {
+                let mut out = serde_json::json!({"ok": true, "note": "已保存"});
+                if let Some(o) = out.as_object_mut() {
+                    for (k, val) in saved_extra { o.insert(k, val); }
+                }
+                json_ok(stream, out);
+                return;
+            }
             if let Some(pm) = v.get("public_mesh").or_else(|| v.get("lan_enabled")) {
                 let on = pm.as_bool().unwrap_or_else(|| pm.as_str() == Some("1") || pm.as_str() == Some("true"));
                 crate::lan::ensure_own(&store, id);
@@ -3178,7 +3711,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             store.log("info", "remote_end_ui", &format!("{sid} sent={sent}"));
             json_ok(stream, serde_json::json!({"ok": true, "sent": sent, "session": sid}));
         }
-        // ---------------- 3.2.0 文件夹共享（远控对方文件夹） ----------------
+        // ---------------- 3.3.1 文件夹共享（远控对方文件夹） ----------------
         ("GET", "/api/shares") => {
             let list: Vec<serde_json::Value> = store.shares().into_iter().map(|(sid, path, name, mode, allowed, ts)| {
                 let allowed_v: serde_json::Value = serde_json::from_str(&allowed).unwrap_or_else(|_| serde_json::json!([]));
@@ -3273,7 +3806,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": e})),
             }
         }
-        // ---------------- 3.2.0 共享文件夹挂载到本地 ----------------
+        // ---------------- 3.3.1 共享文件夹挂载到本地 ----------------
         ("GET", "/api/mounts") => {
             let list: Vec<serde_json::Value> = crate::mount::load(home).iter().map(crate::mount::view).collect();
             json_ok(stream, serde_json::json!({"ok": true, "mounts": list, "root": crate::mount::default_root(home).to_string_lossy()}));

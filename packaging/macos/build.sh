@@ -19,7 +19,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0"><dict>
   <key>CFBundleName</key><string>fxqe</string>
   <key>CFBundleIdentifier</key><string>top.fxqe.app</string>
-  <key>CFBundleVersion</key><string>3.2.0</string>
+  <key>CFBundleVersion</key><string>3.3.1</string>
   <key>CFBundleExecutable</key><string>fxqe</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>

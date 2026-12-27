@@ -34,6 +34,7 @@ pub mod simplex;
 pub mod remote;
 pub mod sos;
 pub mod miniapp;
+pub mod moments;
 pub mod mount;
 pub mod state;
 pub mod store;

@@ -896,6 +896,148 @@ pub fn serve_session(mut session: Session, id: &Identity, store: &Store) {
                 }
                 let _ = session.send_value(&frame("edit_ack", json!({"ok": ok, "uuid": msg.uuid})));
             }
+            Some("font_get") => {
+                // 对方显示我发的消息时缺这个字体：把本机导入的字体文件发过去（对方保存到自己的字体目录）
+                let Some(p) = frame_payload(&v) else { continue };
+                let fid: String = p
+                    .get("id")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric())
+                    .take(24)
+                    .collect();
+                let dir = home.join("fonts");
+                let mut done = false;
+                if !fid.is_empty() {
+                    if let Ok(txt) = std::fs::read_to_string(dir.join(format!("{fid}.json"))) {
+                        if let Ok(m) = serde_json::from_str::<serde_json::Value>(&txt) {
+                            let ext = m.get("ext").and_then(|x| x.as_str()).unwrap_or("ttf").to_ascii_lowercase();
+                            let ext = if ["ttf", "otf", "woff", "woff2"].contains(&ext.as_str()) { ext } else { "ttf".into() };
+                            if let Ok(bytes) = std::fs::read(dir.join(format!("{fid}.{ext}"))) {
+                                let _ = session.send_value(&frame(
+                                    "font_data",
+                                    json!({
+                                        "ok": true, "id": fid, "ext": ext,
+                                        "name": m.get("name").cloned().unwrap_or(json!("导入字体")),
+                                        "data": crate::file::b64_encode(&bytes)
+                                    }),
+                                ));
+                                done = true;
+                                store.log("info", "font_served", &format!("{fid} {}KB", bytes.len() / 1024));
+                            }
+                        }
+                    }
+                }
+                if !done {
+                    let _ = session.send_value(&frame("font_data", json!({"ok": false, "id": fid, "reason": "not_found"})));
+                }
+            }
+            Some("bubble_set") => {
+                // 3.3.1 对方换了这个会话的气泡皮肤：记下来；图片版没有就顺手向他要一份
+                let Some(p) = frame_payload(&v) else { continue };
+                let conv_raw = p.get("conv").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                // 单聊里对方存的 conv 是他眼中的「我」，换成我眼中的「他」
+                let conv = if conv_raw.starts_with("g-") || conv_raw.is_empty() { conv_raw } else { peer.peer_id.clone() };
+                let kind = p.get("kind").and_then(|x| x.as_str()).unwrap_or("default").to_string();
+                let bid: String = p.get("id").and_then(|x| x.as_str()).unwrap_or("")
+                    .chars().filter(|c| c.is_ascii_alphanumeric()).take(32).collect();
+                if conv.is_empty() {
+                    continue;
+                }
+                let mut keep = json!({"conv": conv, "kind": kind, "id": bid});
+                if kind == "image" {
+                    let ext = p.get("ext").and_then(|x| x.as_str()).unwrap_or("jpg").to_string();
+                    keep["ext"] = json!(ext);
+                    let have = home.join("bubbles").join(format!("{bid}.json")).is_file();
+                    if !bid.is_empty() && !have {
+                        let _ = session.send_value(&frame("bubble_get", json!({"id": bid})));
+                    }
+                }
+                store.config_set(&format!("bubble:{conv}"), &keep.to_string()).ok();
+                store.log("info", "bubble_peer_set", &format!("{conv} {kind}"));
+            }
+            Some("bubble_get") => {
+                let Some(p) = frame_payload(&v) else { continue };
+                let bid: String = p.get("id").and_then(|x| x.as_str()).unwrap_or("")
+                    .chars().filter(|c| c.is_ascii_alphanumeric()).take(32).collect();
+                let dir = home.join("bubbles");
+                let mut done = false;
+                if !bid.is_empty() {
+                    if let Ok(txt) = std::fs::read_to_string(dir.join(format!("{bid}.json"))) {
+                        if let Ok(m) = serde_json::from_str::<serde_json::Value>(&txt) {
+                            let ext = m.get("ext").and_then(|x| x.as_str()).unwrap_or("jpg").to_ascii_lowercase();
+                            let ext = if ["png", "jpg", "jpeg", "webp", "gif"].contains(&ext.as_str()) { ext } else { "jpg".into() };
+                            if let Ok(bytes) = std::fs::read(dir.join(format!("{bid}.{ext}"))) {
+                                let _ = session.send_value(&frame("bubble_data", json!({
+                                    "ok": true, "id": bid, "ext": ext,
+                                    "data": crate::file::b64_encode(&bytes)
+                                })));
+                                done = true;
+                            }
+                        }
+                    }
+                }
+                if !done {
+                    let _ = session.send_value(&frame("bubble_data", json!({"ok": false, "id": bid, "reason": "not_found"})));
+                }
+            }
+            Some("bubble_data") => {
+                let Some(p) = frame_payload(&v) else { continue };
+                if !p.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) {
+                    continue;
+                }
+                let bid: String = p.get("id").and_then(|x| x.as_str()).unwrap_or("")
+                    .chars().filter(|c| c.is_ascii_alphanumeric()).take(32).collect();
+                let ext = p.get("ext").and_then(|x| x.as_str()).unwrap_or("jpg").to_ascii_lowercase();
+                let ext = if ["png", "jpg", "jpeg", "webp", "gif"].contains(&ext.as_str()) { ext } else { "jpg".into() };
+                let Some(bytes) = p.get("data").and_then(|x| x.as_str()).and_then(crate::file::b64_decode) else { continue };
+                let dir = home.join("bubbles");
+                if bid.is_empty() || std::fs::create_dir_all(&dir).is_err() { continue; }
+                if std::fs::write(dir.join(format!("{bid}.{ext}")), &bytes).is_err() { continue; }
+                let meta = json!({"id": bid, "ext": ext, "size": bytes.len(), "ts": crate::now(), "from": peer.peer_id});
+                let _ = std::fs::write(dir.join(format!("{bid}.json")), meta.to_string());
+                store.log("info", "bubble_recv", &format!("{bid} {}KB", bytes.len() / 1024));
+            }
+            Some("moment_new") => {
+                // 好友发了新动态：收下来，远端拉过的图片文字都在条目里
+                let Some(p) = frame_payload(&v) else { continue };
+                let Some(item) = p.get("item").cloned().and_then(|x| serde_json::from_value::<crate::moments::Moment>(x).ok()) else { continue };
+                match crate::moments::merge(&home, vec![item.clone()]) {
+                    Ok(n) => store.log("info", "moment_recv", &format!("{} new={n}", item.id)),
+                    Err(e) => store.log("warn", "moment_recv_fail", &e),
+                }
+            }
+            Some("moment_like") => {
+                let Some(p) = frame_payload(&v) else { continue };
+                let mid = p.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                let likes: Vec<String> = p.get("likes").cloned()
+                    .and_then(|x| serde_json::from_value(x).ok()).unwrap_or_default();
+                if mid.is_empty() { continue; }
+                let patch = crate::moments::Moment { id: mid, likes, ..Default::default() };
+                let _ = crate::moments::merge(&home, vec![patch]);
+            }
+            Some("moment_del") => {
+                let Some(p) = frame_payload(&v) else { continue };
+                let mid = p.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                if mid.is_empty() { continue; }
+                let patch = crate::moments::Moment { id: mid, deleted: true, ..Default::default() };
+                let _ = crate::moments::merge(&home, vec![patch]);
+            }
+            Some("moments_get") => {
+                // 好友来同步动态：把未删除的动态整包给他（含文字与内联图片）
+                let items = crate::moments::feed(&home);
+                let _ = session.send_value(&frame("moments_data", json!({"items": items})));
+            }
+            Some("moments_data") => {
+                let Some(p) = frame_payload(&v) else { continue };
+                let items: Vec<crate::moments::Moment> = p.get("items").cloned()
+                    .and_then(|x| serde_json::from_value(x).ok()).unwrap_or_default();
+                match crate::moments::merge(&home, items) {
+                    Ok(n) => store.log("info", "moments_merged", &format!("new={n}")),
+                    Err(e) => store.log("warn", "moments_merge_fail", &e),
+                }
+            }
             Some("file_meta") => {
                 let Some(p) = frame_payload(&v) else { continue };
                 let Ok(meta) = serde_json::from_value::<crate::file::FileMeta>(p.clone()) else {
@@ -983,7 +1125,11 @@ pub fn serve_session(mut session: Session, id: &Identity, store: &Store) {
                     incoming.insert(uuid, inc);
                     continue;
                 }
-                match inc.finish(&home) {
+                // 接收端「只预览 / 保存到本机」：发送方标记 preview_only 或本机默认只预览时，
+                // 文件落到 files/preview/（不算进文件库），用户点「保存到本地」再搬过去
+                let preview = meta.preview_only
+                    || store.config_get("recv_file_preview_default").map(|x| x == "1" || x == "true").unwrap_or(false);
+                match inc.finish_with(&home, preview) {
                     Ok((path, ok)) => {
                         crate::file::record_received(store, &meta, &path, ok);
                         // 传完就清掉续传现场，避免占着分片
@@ -991,7 +1137,8 @@ pub fn serve_session(mut session: Session, id: &Identity, store: &Store) {
                         let _ = std::fs::remove_dir_all(crate::file::chunk_dir(&home, &meta.uuid));
                         let _ = session.send_value(&frame("file_ack", json!({
                             "state": if ok { "delivered" } else { "hash_mismatch" },
-                            "path": path.to_string_lossy()
+                            "path": path.to_string_lossy(),
+                            "preview": preview
                         })));
                     }
                     Err(e) => {
@@ -1237,6 +1384,17 @@ pub fn serve_session(mut session: Session, id: &Identity, store: &Store) {
                            "lan_joined": joined_net,
                            "lan_joined_proof": joined_proof}),
                 ));
+                // 3.3.1 好友上线自动同步朋友圈（对方之前发的动态这边也能看到）
+                let _ = session.send_value(&frame("moments_get", json!({"since": 0})));
+                // 把这个会话里我设过的气泡皮肤补发给刚上线的好友
+                if let Some(raw) = store.config_get(&format!("bubble:{}", peer.peer_id)) {
+                    if let Ok(mut b) = serde_json::from_str::<serde_json::Value>(&raw) {
+                        if b.get("conv").is_none() {
+                            b["conv"] = json!(peer.peer_id);
+                        }
+                        let _ = session.send_value(&frame("bubble_set", b));
+                    }
+                }
             }
             Some("group_join") => {
                 // 有人拿群 ID / 群二维码来加群：验群存在 → 记成成员 → 把签名元数据和成员表发回去
