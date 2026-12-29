@@ -1,9 +1,10 @@
 [workspace]
 resolver = "2"
 members = ["crates/core", "apps/cli", "apps/android/rust"]
+exclude = ["fuzz"]
 
 [workspace.package]
-version = "3.6.0"
+version = "3.7.0"
 edition = "2021"
 
 [profile.release]

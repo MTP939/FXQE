@@ -1,0 +1,25 @@
+[package]
+name = "fxqe-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+fxqe-core = { path = "../crates/core" }
+hex = "0.4"
+
+[[bin]]
+name = "aead_open"
+path = "fuzz_targets/aead_open.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "group_text"
+path = "fuzz_targets/group_text.rs"
+test = false
+doc = false

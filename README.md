@@ -3,18 +3,18 @@
 > [!TIP]
 > **在线下载 / 安装 / 帮助**
 > 🌐 下载安装页：**<https://mtp939.github.io/FXQE/>** ｜ 📥 已构建版本：**<https://github.com/MTP939/FXQE/releases/latest>** ｜ 📖 在线帮助：**<https://mtp939.github.io/FXQE/help.html>**
-> 想直接下： [Windows/Linux 便携包](https://github.com/MTP939/FXQE/releases/download/b3.6.0/FXQE-b3.6.0-pc.zip) · [Android APK](https://github.com/MTP939/FXQE/releases/download/b3.6.0/FXQE-b3.6.0-arm64.apk) · [全套包](https://github.com/MTP939/FXQE/releases/download/b3.6.0/FXQE-b3.6.0-all.zip) · [源码包](https://github.com/MTP939/FXQE/releases/download/b3.6.0/FXQE-b3.6.0-src.zip)
+> 想直接下： [Windows/Linux 便携包](https://github.com/MTP939/FXQE/releases/download/b3.7.0/FXQE-b3.7.0-pc.zip) · [Android APK](https://github.com/MTP939/FXQE/releases/download/b3.7.0/FXQE-b3.7.0-arm64.apk) · [全套包](https://github.com/MTP939/FXQE/releases/download/b3.7.0/FXQE-b3.7.0-all.zip) · [源码包](https://github.com/MTP939/FXQE/releases/download/b3.7.0/FXQE-b3.7.0-src.zip)
 
-[![Release](https://img.shields.io/badge/release-b3.6.0%20Beta-4ea1ff)](https://github.com/MTP939/FXQE/releases/tag/b3.6.0)
+[![Release](https://img.shields.io/badge/release-b3.7.0%20Beta-4ea1ff)](https://github.com/MTP939/FXQE/releases/tag/b3.7.0)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-33d69f)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android-9aa7b4)](#下载与安装)
 [![下载页](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%E5%AE%89%E8%A3%85%E9%A1%B5-mtp939.github.io%2FFXQE-ffb454)](https://mtp939.github.io/FXQE/)
 
 > 纯 Rust 核心 · 端到端加密 · 内置 EasyTier 虚拟局域网 · QQ 风格界面 · Windows / Linux / Android 三端
 >
-> 版本 **b3.6.0（Beta 测试版）** · 许可证 **AGPL-3.0**（见 `LICENSE`）· 第三方组件见 `NOTICE.md`
+> 版本 **b3.7.0（Beta 测试版）** · 许可证 **AGPL-3.0**（见 `LICENSE`）· 第三方组件见 `NOTICE.md`
 
-> **b3.6.0（Beta）更新摘要**：① **GUI 视觉与交互优化**：左侧导航与顶栏/工具条去除杂乱的彩色 emoji，统一为线性 SVG 图标；顶栏改为半透明玻璃质感并把主操作分组收敛（加好友/搜索/加群/一起玩/小程序/日程/Matrix/设置/帮助），次要按钮轻量化；会话列表选中态、消息气泡、输入区统一圆角与阴影体系；未选会话时显示品牌欢迎卡（FX 标识 + 聊天引导 + 快捷键提示）；暗色主题同步重绘；Windows 原生聊天界面主色同步为新的品牌蓝 `#2563EB`。② **功能与安全延续 b3.5.2**：核心库与 CLI 非测试路径 `unwrap/expect` 清零，模块分组、重放/并发测试（115 项）、启动默认开启 EasyTier、内置 RustDesk（FXQE 自己的 GUI）、ml-dsa 0.1.3 等全部保留。
+> **b3.7.0（Beta）更新摘要**：① **官方 KAT 测试向量**：新增 RFC 7748 X448、RFC 8439 ChaCha20-Poly1305、RFC 5869 HKDF-SHA256、SHA-256 标准向量测试，证明原语实现与公开规范一致；② **Fuzz 验证**：新增 3 项确定性 fuzz 冒烟（4000 组随机 AEAD、逐位翻转、畸形 `qdr1:`/`qe1:`），并新增 `fuzz/` cargo-fuzz 目标；③ **威胁模型与审计对照**：新增 `THREAT_MODEL.md`（资产/信任边界/防什么与不防什么/残余风险）与 `AUDIT.md`（逐条整改证据与未完成项）；④ 测试由 115 项增至 **122 项**；b3.6.0 的 GUI 优化（线性 SVG 图标、玻璃顶栏、欢迎页、暗色主题）与 b3.5.x 安全整改全部保留。
 
 FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务器，身份是本机生成的密钥对（32 位网络 ID），好友之间直接加密通信；跨公网加好友依靠汇聚服务器或虚拟局域网地址自动推导，双方同时在线即可互发消息、传文件、语音/视频/看屏/摄像头、远控和一起玩游戏联机。
 
@@ -28,11 +28,11 @@ FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows 11/10 x64 + Linux x64 | [FXQE-b3.6.0-pc.zip](https://github.com/MTP939/FXQE/releases/download/b3.6.0/FXQE-b3.6.0-pc.zip) | 便携版，解压后双击 `FXQE.exe` 即用（无安装器、无控制台）；含 Linux 版 `FXQE-linux-x64` 与内置 EasyTier |
-| Android 8+ (arm64) | [FXQE-b3.6.0-arm64.apk](https://github.com/MTP939/FXQE/releases/download/b3.6.0/FXQE-b3.6.0-arm64.apk) | 纯原生界面，内置 EasyTier 无 TUN 模式 |
-| 全套 | [FXQE-b3.6.0-all.zip](https://github.com/MTP939/FXQE/releases/download/b3.6.0/FXQE-b3.6.0-all.zip) | 使用说明 + APK + PC 包 + 源码包 |
-| 源码 | [FXQE-b3.6.0-src.zip](https://github.com/MTP939/FXQE/releases/download/b3.6.0/FXQE-b3.6.0-src.zip) | 纯净源码快照（等同于本仓库 `main` 分支） |
-| 手册 | [help.html](https://mtp939.github.io/FXQE/help.html) · [manual.md](https://github.com/MTP939/FXQE/releases/download/b3.6.0/FXQE-b3.6.0-manual.md) | 完整使用说明 |
+| Windows 11/10 x64 + Linux x64 | [FXQE-b3.7.0-pc.zip](https://github.com/MTP939/FXQE/releases/download/b3.7.0/FXQE-b3.7.0-pc.zip) | 便携版，解压后双击 `FXQE.exe` 即用（无安装器、无控制台）；含 Linux 版 `FXQE-linux-x64` 与内置 EasyTier |
+| Android 8+ (arm64) | [FXQE-b3.7.0-arm64.apk](https://github.com/MTP939/FXQE/releases/download/b3.7.0/FXQE-b3.7.0-arm64.apk) | 纯原生界面，内置 EasyTier 无 TUN 模式 |
+| 全套 | [FXQE-b3.7.0-all.zip](https://github.com/MTP939/FXQE/releases/download/b3.7.0/FXQE-b3.7.0-all.zip) | 使用说明 + APK + PC 包 + 源码包 |
+| 源码 | [FXQE-b3.7.0-src.zip](https://github.com/MTP939/FXQE/releases/download/b3.7.0/FXQE-b3.7.0-src.zip) | 纯净源码快照（等同于本仓库 `main` 分支） |
+| 手册 | [help.html](https://mtp939.github.io/FXQE/help.html) · [manual.md](https://github.com/MTP939/FXQE/releases/download/b3.7.0/FXQE-b3.7.0-manual.md) | 完整使用说明 |
 
 **安装要点（Windows）**：完整解压 → 保持 `FXQE.exe`、`easytier\`、`easytier-linux\`、`Start-FXQE.cmd` 同目录 → 双击 `FXQE.exe` → 设置启动口令 → 按向导配置 EasyTier（首次配置后启动默认自动开启）。首次开虚拟局域网时 UAC 选“是”。便携包不含 FFmpeg（仅语音/视频/看屏/摄像头需要）。
 
@@ -112,7 +112,7 @@ fxqe doc --out 使用说明.html
 > CLI 与网页版共用同一核心库；`fxqe web` 等价于 `fxqe run`，网页端功能与 Windows 网页版一致。
 
 ### Android
-- 安装 `FXQE-b3.6.0-arm64.apk`（arm64-v8a，Android 8+；内置 `libfxqe.so` 与 EasyTier arm64 可执行文件）。
+- 安装 `FXQE-b3.7.0-arm64.apk`（arm64-v8a，Android 8+；内置 `libfxqe.so` 与 EasyTier arm64 可执行文件）。
 - 启动：首次设置启动密码/之后输入密码 → 原生主界面（启动不再显示开发者信息卡；「更多 → 帮助」里可打开）。
 - 内置 EasyTier 启动时自动拉起（无 TUN 模式），首次启动同时配置启动密码与 EasyTier 参数。
 - 「更多」菜单包含：联机与虚拟网、扫码/加好友/加群、群管理/成员/拉好友、节点、文件库、语音/视频/看屏/摄像头、通话设置、远控邀请/连接、文件夹共享、一次性邀请码、**安卓被控：开始/停止共享本机屏幕**、昵称、汇聚、同步、帮助。
@@ -140,7 +140,7 @@ RUST_MIN_STACK=33554432 cargo test -p fxqe-core
 
 # Android（需 Android SDK、NDK、JDK 17；脚本会按需下载 ZXing 与 EasyTier arm64）
 bash packaging/android/build-apk.sh
-# 产物：dist/android/FXQE-b3.6.0-arm64.apk
+# 产物：dist/android/FXQE-b3.7.0-arm64.apk
 ```
 
 > 源码包/仓库不含 `target/`、`dist/`、APK、exe、EasyTier 二进制、数据库与身份私钥；运行 `cargo test` 或构建脚本时按需下载依赖。
@@ -192,7 +192,7 @@ p2p-im/
 
 ---
 
-## 六、能力说明（b3.6.0 已实现）
+## 六、能力说明（b3.7.0 已实现）
 
 - **三端能力同一水平线**：网页版、Windows 原生 QQ 风格窗口、Android 原生界面共用同一核心库与同一套 HTTP API。搜索、日历、话题线程、小程序（WASM 沙箱）、Matrix 联邦互通、语音/视频/看屏/摄像头、内置 RustDesk、共享文件夹挂载、虚拟局域网与一起玩游戏，三端都内置了原生入口。
   - Windows 原生窗口：左侧/「更多」菜单新增「🔍 全局搜索（原生）」「📅 日历日程（原生）」「🧩 小程序中心（原生）」「🧵 话题线程回复（原生）」「🌐 Matrix 联邦互通（原生）」，与完整功能面板（网页版）同源。
@@ -206,11 +206,13 @@ p2p-im/
 
 ---
 
-## 七、安全整改与如实边界（b3.6.0 Beta）
+## 七、安全整改与如实边界（b3.7.0 Beta）
 
-> **版本号说明**：版本展示前缀为 `b`，含义是 **Beta 测试版**（如 `b3.6.0`，GitHub 标签为 `b3.6.0`；Cargo 包内语义化版本仍为 `3.6.0`）。
+> 威胁模型见 [`THREAT_MODEL.md`](THREAT_MODEL.md)，逐条整改对照见 [`AUDIT.md`](AUDIT.md)，fuzz 目标见 [`fuzz/README.md`](fuzz/README.md)。**未经第三方独立安全审计**；EasyTier 按用户要求默认开启（见威胁模型残余风险与关闭方式）。
 
-**b3.5.0 已完成的安全与体验整改（b3.6.0 继续保留）**
+> **版本号说明**：版本展示前缀为 `b`，含义是 **Beta 测试版**（如 `b3.7.0`，GitHub 标签为 `b3.7.0`；Cargo 包内语义化版本仍为 `3.7.0`）。
+
+**b3.5.0 已完成的安全与体验整改（b3.7.0 继续保留）**
 
 - **启动即开启 EasyTier**：`lan::enabled()` 在未显式关闭时默认开启；首次启动自动生成本机虚拟局域网名/密钥并用本机私钥加密保存，启动时自动拉起 EasyTier 并刷新公网可推导地址，便于公网加好友。设置页仍可手动关闭，或启动时加 `--no-public`。
 - **删除启动开发者信息卡**：网页版 `#splashMask` 默认隐藏、不再启动计时；Windows 不再调用启动信息卡；Android `onCreate` 直接进入口令/主界面。**「更多 → 帮助」里的同一张开发者信息卡保留**（含「有问题请联系我 QQ」与联系邮箱）。

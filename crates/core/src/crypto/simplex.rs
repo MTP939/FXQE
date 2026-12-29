@@ -212,4 +212,21 @@ mod group_text_tests {
         assert_ne!(ct2, "qe1:fake");
         assert_eq!(decrypt_group_text(&key, "g-1", &ct2).as_deref(), Some("qe1:fake"));
     }
+    #[test]
+    fn fuzz_smoke_group_decrypt() {
+        use rand::RngCore;
+        let mut rng = rand::thread_rng();
+        let key = new_group_key_hex();
+        let mut bad = vec![0u8; 64];
+        for _ in 0..3000 {
+            rng.fill_bytes(&mut bad);
+            let len = (rng.next_u32() as usize) % bad.len();
+            let s = format!("qe1:{}:{}", hex::encode(&bad[..len.min(12)]), hex::encode(&bad[..len]));
+            assert!(decrypt_group_text(&key, "g1", &s).is_none() || len == 0);
+            let raw = String::from_utf8_lossy(&bad[..len]).into_owned();
+            let _ = decrypt_group_text(&key, "g1", &raw);
+            let _ = decrypt_group_text(&raw, &raw, &format!("qe1:{raw}:{raw}"));
+        }
+    }
+
 }

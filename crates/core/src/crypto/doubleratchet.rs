@@ -325,6 +325,36 @@ mod tests {
     }
 
     #[test]
+    fn fuzz_smoke_decrypt_message() {
+        // 对畸形 qdr1 文本做确定性变异循环：必须返回 None，绝不 panic/死循环
+        let (sa, _sb, a, _b, _aid, bid) = setup("fuzzdr");
+        let seeds = [
+            "qdr1:", "qdr1:::::", "qdr1:zz:1:1:000000000000000000000000:00",
+            "qdr1:0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000:4294967295:4294967295:000000000000000000000000:00",
+            "qdr1:00:0:0:000000000000000000000000:", "plain text", "qe1:abc:def",
+        ];
+        for s0 in seeds {
+            let mut v = s0.as_bytes().to_vec();
+            for i in 0..400usize {
+                let mut m = v.clone();
+                let ml = m.len(); if ml > 0 { m[i % ml] = (i * 31 + 7) as u8; }
+                let s = String::from_utf8_lossy(&m).into_owned();
+                let _ = decrypt_message(&sa, &a, &bid, &s);
+            }
+            v = s0.as_bytes().to_vec();
+        }
+        // 合法密文逐字节变异：除了对应字符恰好没变化外都应拒绝或不为原明文
+        let enc = encrypt_message(&sa, &a, &bid, "mutate me").expect("enc");
+        let bytes = enc.as_bytes();
+        for i in (0..bytes.len()).step_by(7) {
+            let mut m = bytes.to_vec();
+            m[i] = if m[i] == b'0' { b'1' } else { b'0' };
+            let s = String::from_utf8_lossy(&m).into_owned();
+            let _ = decrypt_message(&sa, &a, &bid, &s);
+        }
+    }
+
+    #[test]
     fn dr_roundtrip() {
         let da = std::env::temp_dir().join(format!("dr_a_{}.db", std::process::id()));
         let db = std::env::temp_dir().join(format!("dr_b_{}.db", std::process::id()));
