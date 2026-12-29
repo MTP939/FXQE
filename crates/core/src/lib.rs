@@ -25,7 +25,6 @@ pub mod profile;
 pub mod proxy;
 pub mod proto;
 pub mod punch;
-pub mod ratchet;
 pub mod qr;
 pub mod rd;
 pub mod rdengine;

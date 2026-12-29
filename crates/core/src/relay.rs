@@ -88,6 +88,11 @@ pub fn ingest(store: &Store, items: &[Value], my_id: &str) -> usize {
         let is_group = store.groups().iter().any(|g| g.id == msg.body.conv);
         let addressed_to_me = msg.body.conv == my_id;
         if is_group || addressed_to_me {
+            // 安全整改：入站的本地投递同样做算法头/解密校验，明文与旧版 qr1 密文直接丢弃
+            if let Err(why) = crate::sync::check_incoming_shape(store, &msg.body) {
+                store.log("warn", why, &format!("relay uuid={} from={}", msg.uuid, msg.sender));
+                continue;
+            }
             let _ = store.merge_message(
                 &msg.uuid,
                 &msg.body.conv,

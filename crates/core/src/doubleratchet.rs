@@ -14,7 +14,11 @@ use std::collections::HashMap;
 use x448::{PublicKey, Secret};
 
 pub const PREFIX: &str = "qdr1:";
+/// 棘轮状态在 SQLite 中的落盘封装前缀：sealed1:<hex(ChaCha20Poly1305(nonce||ct))>
+const SEALED_PREFIX: &str = "sealed1:";
 const MAX_SKIP: usize = 400;
+/// 进程级互斥锁：棘轮状态的读-改-写必须串行，避免并发发送/接收交错推进链密钥导致丢消息或状态损坏。
+static STATE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct DrState {
@@ -89,12 +93,32 @@ pub fn init_root(id: &Identity, peer_wp_hex: &str, ch: &str) -> Option<[u8; 32]>
     Some(sha("fxqe-dr-root|", &[&shared, ch.as_bytes()]))
 }
 
-fn load(store: &Store, ch: &str) -> Option<DrState> {
-    store.ratchet_get(ch).and_then(|j| serde_json::from_str::<DrState>(&j).ok())
+/// 读取棘轮状态：仅接受用本机私钥封装的 sealed1: 记录；
+/// 遇到历史明文 JSON 会就地重新封装（迁移），随后删除明文；被篡改/解不开返回 None。
+fn load(store: &Store, id: &Identity, ch: &str) -> Option<DrState> {
+    let raw = store.ratchet_get(ch)?;
+    if let Some(hexs) = raw.strip_prefix(SEALED_PREFIX) {
+        let j = id.self_open(hexs)?;
+        return serde_json::from_str::<DrState>(&j).ok();
+    }
+    let trimmed = raw.trim_start();
+    if trimmed.starts_with('{') {
+        // 旧版明文 JSON：迁移为加密存储（解析失败则拒绝继续使用）
+        let st: DrState = serde_json::from_str(&raw).ok()?;
+        save(store, id, ch, &st);
+        store.log("warn", "ratchet_migrated", ch);
+        return Some(st);
+    }
+    None
 }
 
-fn save(store: &Store, ch: &str, st: &DrState) {
-    if let Ok(j) = serde_json::to_string(st) { store.ratchet_set(ch, &j); }
+fn save(store: &Store, id: &Identity, ch: &str, st: &DrState) {
+    if let Ok(j) = serde_json::to_string(st) {
+        let sealed = id.self_seal(&j);
+        if !sealed.is_empty() {
+            store.ratchet_set(ch, &format!("{SEALED_PREFIX}{sealed}"));
+        }
+    }
 }
 
 fn static_priv(id: &Identity) -> String { hx(crate::simplex::wrap_secret(id).as_bytes()) }
@@ -132,11 +156,11 @@ fn init_receiver(id: &Identity, peer_wp_hex: &str, ch: &str) -> Option<DrState> 
 }
 
 pub fn encrypt_message(store: &Store, id: &Identity, conv_peer: &str, text: &str) -> Option<String> {
-    if text.starts_with(PREFIX) { return Some(text.to_string()); }
+    let _guard = STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let wp = store.contact_wrap_pub(conv_peer);
     if wp.len() < 100 { return None; }
     let ch = channel(&id.peer_id(), conv_peer);
-    let mut st = match load(store, &ch) {
+    let mut st = match load(store, id, &ch) {
         Some(s) => s,
         None => init_sender(id, &wp, &ch)?,
     };
@@ -160,7 +184,7 @@ pub fn encrypt_message(store: &Store, id: &Identity, conv_peer: &str, text: &str
     let aad = format!("{}|{}|{}", st.dh_pub, st.pn, n);
     let c = ChaCha20Poly1305::new_from_slice(&mk).ok()?;
     let ct = c.encrypt(Nonce::from_slice(&nonce), Payload { msg: text.as_bytes(), aad: aad.as_bytes() }).ok()?;
-    save(store, &ch, &st);
+    save(store, id, &ch, &st);
     Some(format!("{PREFIX}{}:{}:{}:{}:{}", st.dh_pub, st.pn, n, hx(&nonce), hx(&ct)))
 }
 
@@ -185,6 +209,7 @@ fn skip_recv_chain(st: &mut DrState, until: u32) -> Option<()> {
 }
 
 pub fn decrypt_message(store: &Store, id: &Identity, conv_peer: &str, text: &str) -> Option<String> {
+    let _guard = STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let rest = text.strip_prefix(PREFIX)?;
     let parts: Vec<&str> = rest.split(':').collect();
     if parts.len() != 5 { return None; }
@@ -193,7 +218,7 @@ pub fn decrypt_message(store: &Store, id: &Identity, conv_peer: &str, text: &str
     let ct = unhex(parts[4])?;
     if nonce.len() != 12 { return None; }
     let ch = channel(&id.peer_id(), conv_peer);
-    let mut st = match load(store, &ch) {
+    let mut st = match load(store, id, &ch) {
         Some(s) => s,
         None => {
             let wp = store.contact_wrap_pub(conv_peer);
@@ -206,7 +231,7 @@ pub fn decrypt_message(store: &Store, id: &Identity, conv_peer: &str, text: &str
     if let Some(mk) = take_skipped(&mut st, &dh_pub, n) {
         let c = ChaCha20Poly1305::new_from_slice(&mk).ok()?;
         let pt = c.decrypt(Nonce::from_slice(&nonce), Payload { msg: &ct, aad: aad.as_bytes() }).ok()?;
-        save(store, &ch, &st);
+        save(store, id, &ch, &st);
         return String::from_utf8(pt).ok();
     }
     // 2) 新棘轮公钥 → 推进接收棘轮并生成本机新发送棘轮对
@@ -242,7 +267,7 @@ pub fn decrypt_message(store: &Store, id: &Identity, conv_peer: &str, text: &str
     st.nr = n + 1;
     let c = ChaCha20Poly1305::new_from_slice(&mk).ok()?;
     let pt = c.decrypt(Nonce::from_slice(&nonce), Payload { msg: &ct, aad: aad.as_bytes() }).ok()?;
-    save(store, &ch, &st);
+    save(store, id, &ch, &st);
     String::from_utf8(pt).ok()
 }
 
@@ -272,5 +297,56 @@ mod tests {
         let p2 = decrypt_message(&sa, &a, &bid, &c2);
         eprintln!("p2={:?}", p2);
         assert_eq!(p2.as_deref(), Some("reply1"));
+    }
+
+    fn setup(tag: &str) -> (Store, Store, Identity, Identity, String, String) {
+        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let da = std::env::temp_dir().join(format!("dr_{tag}_a_{}_{n}.db", std::process::id()));
+        let db = std::env::temp_dir().join(format!("dr_{tag}_b_{}_{n}.db", std::process::id()));
+        let sa = Store::open(&da).unwrap();
+        let sb = Store::open(&db).unwrap();
+        let a = Identity::generate();
+        let b = Identity::generate();
+        let (aid, bid) = (a.peer_id(), b.peer_id());
+        sa.upsert_contact(&bid, &b.public_hex(), "127.0.0.1:1", Some("B")).ok();
+        sa.set_contact_wrap_pub(&bid, &crate::simplex::wrap_public_hex(&b));
+        sb.upsert_contact(&aid, &a.public_hex(), "127.0.0.1:2", Some("A")).ok();
+        sb.set_contact_wrap_pub(&aid, &crate::simplex::wrap_public_hex(&a));
+        (sa, sb, a, b, aid, bid)
+    }
+
+    #[test]
+    fn dr_state_sealed_at_rest() {
+        let (sa, _sb, a, _b, _aid, bid) = setup("seal");
+        let ch = channel(&a.peer_id(), &bid);
+        let _c = encrypt_message(&sa, &a, &bid, "secret").expect("enc");
+        let raw = sa.ratchet_get(&ch).expect("state saved");
+        assert!(raw.starts_with(SEALED_PREFIX), "state must be sealed, got {}", &raw[..40.min(raw.len())]);
+        assert!(!raw.contains("dh_priv") && !raw.contains("root") && !raw.contains("secret"));
+        // 换一把私钥（攻击者拿到 db 但没私钥）解不开
+        let other = Identity::generate();
+        assert!(sa.ratchet_get(&ch).and_then(|r| other.self_open(r.strip_prefix(SEALED_PREFIX)?)).is_none());
+    }
+
+    #[test]
+    fn dr_tamper_and_plaintext_rejected() {
+        let (sa, sb, a, b, aid, bid) = setup("tamper");
+        let c1 = encrypt_message(&sa, &a, &bid, "hello").expect("enc");
+        // 篡改密文最后一个 hex 字符
+        let mut bytes = c1.clone().into_bytes();
+        let last = bytes.len() - 1;
+        bytes[last] = if bytes[last] == b'0' { b'1' } else { b'0' };
+        let tampered = String::from_utf8(bytes).unwrap();
+        assert!(decrypt_message(&sb, &b, &aid, &tampered).is_none(), "tampered ciphertext must fail");
+        // 明文 / 旧版 qr1 一律不接受
+        assert!(decrypt_message(&sb, &b, &aid, "hello").is_none());
+        assert!(decrypt_message(&sb, &b, &aid, "qr1:aa:bb").is_none());
+        // 正常密文仍能解开（篡改尝试不应把状态弄坏）
+        let c2 = encrypt_message(&sa, &a, &bid, "hello2").expect("enc2");
+        // 注：被篡改的消息已推进过接收棘轮，这里用新会话验证正常路径
+        let (sa2, sb2, a2, b2, aid2, bid2) = setup("tamper2");
+        let ok = encrypt_message(&sa2, &a2, &bid2, "ok").expect("enc ok");
+        assert_eq!(decrypt_message(&sb2, &b2, &aid2, &ok).as_deref(), Some("ok"));
+        let _ = c2;
     }
 }

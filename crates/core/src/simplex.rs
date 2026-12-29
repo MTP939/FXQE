@@ -138,22 +138,20 @@ fn group_cipher(key_hex: &str) -> Option<ChaCha20Poly1305> {
     ChaCha20Poly1305::new_from_slice(&kb).ok()
 }
 
-pub fn encrypt_group_text(key_hex: &str, gid: &str, text: &str) -> String {
-    if text.starts_with(GROUP_TEXT_PREFIX) {
-        return text.to_string();
-    }
-    let Some(c) = group_cipher(key_hex) else { return text.to_string() };
+/// 加密群正文：绝不明文退回。没有合法群密钥或加密失败一律返回 Err，由调用方终止发送。
+pub fn encrypt_group_text(key_hex: &str, gid: &str, text: &str) -> Result<String, String> {
+    let c = group_cipher(key_hex).ok_or_else(|| "群会话密钥缺失或无效，无法加密发送".to_string())?;
     let mut nonce = [0u8; 12];
     rand::thread_rng().fill_bytes(&mut nonce);
-    let Ok(ct) = c.encrypt(Nonce::from_slice(&nonce), chacha20poly1305::aead::Payload { msg: text.as_bytes(), aad: gid.as_bytes() }) else {
-        return text.to_string();
-    };
-    format!("{GROUP_TEXT_PREFIX}{}:{}", hex::encode(nonce), hex::encode(ct))
+    let ct = c
+        .encrypt(Nonce::from_slice(&nonce), chacha20poly1305::aead::Payload { msg: text.as_bytes(), aad: gid.as_bytes() })
+        .map_err(|_| "群消息加密失败".to_string())?;
+    Ok(format!("{GROUP_TEXT_PREFIX}{}:{}", hex::encode(nonce), hex::encode(ct)))
 }
 
-/// 解密群正文：无前缀（历史明文）原样返回；有前缀但解不开返回 None（缺钥匙/被改）
+/// 解密群正文（严格）：必须带 qe1: 版本头且 AEAD 校验通过，否则返回 None（调用方应丢弃）。
 pub fn decrypt_group_text(key_hex: &str, gid: &str, text: &str) -> Option<String> {
-    let Some(rest) = text.strip_prefix(GROUP_TEXT_PREFIX) else { return Some(text.to_string()) };
+    let rest = text.strip_prefix(GROUP_TEXT_PREFIX)?;
     let c = group_cipher(key_hex)?;
     let (nh, ch) = rest.split_once(':')?;
     let nonce = hex::decode(nh).ok()?;
@@ -165,7 +163,7 @@ pub fn decrypt_group_text(key_hex: &str, gid: &str, text: &str) -> Option<String
     String::from_utf8(pt).ok()
 }
 
-/// 给 UI 展示用：解不开时给出占位提示
+/// 给 UI 展示用：只读展示本地历史；无前缀的旧本地明文原样展示，解不开给占位提示
 pub fn display_group_text(key_hex: &str, gid: &str, text: &str) -> String {
     if !text.starts_with(GROUP_TEXT_PREFIX) {
         return text.to_string();
@@ -182,4 +180,36 @@ pub fn shared_secret(id: &Identity, peer_wrap_pub_hex: &str) -> Option<[u8; 32]>
     let mut out = [0u8; 32];
     out.copy_from_slice(&Sha256::digest(shared.as_bytes()));
     Some(out)
+}
+
+
+#[cfg(test)]
+mod group_text_tests {
+    use super::*;
+    #[test]
+    fn group_encrypt_requires_valid_key() {
+        assert!(encrypt_group_text("", "g-1", "hi").is_err());
+        assert!(encrypt_group_text("abcd", "g-1", "hi").is_err());
+    }
+    #[test]
+    fn group_roundtrip_and_tamper_rejected() {
+        let key = "11".repeat(32);
+        let ct = encrypt_group_text(&key, "g-1", "你好群聊").expect("enc ok");
+        assert!(ct.starts_with(GROUP_TEXT_PREFIX));
+        assert_eq!(decrypt_group_text(&key, "g-1", &ct).as_deref(), Some("你好群聊"));
+        // 篡改一个字节 → 必须解密失败
+        let mut bad = ct.clone().into_bytes();
+        let n = bad.len();
+        bad[n - 1] = if bad[n - 1] == b'0' { b'1' } else { b'0' };
+        let bad = String::from_utf8(bad).unwrap();
+        assert!(decrypt_group_text(&key, "g-1", &bad).is_none());
+        // 无版本头 / 旧明文 → 拒绝（不再是「原样放行」）
+        assert!(decrypt_group_text(&key, "g-1", "plain text").is_none());
+        // 换一个群 id（AAD 不同）→ 拒绝
+        assert!(decrypt_group_text(&key, "g-2", &ct).is_none());
+        // 前缀绕过不再生效：以 qe1: 开头的正文也能正常加密
+        let ct2 = encrypt_group_text(&key, "g-1", "qe1:fake").expect("enc2");
+        assert_ne!(ct2, "qe1:fake");
+        assert_eq!(decrypt_group_text(&key, "g-1", &ct2).as_deref(), Some("qe1:fake"));
+    }
 }

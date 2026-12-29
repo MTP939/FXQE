@@ -56,8 +56,6 @@ footer{color:var(--dim);font-size:12px;border-top:1px solid var(--line);margin-t
 <body>
 <header>
   <span class="logo">FXQE</span>
-  <a href="./index.html" style="color:var(--acc);font-size:13px">← 下载安装</a>
-  <a href="https://github.com/MTP939/FXQE" style="color:var(--dim);font-size:13px">GitHub 源码</a>
   <a href="https://mtp939.github.io/FXQE/" style="color:var(--acc2);font-size:13px">下载安装</a>
   <span class="sub">去中心 P2P 加密通讯 · 全功能使用说明</span>
   <input class="search" id="q" placeholder="搜索本页内容（如 通话、EasyTier）">
@@ -105,6 +103,16 @@ footer{color:var(--dim);font-size:12px;border-top:1px solid var(--line);margin-t
   <div class="card"><b>界面</b><span>Windows 默认 Win32 原生 QQ 风格窗口（纯 Win32 API 手绘，不依赖 Edge/Chrome/WebView2）；Android WebView 同款界面；也可只用浏览器，或纯后台</span></div>
 </div>
 
+<h2 id="vb340">b3.4.0（Beta 测试版）安全整改与使用变化</h2>
+<div class="box ok"><b>版本前缀从 v 改为 b（Beta 测试版）：</b>本版本以安全整改为主，3.3.1 的聊天壁纸、字体自动拉取、大文件阈值/只预览、朋友圈等功能与启动开发者信息卡全部保留。</div>
+<ul>
+<li><b>本机接口访问令牌：</b>每次启动生成一次性令牌并写入数据目录 <code>api_token</code>，网页/Windows 原生窗口/Android 原生界面会自动携带；若提示「本机接口未授权」，刷新页面即可。</li>
+<li><b>不再明文降级：</b>单聊只发 Double Ratchet 密文（<code>qdr1:</code>），群聊只发群密钥密文（<code>qe1:</code>）；缺少密钥直接报错不发送。收到明文、旧版 <code>qr1:</code> 或篡改消息会被丢弃并写入安全日志。</li>
+<li><b>会话状态加密落库：</b>棘轮状态与明文缓存用本机私钥加密后存进 <code>fxqe.db</code>；Unix 下数据库、私钥、令牌、安全日志权限为 0600。</li>
+<li><b>远控默认关闭：</b>设置里勾选「允许别人用远控邀请码控制本机」后才接受远控；6 位邀请码与邀请凭证一次性；邀请默认仅观看，键鼠控制需显式选择。</li>
+<li><b>敏感操作二次确认：</b>远控、删除好友/文件/动态、踢人、修改设置等会弹出确认框。</li>
+<li><b>安全日志：</b><code>&lt;数据目录&gt;/security.log</code> 单独记录 warn/error 及以上级别事件。</li>
+</ul>
 <h2 id="v321">一点四九、3.3.1 新功能（上）：字体随消息传输 / 大文件阈值自定 / 只预览不保存</h2>
 <ul>
 <li><strong>对方没字体就传过去</strong>：你发消息用了「导入的外部字体」时，对方看到消息会自动向你请求该字体文件（<code>POST /api/font/request {font, peer}</code> → P2P 帧 <code>font_get</code>/<code>font_data</code>），拿到后存进他自己的字体目录并立即加载，于是按同款字体显示；对方不在线或地址未知时会退回相近字体。字体文件大小不再限制 24MB（上限只受本机磁盘与传输时间影响）。</li>
@@ -714,7 +722,7 @@ bash packaging/android/build-apk.sh</code></pre>
 </ul>
 
 <footer>
-FXQE 3.3.1 使用说明 · 本文档由源码、命令帮助与实测结果整理；未测项已在第 23 节逐条标注。软件内旧文档 <code>docs/使用说明.md</code> 仍随源码保留。<br>
+FXQE b3.4.0（Beta）使用说明 · 本文档由源码、命令帮助与实测结果整理；未测项已在第 23 节逐条标注。软件内旧文档 <code>docs/使用说明.md</code> 仍随源码保留。<br>
 <span style="color:#0099ff;font-weight:600">软件开发者 xhy · QQ3623149967@qq.com · QQ3623149967 · 有问题请联系我 QQ</span>
 </footer>
 </main>

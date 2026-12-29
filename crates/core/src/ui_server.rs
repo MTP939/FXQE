@@ -14,6 +14,95 @@ use crate::sync;
 
 pub const PAGE: &str = include_str!("ui.html");
 
+/// 本机界面服务访问令牌（每次进程启动重新生成，写入 <home>/api_token，权限 0600）。
+/// 所有修改类接口（非 GET）必须带请求头 X-FXQE-Token；页面里通过 <meta name="fxqe-token"> 注入。
+static API_TOKEN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// 当前进程的本机访问令牌（桌面原生壳在同一进程内调用，用于给本机 HTTP 请求加头）
+pub fn api_token() -> String {
+    API_TOKEN.get().cloned().unwrap_or_default()
+}
+
+fn init_api_token(home: &std::path::Path) -> String {
+    API_TOKEN
+        .get_or_init(|| {
+            use rand::RngCore;
+            let mut buf = [0u8; 16];
+            rand::thread_rng().fill_bytes(&mut buf);
+            let tok = hex::encode(buf);
+            let p = home.join("api_token");
+            let _ = std::fs::create_dir_all(home);
+            let _ = std::fs::write(&p, &tok);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600));
+            }
+            tok
+        })
+        .clone()
+}
+
+/// 供同进程原生壳/启动流程提前初始化令牌（幂等）
+pub fn ensure_api_token(home: &std::path::Path) -> String {
+    init_api_token(home)
+}
+
+/// 常量时间比较，避免令牌比较的时序侧信道
+fn token_eq(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() || a.is_empty() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for i in 0..a.len() {
+        diff |= a[i] ^ b[i];
+    }
+    diff == 0
+}
+
+/// Origin 校白名单：只允许本机同源页面（http://127.0.0.1:<port> / localhost / [::1]）
+fn origin_allowed(origin: &str, port: u16) -> bool {
+    let o = origin.trim().to_ascii_lowercase();
+    o == format!("http://127.0.0.1:{port}")
+        || o == format!("http://localhost:{port}")
+        || o == format!("http://[::1]:{port}")
+}
+
+/// 敏感操作清单（P0）：除访问令牌外，还必须带 X-FXQE-Confirm: 1（表示经用户二次确认）
+fn is_sensitive_api(path: &str) -> bool {
+    matches!(
+        path,
+        "/api/remote/invite"
+            | "/api/remote/join"
+            | "/api/remote/request"
+            | "/api/remote/input"
+            | "/api/remote/clip"
+            | "/api/remote/engine/install"
+            | "/api/remote/engine/start"
+            | "/api/remote/engine/stop"
+            | "/api/remote/mode"
+            | "/api/remote/end"
+            | "/api/friends/rm"
+            | "/api/groups/kick"
+            | "/api/groups/leave"
+            | "/api/groups/transfer"
+            | "/api/file/delete"
+            | "/api/moments/delete"
+            | "/api/shares/delete"
+            | "/api/miniapps/remove"
+            | "/api/miniapps/file/delete"
+            | "/api/lan/enable"
+            | "/api/lan/setup"
+            | "/api/lan/params"
+            | "/api/mounts/unmount"
+            | "/api/mounts/auto"
+            | "/api/matrix/config"
+            | "/api/matrix/clear"
+            | "/api/settings"
+    )
+}
+
 fn respond(stream: &mut TcpStream, code: &str, ctype: &str, body: &[u8]) {
     let head = format!(
         "HTTP/1.1 {code}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
@@ -26,6 +115,31 @@ fn respond(stream: &mut TcpStream, code: &str, ctype: &str, body: &[u8]) {
 
 fn json_ok(stream: &mut TcpStream, v: serde_json::Value) {
     respond(stream, "200 OK", "application/json; charset=utf-8", v.to_string().as_bytes());
+}
+
+/// 数据库文件权限提示（P1）：返回当前 fxqe.db 权限状态；非 Unix 平台返回说明
+fn db_file_mode_note(home: &std::path::Path) -> String {
+    let p = home.join("fxqe.db");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        match std::fs::metadata(&p) {
+            Ok(md) => {
+                let mode = md.permissions().mode() & 0o777;
+                if mode == 0o600 {
+                    "0600（仅当前用户可读写）".to_string()
+                } else {
+                    format!("{mode:04o}（提示：启动时会自动收紧为 0600）")
+                }
+            }
+            Err(_) => "未知（数据库尚未创建）".into(),
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = p;
+        "由系统用户目录权限保护（Windows 下位于当前用户配置目录）".into()
+    }
 }
 
 fn local_minutes_now() -> u32 {
@@ -724,11 +838,12 @@ fn queue_friend_message(
     font: &str,
 ) -> Result<String, String> {
     let seq = store.conv_cursor(conv) + 1;
-    let body_text = crate::doubleratchet::encrypt_message(store, id, conv, text).unwrap_or_else(|| text.to_string());
+    // 安全整改：加密失败绝不退回明文，直接终止发送并报错（P0）
+    let body_text = crate::doubleratchet::encrypt_message(store, id, conv, text)
+        .filter(|b| b.starts_with(crate::doubleratchet::PREFIX))
+        .ok_or_else(|| "加密失败：缺少对方的密钥协商信息，消息未发送".to_string())?;
     let msg = SignedMessage::create_meta_font(id, conv, &body_text, "text", seq, thread, expires_at, font);
-    if body_text.starts_with(crate::doubleratchet::PREFIX) {
-        store.plain_cache_put(&msg.uuid, text);
-    }
+    store.plain_cache_put(id, &msg.uuid, text);
     store
         .insert_message_at(
             &msg.uuid,
@@ -766,6 +881,8 @@ pub fn serve(port: u16, id: Identity, home: std::path::PathBuf) -> std::io::Resu
 /// 用已经绑好的监听器跑界面服务。
 /// 给安卓壳用：先 bind 成功再交给这里，避免「网页已经在加载、服务还没起来」的竞态。
 pub fn serve_listener(listener: TcpListener, id: Identity, home: std::path::PathBuf) -> std::io::Result<()> {
+    // 生成一次性本机访问令牌（同时落盘 <home>/api_token 供原生客户端读取）
+    let _ = init_api_token(&home);
     // 周期自动同步：双方同时在线时自动收发离线暂存的消息（CLI/桌面/安卓共用）
     crate::sync::spawn_auto_sync(id.clone(), home.clone());
     // 后台定时清理到期的阅后即焚消息：即使没人打开聊天/刷新接口，也不会长期留在本地库里
@@ -821,9 +938,11 @@ fn sos_send_friend(store: &Store, home: &std::path::Path, id: &Identity, c: &cra
     store.upsert_contact(&peer_id, &peer_pub, &to, None).ok();
     store.upsert_public_key(&peer_pub, &peer_id, None).ok();
     let seq = store.conv_cursor(&conv) + 1;
-    let body_text = crate::doubleratchet::encrypt_message(store, id, &conv, text).unwrap_or_else(|| text.to_string());
+    let body_text = crate::doubleratchet::encrypt_message(store, id, &conv, text)
+        .filter(|b| b.starts_with(crate::doubleratchet::PREFIX))
+        .ok_or_else(|| "加密失败：缺少对方的密钥协商信息，消息未发送".to_string())?;
     let msg = SignedMessage::create(id, &conv, &body_text, "text", seq);
-    if body_text.starts_with(crate::doubleratchet::PREFIX) { store.plain_cache_put(&msg.uuid, text); }
+    store.plain_cache_put(id, &msg.uuid, text);
     store.insert_message_at(&msg.uuid, &conv, &msg.sender, &msg.sender_public, msg.seq, &msg.body.kind,
         &serde_json::to_string(&msg.body).unwrap(), &msg.signature, MsgState::Pending.as_str(), Some(msg.ts), msg.hlc.as_deref()).ok();
     if let Some(p) = &msg.pow { store.set_message_pow(&msg.uuid, &p.to_db()); }
@@ -848,9 +967,7 @@ fn sos_send_friend(store: &Store, home: &std::path::Path, id: &Identity, c: &cra
 /// 给一个群发 SOS（写本地 + 中继队列 + 离线托管）
 fn sos_send_group(store: &Store, id: &Identity, gid: &str, text: &str) -> Result<String, String> {
     if !store.groups().iter().any(|g| g.id == gid) { return Err("不在这个群里".into()); }
-    let stored_text = if store.group_content_key(gid).len() == 64 {
-        crate::simplex::encrypt_group_text(&store.group_content_key(gid), gid, text)
-    } else { text.to_string() };
+    let stored_text = crate::simplex::encrypt_group_text(&store.group_content_key(gid), gid, text)?;
     let seq = store.conv_cursor(gid) + 1;
     let msg = SignedMessage::create(id, gid, &stored_text, "text", seq);
     store.insert_message_at(&msg.uuid, gid, &msg.sender, &msg.sender_public, msg.seq, &msg.body.kind,
@@ -906,13 +1023,19 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
     let query = query_raw;
 
     let mut content_len = 0usize;
+    let mut headers: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     loop {
         let mut line = String::new();
         if reader.read_line(&mut line).is_err() || line.trim().is_empty() {
             break;
         }
-        if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-            content_len = v.trim().parse().unwrap_or(0);
+        if let Some((k, v)) = line.split_once(':') {
+            let key = k.trim().to_ascii_lowercase();
+            let val = v.trim().to_string();
+            if key == "content-length" {
+                content_len = val.parse().unwrap_or(0);
+            }
+            headers.insert(key, val);
         }
     }
     let mut body = vec![0u8; content_len];
@@ -928,9 +1051,46 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
         }
     };
 
+    // ---- 本机界面安全网关（P0）----
+    // 1) Origin / Sec-Fetch-Site 校验：拦截恶意网页跨站发起的请求（CSRF / DNS 重绑定防护）
+    let local_port = stream.local_addr().map(|a| a.port()).unwrap_or(0);
+    if let Some(o) = headers.get("origin") {
+        if !origin_allowed(o, local_port) {
+            store.log("warn", "api_bad_origin", &format!("{method} {path} origin={o}"));
+            respond(stream, "403 Forbidden", "application/json; charset=utf-8",
+                json!({"ok": false, "error": "拒绝跨站来源的请求"}).to_string().as_bytes());
+            return;
+        }
+    }
+    if headers.get("sec-fetch-site").map(|x| x.eq_ignore_ascii_case("cross-site")).unwrap_or(false) {
+        store.log("warn", "api_cross_site", &format!("{method} {path}"));
+        respond(stream, "403 Forbidden", "application/json; charset=utf-8",
+            json!({"ok": false, "error": "拒绝跨站请求"}).to_string().as_bytes());
+        return;
+    }
+    // 2) 修改类接口强制访问令牌；敏感操作再要求二次确认头
+    if method != "GET" && path.starts_with("/api/") {
+        let token = api_token();
+        let got = headers.get("x-fxqe-token").map(|x| x.as_str()).unwrap_or("");
+        if !token_eq(got, &token) {
+            store.log("warn", "api_unauthorized", &format!("{method} {path}"));
+            respond(stream, "401 Unauthorized", "application/json; charset=utf-8",
+                json!({"ok": false, "error": "未授权：缺少或错误的本机访问令牌，请刷新页面后重试"}).to_string().as_bytes());
+            return;
+        }
+        if is_sensitive_api(&path) && headers.get("x-fxqe-confirm").map(|x| x.as_str()) != Some("1") {
+            store.log("warn", "api_need_confirm", &format!("{method} {path}"));
+            respond(stream, "428 Precondition Required", "application/json; charset=utf-8",
+                json!({"ok": false, "need_confirm": true, "error": "敏感操作需要二次确认"}).to_string().as_bytes());
+            return;
+        }
+    }
+
     match (method.as_str(), path.as_str()) {
         ("GET", "/") | ("GET", "/index.html") => {
-            respond(stream, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes())
+            // 页面内注入本次进程的访问令牌（占位符替换），刷新即随服务端启动重新生成
+            let html = PAGE.replace("__FXQE_TOKEN__", &api_token());
+            respond(stream, "200 OK", "text/html; charset=utf-8", html.as_bytes())
         }
         // 内嵌的完整使用说明（编译进二进制，不依赖外部文件）
         ("GET", "/help") | ("GET", "/help.html") | ("GET", "/doc") => {
@@ -1072,14 +1232,30 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                     store.upsert_public_key(&peer_pub, &peer_id, None).ok();
                     let seq = store.conv_cursor(&conv) + 1;
                     let is_group = store.groups().iter().any(|g| g.id == conv);
-                    // 单聊正文：有对方 X448 包裹公钥时用会话棘轮派生本条消息密钥加密（不改变旧明文兼容）
+                    // 单聊正文：完整 Double Ratchet 加密；群聊正文：群密钥 AEAD 加密。
+                    // 安全整改：加密失败一律终止发送，绝不降级为明文。
                     let body_text = if !is_group {
-                        // 完整 Double Ratchet（DH 棘轮 + 双链 + skipped keys）；没有对方 X448 公钥时退回明文兼容
-                        crate::doubleratchet::encrypt_message(&store, id, &conv, &text).unwrap_or_else(|| text.clone())
-                    } else { text.clone() };
+                        match crate::doubleratchet::encrypt_message(&store, id, &conv, &text) {
+                            Some(b) if b.starts_with(crate::doubleratchet::PREFIX) => b,
+                            _ => {
+                                store.log("warn", "encrypt_failed", &format!("conv={conv}"));
+                                json_ok(stream, serde_json::json!({"ok": false, "error": "加密失败：缺少对方的密钥协商信息，消息未发送"}));
+                                return;
+                            }
+                        }
+                    } else {
+                        match crate::simplex::encrypt_group_text(&store.group_content_key(&conv), &conv, &text) {
+                            Ok(b) => b,
+                            Err(e) => {
+                                store.log("warn", "encrypt_failed", &format!("group={conv} {e}"));
+                                json_ok(stream, serde_json::json!({"ok": false, "error": e}));
+                                return;
+                            }
+                        }
+                    };
                     let msg = SignedMessage::create_meta_font(id, &conv, &body_text, "text", seq, &thread, expires_at, &font);
-                    if !is_group && body_text.starts_with(crate::doubleratchet::PREFIX) {
-                        store.plain_cache_put(&msg.uuid, &text);
+                    if !is_group {
+                        store.plain_cache_put(id, &msg.uuid, &text);
                     }
                     // 群消息：同时塞进中继队列，由后台按 TTL 批量转发，给不在线的成员兜底
                     if is_group {
@@ -1508,10 +1684,9 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 return;
             }
             // 群正文端到端加密：只有拿得到 content_key 的成员能解开，中继/离线托管只看到密文
-            let stored_text = if store.group_content_key(&gid).len() == 64 {
-                crate::simplex::encrypt_group_text(&store.group_content_key(&gid), &gid, &text)
-            } else {
-                text.clone()
+            let stored_text = match crate::simplex::encrypt_group_text(&store.group_content_key(&gid), &gid, &text) {
+                Ok(b) => b,
+                Err(e) => { json_ok(stream, serde_json::json!({"ok": false, "error": e})); return; }
             };
             let seq = store.conv_cursor(&gid) + 1;
             let thread = jstr(Some(&v), "thread");
@@ -1663,13 +1838,12 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                         let e = raw.starts_with(crate::simplex::GROUP_TEXT_PREFIX);
                         (t, e)
                     } else if raw.starts_with(crate::doubleratchet::PREFIX) {
-                        let dec = store.plain_cache_get(&uuid).or_else(|| crate::doubleratchet::decrypt_message(&store, id, &conv, &raw));
-                        if let Some(p) = &dec { store.plain_cache_put(&uuid, p); }
+                        let dec = store.plain_cache_get(id, &uuid).or_else(|| crate::doubleratchet::decrypt_message(&store, id, &conv, &raw));
+                        if let Some(p) = &dec { store.plain_cache_put(id, &uuid, p); }
                         (dec.unwrap_or_else(|| "[加密消息：缺少会话密钥或内容被篡改]".into()), true)
-                    } else if raw.starts_with(crate::ratchet::PREFIX) {
-                        let wp = store.contact_wrap_pub(&conv);
-                        let ch = crate::ratchet::channel(&id.peer_id(), &conv); let dec = crate::simplex::shared_secret(id, &wp).and_then(|sh| crate::ratchet::decrypt(&sh, &ch, seq as u64, &raw));
-                        (dec.unwrap_or_else(|| "[加密消息：缺少会话密钥或内容被篡改]".into()), true)
+                    } else if raw.starts_with("qr1:") {
+                        // 旧版简易棘轮已彻底下线：不再尝试解密，仅给出历史占位
+                        ("[旧版加密消息：旧版简易棘轮已下线，无法解密]".into(), true)
                     } else {
                         (raw.clone(), false)
                     };
@@ -1713,14 +1887,10 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 } else if kind == "group" {
                     crate::simplex::display_group_text(&store.group_content_key(conv), conv, &raw)
                 } else if raw.starts_with(crate::doubleratchet::PREFIX) {
-                    store.plain_cache_get(&uuid).or_else(|| crate::doubleratchet::decrypt_message(&store, id, conv, &raw))
+                    store.plain_cache_get(id, &uuid).or_else(|| crate::doubleratchet::decrypt_message(&store, id, conv, &raw))
                         .unwrap_or_else(|| "[加密消息]".into())
-                } else if raw.starts_with(crate::ratchet::PREFIX) {
-                    let wp = store.contact_wrap_pub(conv);
-                    let ch = crate::ratchet::channel(&id.peer_id(), conv);
-                    crate::simplex::shared_secret(id, &wp)
-                        .and_then(|sh| crate::ratchet::decrypt(&sh, &ch, _seq as u64, &raw))
-                        .unwrap_or_else(|| "[加密消息]".into())
+                } else if raw.starts_with("qr1:") {
+                    "[旧版加密消息：已下线]".into()
                 } else { raw };
                 let unread = store.unread_count(conv, &me);
                 let preview = if thr.is_empty() { text } else { format!("↪ {text}") };
@@ -2434,11 +2604,19 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 "public_addr": crate::lan::lan_addr(&id.peer_id()),
                 "large_file_mb": store.config_get("large_file_mb").filter(|x| !x.trim().is_empty()).unwrap_or_else(|| "100".into()),
                 "recv_file_preview_default": store.config_get("recv_file_preview_default").map(|x| x == "1" || x == "true").unwrap_or(false),
+                // 安全整改：被控端默认关闭，必须用户显式在设置里打开才接受远控请求
+                "remote_accept_enabled": store.config_get("remote_accept_enabled").map(|x| x == "1" || x == "true").unwrap_or(false),
             }));
         }
         ("POST", "/api/settings") => {
             let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
             let mut saved_extra = serde_json::Map::new();
+            if let Some(x) = v.get("remote_accept_enabled") {
+                let on = x.as_bool().unwrap_or_else(|| x.as_str() == Some("1") || x.as_str() == Some("true"));
+                store.config_set("remote_accept_enabled", if on { "1" } else { "0" }).ok();
+                store.log("warn", "remote_accept_setting_changed", &format!("enabled={on}"));
+                saved_extra.insert("remote_accept_enabled".into(), serde_json::json!(on));
+            }
             if let Some(x) = v.get("large_file_mb") {
                 let mb = x.as_u64().unwrap_or_else(|| x.as_str().and_then(|s| s.trim().parse().ok()).unwrap_or(0));
                 store.config_set("large_file_mb", &mb.min(1024 * 64).to_string()).ok();
@@ -2521,7 +2699,9 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 "has_avatar": crate::profile::load_avatar(home, None).is_some(),
                 "avatar_hash": store.config_get("avatar_hash").unwrap_or_default(),
                 "avatar_url": format!("/api/avatar?me=1&t={}", store.config_get("avatar_hash").unwrap_or_default()),
-                "version": env!("CARGO_PKG_VERSION")
+                "version": env!("CARGO_PKG_VERSION"),
+                "version_label": format!("b{} (Beta)", env!("CARGO_PKG_VERSION")),
+                "db_file_mode": db_file_mode_note(home),
             }));
         }
         ("GET", "/api/qr") => {
@@ -3609,10 +3789,11 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
         ("POST", "/api/remote/invite") => {
             use crate::remote::{Invite, Permission};
             let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            // 安全整改：默认只给「仅观看」，键鼠注入权限必须显式选择 control/temp 才授予
             let perm = match jstr(Some(&v), "perm").as_str() {
-                "view" => Permission::ViewOnly,
+                "control" => Permission::Control,
                 "temp" => Permission::TempControl,
-                _ => Permission::Control,
+                _ => Permission::ViewOnly,
             };
             let ttl = v.get("ttl").and_then(|x| x.as_i64()).unwrap_or(600);
             let inv = Invite::create(id, perm, ttl);
@@ -4017,13 +4198,11 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                     } else if is_group {
                         crate::simplex::display_group_text(&store.group_content_key(&conv), &conv, &raw)
                     } else if raw.starts_with(crate::doubleratchet::PREFIX) {
-                        let dec = store.plain_cache_get(&uuid).or_else(|| crate::doubleratchet::decrypt_message(&store, id, &conv, &raw));
-                        if let Some(p) = &dec { store.plain_cache_put(&uuid, p); }
+                        let dec = store.plain_cache_get(id, &uuid).or_else(|| crate::doubleratchet::decrypt_message(&store, id, &conv, &raw));
+                        if let Some(p) = &dec { store.plain_cache_put(id, &uuid, p); }
                         dec.unwrap_or_default()
-                    } else if raw.starts_with(crate::ratchet::PREFIX) {
-                        let wp = store.contact_wrap_pub(&conv);
-                        let ch = crate::ratchet::channel(&id.peer_id(), &conv);
-                        crate::simplex::shared_secret(id, &wp).and_then(|sh| crate::ratchet::decrypt(&sh, &ch, seq as u64, &raw)).unwrap_or_default()
+                    } else if raw.starts_with("qr1:") {
+                        "[旧版加密消息：已下线]".to_string()
                     } else { raw.clone() };
                     if text.is_empty() || text.starts_with("[加密消息") { continue; }
                     if text.to_lowercase().contains(&kw) {
@@ -4331,5 +4510,91 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 respond(stream, "404 Not Found", "text/plain", b"not found")
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod security_gateway_tests {
+    use super::*;
+
+    #[test]
+    fn token_compare_constant_time() {
+        assert!(token_eq("abcdef", "abcdef"));
+        assert!(!token_eq("abcdef", "abcdeg"));
+        assert!(!token_eq("", ""));
+        assert!(!token_eq("abc", "abcd"));
+        assert!(!token_eq("", "abc"));
+    }
+
+    #[test]
+    fn origin_whitelist_only_loopback_same_port() {
+        assert!(origin_allowed("http://127.0.0.1:8737", 8737));
+        assert!(origin_allowed("http://localhost:8737", 8737));
+        assert!(origin_allowed("http://[::1]:8737", 8737));
+        assert!(!origin_allowed("http://evil.example", 8737));
+        assert!(!origin_allowed("http://127.0.0.1:9999", 8737));
+        assert!(!origin_allowed("https://127.0.0.1:8737", 8737));
+        assert!(!origin_allowed("null", 8737));
+    }
+
+    #[test]
+    fn sensitive_ops_need_second_confirm() {
+        for p in ["/api/remote/invite", "/api/remote/input", "/api/friends/rm", "/api/settings", "/api/file/delete"] {
+            assert!(is_sensitive_api(p), "{p} should be sensitive");
+        }
+        for p in ["/api/send", "/api/group/send", "/api/status", "/api/messages"] {
+            assert!(!is_sensitive_api(p), "{p} should not be sensitive");
+        }
+    }
+
+    /// 端到端验证本机 HTTP 网关：无令牌 401、跨站 Origin 403、敏感操作无二次确认 428、带齐才放行。
+    #[test]
+    fn http_gateway_requires_token_origin_and_confirm() {
+        let dir = std::env::temp_dir().join(format!("fxqe_gw_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let tok = ensure_api_token(&dir);
+        let id = Identity::generate();
+        let home = dir.clone();
+        std::thread::spawn(move || {
+            let _ = serve_listener(listener, id, home);
+        });
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        let raw = |req: String| -> String {
+            use std::io::{Read, Write};
+            let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            s.write_all(req.as_bytes()).unwrap();
+            let mut out = Vec::new();
+            let _ = s.read_to_end(&mut out);
+            String::from_utf8_lossy(&out).to_string()
+        };
+        // 1) 无令牌 POST → 401
+        let r1 = raw("POST /api/settings HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2\r\n\r\n{}".into());
+        assert!(r1.starts_with("HTTP/1.1 401"), "expected 401, got {}", &r1[..40.min(r1.len())]);
+        // 2) 恶意网页跨站 Origin + 正确令牌 → 403
+        let r2 = raw(format!("POST /api/send HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: http://evil.example\r\nX-FXQE-Token: {tok}\r\nContent-Length: 2\r\n\r\n{{}}"));
+        assert!(r2.starts_with("HTTP/1.1 403"), "expected 403, got {}", &r2[..40.min(r2.len())]);
+        // 3) 令牌正确但敏感操作没带二次确认头 → 428
+        let body = r#"{"remote_accept_enabled":false}"#;
+        let r3 = raw(format!("POST /api/settings HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: http://127.0.0.1:{port}\r\nX-FXQE-Token: {tok}\r\nContent-Length: {}\r\n\r\n{body}", body.len()));
+        assert!(r3.starts_with("HTTP/1.1 428"), "expected 428, got {}", &r3[..40.min(r3.len())]);
+        // 4) 带齐令牌 + 同源 Origin + 二次确认头 → 200
+        let r4 = raw(format!("POST /api/settings HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: http://127.0.0.1:{port}\r\nX-FXQE-Token: {tok}\r\nX-FXQE-Confirm: 1\r\nContent-Length: {}\r\n\r\n{body}", body.len()));
+        assert!(r4.starts_with("HTTP/1.1 200"), "expected 200, got {}", &r4[..40.min(r4.len())]);
+        // 5) 首页 HTML 注入了令牌占位符
+        let r5 = raw("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".into());
+        assert!(r5.contains(&tok), "token should be injected into page");
+        assert!(!r5.contains("__FXQE_TOKEN__"), "placeholder must be replaced");
+        // 6) 令牌落盘文件权限 0600（unix）
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let p = dir.join("api_token");
+            let md = std::fs::metadata(&p).unwrap();
+            assert_eq!(md.permissions().mode() & 0o777, 0o600);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

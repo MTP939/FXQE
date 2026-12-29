@@ -374,6 +374,20 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------
     // 本机 HTTP 客户端
     // ------------------------------------------------------------------
+    private String apiTokenCache = null;
+    /** 读取界面服务写入 <home>/api_token 的一次性访问令牌（b3.4.0 本机接口鉴权） */
+    private String apiToken() {
+        if (apiTokenCache != null && !apiTokenCache.isEmpty()) return apiTokenCache;
+        try {
+            java.io.File f = new java.io.File(dataDir(), "api_token");
+            if (f.isFile()) {
+                byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
+                apiTokenCache = new String(b, "UTF-8").trim();
+            }
+        } catch (Throwable t) { /* 文件尚未写出：下次重试 */ }
+        return apiTokenCache == null ? "" : apiTokenCache;
+    }
+
     private void api(final String method, final String path, final JSONObject body, final Cb cb) {
         new Thread(() -> {
             JSONObject res = null;
@@ -385,6 +399,9 @@ public class MainActivity extends Activity {
                 c.setReadTimeout(120000);
                 c.setRequestMethod(method);
                 c.setUseCaches(false);
+                String tk = apiToken();
+                if (!tk.isEmpty()) c.setRequestProperty("X-FXQE-Token", tk);
+                c.setRequestProperty("X-FXQE-Confirm", "1");
                 if (body != null) {
                     c.setDoOutput(true);
                     c.setRequestProperty("Content-Type", "application/json");
@@ -1643,6 +1660,9 @@ public class MainActivity extends Activity {
                 URL u = new URL("http://127.0.0.1:" + uiPort + path);
                 c = (HttpURLConnection) u.openConnection();
                 c.setConnectTimeout(4000); c.setReadTimeout(180000); c.setRequestMethod("POST"); c.setUseCaches(false);
+                String tk = apiToken();
+                if (!tk.isEmpty()) c.setRequestProperty("X-FXQE-Token", tk);
+                c.setRequestProperty("X-FXQE-Confirm", "1");
                 c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/octet-stream");
                 c.setFixedLengthStreamingMode(data.length);
                 c.connect();

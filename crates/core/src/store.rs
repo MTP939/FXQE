@@ -343,6 +343,11 @@ pub struct Store {
     path: PathBuf,
 }
 
+/// 是否为真实磁盘文件（排除内存库 :memory:）
+fn is_real_file(p: &Path) -> bool {
+    p.to_string_lossy() != ":memory:" && !p.as_os_str().is_empty()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SearchHit {
     pub conv: String,
@@ -388,6 +393,18 @@ impl Store {
             let _ = std::fs::create_dir_all(parent);
         }
         let conn = Connection::open(path)?;
+        // 安全整改：数据库文件（含加密后的会话状态等）仅当前用户可读写（0600）。
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if self::is_real_file(path) {
+                if let Ok(md) = std::fs::metadata(path) {
+                    let mut perm = md.permissions();
+                    perm.set_mode(0o600);
+                    let _ = std::fs::set_permissions(path, perm);
+                }
+            }
+        }
         // 多线程（界面请求 / 自动同步 / 后台 GC）会同时读写同一库：给足等锁时间，
         // WAL 下 synchronous=NORMAL 兼顾安全与写入速度
         conn.busy_timeout(std::time::Duration::from_millis(5000))?;
@@ -418,6 +435,25 @@ impl Store {
             "INSERT INTO event_log(level,kind,detail,ts) VALUES (?1,?2,?3,?4)",
             params![level, kind, detail, crate::now()],
         );
+        // 日志分级 + 安全告警单独落盘（P4）：warn/error 及以上级别追加写入 <数据目录>/security.log，
+        // 与普通运行日志物理分离，方便审计与排查；文件权限 0600。
+        let lv = level.to_ascii_lowercase();
+        if matches!(lv.as_str(), "warn" | "warning" | "error" | "fatal") && self::is_real_file(&self.path) {
+            if let Some(dir) = self.path.parent() {
+                let p = dir.join("security.log");
+                let safe_detail = detail.replace(['\r', '\n'], " ");
+                let line = format!("{} [{}] {} {}\n", crate::now(), lv.to_uppercase(), kind, safe_detail);
+                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&p) {
+                    use std::io::Write as _;
+                    let _ = f.write_all(line.as_bytes());
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::PermissionsExt;
+                        let _ = std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600));
+                    }
+                }
+            }
+        }
         if level == "debug" {
             eprintln!("[{kind}] {detail}");
         }
@@ -1695,13 +1731,25 @@ impl Store {
         let _ = self.conn.execute("CREATE TABLE IF NOT EXISTS ratchet_state(ch TEXT PRIMARY KEY, state TEXT)", []);
         let _ = self.conn.execute("INSERT OR REPLACE INTO ratchet_state(ch,state) VALUES (?1,?2)", params![ch, state]);
     }
-    pub fn plain_cache_get(&self, uuid: &str) -> Option<String> {
+    /// 已解密明文缓存（P0 安全整改）：落库前用本机私钥派生的密钥加密（ps1:<hex>），
+    /// 拿到 fxqe.db 但没有私钥无法直接读出聊天内容；旧版明文缓存读取时自动迁移为密文。
+    pub fn plain_cache_get(&self, id: &crate::identity::Identity, uuid: &str) -> Option<String> {
         let _ = self.conn.execute("CREATE TABLE IF NOT EXISTS plain_cache(uuid TEXT PRIMARY KEY, plain TEXT)", []);
-        self.conn.query_row("SELECT plain FROM plain_cache WHERE uuid=?1", params![uuid], |r| r.get(0)).ok()
+        let raw: String = self.conn.query_row("SELECT plain FROM plain_cache WHERE uuid=?1", params![uuid], |r| r.get(0)).ok()?;
+        if let Some(hexs) = raw.strip_prefix("ps1:") {
+            return id.self_open(hexs);
+        }
+        // 旧版明文缓存：迁移为加密存储
+        self.plain_cache_put(id, uuid, &raw);
+        Some(raw)
     }
-    pub fn plain_cache_put(&self, uuid: &str, plain: &str) {
+    pub fn plain_cache_put(&self, id: &crate::identity::Identity, uuid: &str, plain: &str) {
+        let sealed = id.self_seal(plain);
+        if sealed.is_empty() {
+            return;
+        }
         let _ = self.conn.execute("CREATE TABLE IF NOT EXISTS plain_cache(uuid TEXT PRIMARY KEY, plain TEXT)", []);
-        let _ = self.conn.execute("INSERT OR REPLACE INTO plain_cache(uuid,plain) VALUES (?1,?2)", params![uuid, plain]);
+        let _ = self.conn.execute("INSERT OR REPLACE INTO plain_cache(uuid,plain) VALUES (?1,?2)", params![uuid, format!("ps1:{sealed}")]);
     }
 }
 

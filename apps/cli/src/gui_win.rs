@@ -390,8 +390,11 @@ fn http(port: u16, method: &str, path: &str, body: Option<&str>) -> Option<serde
     let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).ok()?;
     let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(25)));
     let b = body.unwrap_or("");
+    let tok = fxqe_core::ui_server::api_token();
+    let mut extra = format!("X-FXQE-Token: {tok}\r\n");
+    if method != "GET" { extra.push_str("X-FXQE-Confirm: 1\r\n"); }
     let req = format!(
-        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{b}",
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n{extra}\r\n{b}",
         b.len()
     );
     s.write_all(req.as_bytes()).ok()?;
@@ -406,7 +409,8 @@ fn http_raw(port: u16, path: &str, body: &[u8]) -> Option<serde_json::Value> {
     use std::io::{Read, Write};
     let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).ok()?;
     let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(120)));
-    let head = format!("POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+    let tok = fxqe_core::ui_server::api_token();
+    let head = format!("POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/octet-stream\r\nX-FXQE-Token: {tok}\r\nX-FXQE-Confirm: 1\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
     s.write_all(head.as_bytes()).ok()?;
     s.write_all(body).ok()?;
     let mut buf = Vec::new();

@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FXQE</title>
+<meta name="fxqe-token" content="__FXQE_TOKEN__">
+<title>FXQE Beta</title>
 <link rel="icon" id="fxFavicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232b5fd9'/%3E%3Ctext x='32' y='42' font-size='30' text-anchor='middle' fill='white' font-family='Arial'%3EFX%3C/text%3E%3C/svg%3E">
 <style>
   :root{
@@ -414,7 +415,7 @@
 </div>
 <div class="app" id="app">
   <div class="topbar">
-    <div class="brand"><div class="logo">FXQE</div><b>FXQE</b><span class="ver">QQ 风格 · 3.3.1</span></div>
+    <div class="brand"><div class="logo">FXQE</div><b>FXQE</b><span class="ver">QQ 风格 · Beta b3.4.0</span></div>
     <div class="top-actions">
       <button class="btn primary" onclick="openAddFriend()">＋ 加好友</button>
       <button class="btn ghost" onclick="openSearch()" title="搜索聊天记录 / 好友 / 群">🔍 搜索</button>
@@ -791,9 +792,11 @@
       </div>
       <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600"><input type="checkbox" id="setRecvPreview" style="width:18px;height:18px">收到的文件默认只预览，点「保存到本地」才存进文件库</label>
       <div class="hint" style="margin-top:4px">不勾选：收到的文件直接存进本机文件库。勾选后文件只放在临时预览目录（消息气泡里可点保存 / 丢弃）。</div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600"><input type="checkbox" id="setRemoteAccept" style="width:18px;height:18px">允许别人用远控邀请码控制本机（默认关闭；每次联机仍需你先生成一次性 6 位邀请码）</label>
+      <div class="hint" style="margin-top:4px">关闭时一律拒绝任何远控请求；开启后也只接受你本机刚生成、未过期的邀请码，且每个邀请码只能用一次。</div>
     </div>
     <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
-      <label style="margin:0">关于 FXQE · 当前版本 <span id="aboutVer">3.3.1</span></label>
+      <label style="margin:0">关于 FXQE · 当前版本 <span id="aboutVer">b3.4.0（Beta 测试版）</span></label>
       <div class="hint" style="margin:4px 0">查看最新版本、更新日志与下载地址（GitHub Release）。</div>
       <div class="row" style="gap:8px">
         <button class="btn" type="button" onclick="openLatestRelease()">🌐 检查更新 / 最新版本</button>
@@ -1088,8 +1091,87 @@ let state = { me:null, tab:'chats', friends:[], groups:[], chats:[], near:[], no
 function $(id){return document.getElementById(id)}
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1800)}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+// ===== 安全整改（b3.4.0）：本机访问令牌 + 敏感操作二次确认 =====
+function fxqeToken(){ try { return (document.querySelector('meta[name="fxqe-token"]')||{}).content || ''; } catch(e){ return ''; } }
+// 所有指向本机 /api/ 的 fetch 自动带上 X-FXQE-Token（含图片上传、字体上传等原始 fetch 调用）
+(function(){
+  try{
+    const rawFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      try{
+        const url = typeof input === 'string' ? input : ((input && input.url) || '');
+        const u = new URL(url, location.href);
+        if(u.origin === location.origin && u.pathname.indexOf('/api/') === 0 && fxqeToken()){
+          init = init ? Object.assign({}, init) : {};
+          const h = new Headers(init.headers || {});
+          if(!h.has('X-FXQE-Token')) h.set('X-FXQE-Token', fxqeToken());
+          init.headers = h;
+        }
+      }catch(e){}
+      return rawFetch(input, init);
+    };
+  }catch(e){}
+})();
+const FXQE_SENSITIVE = {
+  '/api/remote/invite':'生成远控邀请码（对方可远程连接本机）',
+  '/api/remote/join':'用邀请码连接并远控对方',
+  '/api/remote/request':'向对方发起远控请求',
+  '/api/remote/input':'向被控端注入键鼠输入',
+  '/api/remote/clip':'读/写被控端剪贴板',
+  '/api/remote/engine/install':'安装外部远控引擎',
+  '/api/remote/engine/start':'启动外部远控引擎',
+  '/api/remote/engine/stop':'停止外部远控引擎',
+  '/api/remote/mode':'切换远控引擎模式',
+  '/api/remote/end':'结束远控会话',
+  '/api/friends/rm':'删除好友',
+  '/api/groups/kick':'移出群成员',
+  '/api/groups/leave':'退出群聊',
+  '/api/groups/transfer':'转让群主',
+  '/api/file/delete':'删除本地文件',
+  '/api/moments/delete':'删除动态',
+  '/api/shares/delete':'删除共享',
+  '/api/miniapps/remove':'移除小程序',
+  '/api/miniapps/file/delete':'删除小程序文件',
+  '/api/lan/enable':'开启/关闭虚拟局域网',
+  '/api/lan/setup':'修改虚拟局域网配置',
+  '/api/lan/params':'修改虚拟局域网参数',
+  '/api/mounts/unmount':'卸载共享文件夹',
+  '/api/mounts/auto':'修改共享文件夹自动挂载',
+  '/api/matrix/config':'修改 Matrix 跨网配置',
+  '/api/matrix/clear':'清空 Matrix 配置',
+  '/api/settings':'修改安全/运行设置',
+  '/api/rc/inv':'生成远控邀请码（对方可远程连接本机）',
+  '/api/rc/join':'用邀请码连接并远控对方',
+  '/api/rc/req':'向对方发起远控请求',
+  '/api/rc/in':'向被控端注入键鼠输入',
+  '/api/rc/clip':'读/写被控端剪贴板',
+  '/api/rc/engine/install':'安装外部远控引擎',
+  '/api/rc/engine/start':'启动外部远控引擎',
+  '/api/rc/engine/stop':'停止外部远控引擎',
+  '/api/rc/mode':'切换远控引擎模式',
+  '/api/rc/end':'结束远控会话'
+};
 async function api(path, opt){
-  try { const r = await fetch(path, opt); return await r.json() } catch(e){ return {ok:false,error:'连不上本地服务'} }
+  try {
+    opt = opt ? Object.assign({}, opt) : {};
+    const p0 = String(path).split('?')[0];
+    const method = String(opt.method || (opt.body !== undefined ? 'POST' : 'GET')).toUpperCase();
+    const headers = Object.assign({}, opt.headers || {});
+    if(fxqeToken()) headers['X-FXQE-Token'] = fxqeToken();
+    if(method !== 'GET' && FXQE_SENSITIVE[p0]){
+      if(!opt.__confirmed){
+        const ok = (typeof window.confirm === 'function') ? window.confirm('敏感操作二次确认\n\n' + FXQE_SENSITIVE[p0] + '\n\n确定要继续吗？') : true;
+        if(!ok) return {ok:false, error:'已取消', cancelled:true};
+      }
+      headers['X-FXQE-Confirm'] = '1';
+    }
+    opt.headers = headers;
+    if(opt.__confirmed) delete opt.__confirmed;
+    const r = await fetch(path, opt);
+    if(r.status === 401) return {ok:false, error:'本机接口未授权（访问令牌已失效，请刷新页面）', unauthorized:true};
+    if(r.status === 403) return {ok:false, error:'请求被拒绝（来源校验失败）'};
+    return await r.json();
+  } catch(e){ return {ok:false,error:'连不上本地服务'} }
 }
 
 async function boot(){
@@ -1679,7 +1761,8 @@ async function discardPreviewFile(stored){
 async function saveTransferSettings(){
   const mb=Math.max(0, parseInt(($('setLargeMb')?.value||'100').trim()||'0',10)||0);
   const pv=!!($('setRecvPreview')?.checked);
-  const r=await api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({large_file_mb:mb, recv_file_preview_default:pv})});
+  const ra=!!($('setRemoteAccept')?.checked);
+  const r=await api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({large_file_mb:mb, recv_file_preview_default:pv, remote_accept_enabled:ra})});
   if(r && r.ok){
     state.largeMb=mb; state.recvPreview=pv;
     try{ localStorage.setItem('fxqe-large-mb', String(mb)); localStorage.setItem('fxqe-recv-preview', pv?'1':'0'); }catch(e){}
@@ -2415,7 +2498,7 @@ window.addEventListener('message', async (ev)=>{
     state.appCallTimes.push(now);
     const done=(data)=>{ appLogsPush('OK', method+(method==='send_message'&&p.to?' → '+String(p.to).slice(0,24):'')); reply(true,data); };
     if(method==='toast'){ toast(String(p.text||'')); return done({}); }
-    if(method==='host_info'){ return done({app:'FXQE', version:'3.3.1', api_version:'2.1', sdk_version:'2.1.0', app_id:app.id, app_version:app.version||'1.0.0', theme:document.documentElement.getAttribute('data-theme')||'light', platform:isAndroidUA()?'android':'desktop', permissions:perms, domains:app.domains||[], page:state.appPage}); }
+    if(method==='host_info'){ return done({app:'FXQE', version:'b3.4.0', api_version:'2.1', sdk_version:'2.1.0', app_id:app.id, app_version:app.version||'1.0.0', theme:document.documentElement.getAttribute('data-theme')||'light', platform:isAndroidUA()?'android':'desktop', permissions:perms, domains:app.domains||[], page:state.appPage}); }
     if(method==='theme'){ return done(document.documentElement.getAttribute('data-theme')||'light'); }
     if(method==='me'){ const me=await api('/api/me'); return done(me); }
     if(method==='friends'){ if(!perms.includes('chat.read')) throw new Error('缺少权限 chat.read'); const r=await api('/api/friends'); return done({friends:r.friends||[]}); }
@@ -2454,7 +2537,7 @@ window.addEventListener('message', async (ev)=>{
     if(method==='nav_title'){ state.appPageTitle=String(p.title||'').slice(0,40); renderAppToolbar(); return done({}); }
     if(method==='navigate'){ const r=appNavigate(String(p.mode||'navigateTo'), String(p.url||''), Number(p.delta)||1); return done(r); }
     if(method==='route_info'){ return done({page:state.appPage||app.entry||'index.html', pages:(state.appStack&&state.appStack.length?state.appStack:[app.entry||'index.html']).slice()}); }
-    if(method==='system_info'){ return done({platform:isAndroidUA()?'android':'desktop', system:isAndroidUA()?'Android':'Desktop', windowWidth:window.innerWidth, windowHeight:window.innerHeight, screenWidth:screen.width, screenHeight:screen.height, pixelRatio:window.devicePixelRatio||1, language:navigator.language||'zh-CN', theme:document.documentElement.getAttribute('data-theme')||'light', SDKVersion:'2.0.0', hostVersion:'3.3.1', appId:app.id, appVersion:app.version||'1.0.0'}); }
+    if(method==='system_info'){ return done({platform:isAndroidUA()?'android':'desktop', system:isAndroidUA()?'Android':'Desktop', windowWidth:window.innerWidth, windowHeight:window.innerHeight, screenWidth:screen.width, screenHeight:screen.height, pixelRatio:window.devicePixelRatio||1, language:navigator.language||'zh-CN', theme:document.documentElement.getAttribute('data-theme')||'light', SDKVersion:'2.0.0', hostVersion:'b3.4.0', appId:app.id, appVersion:app.version||'1.0.0'}); }
     if(method==='ui_preview'){ const urls=Array.isArray(p.urls)?p.urls.map(x=>String(x)).filter(Boolean):[]; if(!urls.length) throw new Error('urls 不能为空'); fxUiPreview(urls, String(p.current||'')); return done({}); }
     if(method==='clipboard_set'){ if(!perms.includes('clipboard')) throw new Error('缺少权限 clipboard'); const text=String(p.data==null?'':p.data); let ok=false; try{ if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); ok=true; } }catch(e){} if(!ok){ const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.left='-9999px'; document.body.appendChild(ta); ta.select(); try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); } if(!ok){ const r=await api('/api/clipboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})}); if(!r.ok) throw new Error(r.error||'写入剪贴板失败'); } return done({}); }
     if(method==='clipboard_get'){ if(!perms.includes('clipboard')) throw new Error('缺少权限 clipboard'); let text=''; let ok=false; if(navigator.clipboard&&navigator.clipboard.readText){ try{ text=await navigator.clipboard.readText(); ok=true; }catch(e){} } if(!ok){ const r=await api('/api/clipboard'); if(r.ok){ text=r.text||''; ok=true; } else throw new Error(r.error||'读取剪贴板失败'); } return done({data:String(text||'')}); }
@@ -2572,6 +2655,7 @@ async function openSettings(){
     $('setRemote').value = r.remote_input_cmd || '';
     if($('setLargeMb')) $('setLargeMb').value = (r.large_file_mb!==undefined && r.large_file_mb!==null && r.large_file_mb!=='') ? r.large_file_mb : state.largeMb;
     if($('setRecvPreview')) $('setRecvPreview').checked = !!r.recv_file_preview_default;
+    if($('setRemoteAccept')) $('setRemoteAccept').checked = !!r.remote_accept_enabled;
   }
   $('mSettings').classList.add('on');
   loadFfmpegStatus();

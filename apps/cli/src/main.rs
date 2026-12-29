@@ -282,7 +282,7 @@ fn main() {
                 _ => println!("请先启动 fxqe run；一次性邀请码也可在网页/界面里生成"),
             }
         }
-        "version" | "--version" | "-V" => println!("FXQE {}", env!("CARGO_PKG_VERSION")),
+        "version" | "--version" | "-V" => println!("FXQE b{} (Beta 测试版)", env!("CARGO_PKG_VERSION")),
         _ => help(),
     }
 }
@@ -767,6 +767,10 @@ fn cmd_send(args: &[String]) {
         .ok();
     store.upsert_public_key(&peer_hex, &session.peer.peer_id, None).ok();
     let seq = store.conv_cursor(&conv) + 1;
+    let text = match fxqe_core::doubleratchet::encrypt_message(&store, &id, &conv, &text) {
+        Some(t) => t,
+        None => { eprintln!("加密失败：缺少对方的密钥协商信息，消息未发送"); return; }
+    };
     let msg = SignedMessage::create(&id, &conv, &text, "text", seq);
     let payload = serde_json::to_value(&msg).unwrap();
     store
@@ -1137,6 +1141,8 @@ fn cmd_run(args: &[String]) {
         && !args.iter().any(|a| a == "--browser" || a == "--web")
     {
         if let Ok(listener) = TcpListener::bind(("127.0.0.1", ui_port)) {
+            // 先初始化本机访问令牌（同一进程内的原生壳 http 客户端需要它给请求加头）
+            let _ = fxqe_core::ui_server::ensure_api_token(&home);
             let id2 = id.clone();
             let home2 = home.clone();
             std::thread::spawn(move || {
@@ -1962,7 +1968,6 @@ fn cmd_edit(args: &[String]) {
     let uuid = arg_value(args, "--uuid").expect("--uuid");
     let text = arg_value(args, "--text").expect("--text");
     let base_seq = store.conv_cursor("edit") + 1;
-    let msg = SignedMessage::create_with_uuid(&id, &uuid, "edit", &text, "text", base_seq);
     let mut s = match link::dial(&to, &id) {
         Ok(s) => s,
         Err(e) => {
@@ -1970,6 +1975,12 @@ fn cmd_edit(args: &[String]) {
             return;
         }
     };
+    let conv = s.peer.peer_id.clone();
+    let text = match fxqe_core::doubleratchet::encrypt_message(&store, &id, &conv, &text) {
+        Some(t) => t,
+        None => { println!("加密失败：缺少对方的密钥协商信息"); return; }
+    };
+    let msg = SignedMessage::create_with_uuid(&id, &uuid, "edit", &text, "text", base_seq);
     let v = serde_json::json!({"t": "edit", "p": msg, "ts": fxqe_core::now()});
     if s.send_value(&v).is_ok() {
         store.replace_body(&uuid, &text, &msg.signature);
@@ -2058,6 +2069,10 @@ fn cmd_forward(args: &[String]) {
     };
     let conv = s.peer.peer_id.clone();
     let seq = store.conv_cursor(&conv) + 1;
+    let body = match fxqe_core::doubleratchet::encrypt_message(&store, &id, &conv, &body) {
+        Some(t) => t,
+        None => { println!("加密失败：缺少对方的密钥协商信息"); return; }
+    };
     let msg = SignedMessage::create(&id, &conv, &body, "text", seq);
     if s.send_value(&frame("msg", serde_json::to_value(&msg).unwrap())).is_ok() {
         store.insert_message(&msg.uuid, &conv, &msg.sender, &msg.sender_public, seq, "text",

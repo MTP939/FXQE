@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/core", "apps/cli", "apps/android/rust"]
 
 [workspace.package]
-version = "3.3.1"
+version = "3.4.0"
 edition = "2021"
 
 [profile.release]

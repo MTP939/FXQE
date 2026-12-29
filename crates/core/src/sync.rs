@@ -312,7 +312,10 @@ fn apply(store: &Store, data: &SyncData, id_obj: &Identity, log: &str) -> (usize
         let store_conv = if !m.body.conv.starts_with("g-") && !m.sender.is_empty() && (m.body.conv == local_id || m.body.conv != m.sender && store.groups().iter().all(|g| g.id != m.body.conv)) && m.body.conv == local_id {
             m.sender.clone()
         } else { m.body.conv.clone() };
-        try_decrypt_dm(id_obj, store, &m.sender, &m.uuid, &m.body.conv, &m.body);
+        if let Err(why) = check_incoming_body(id_obj, store, &m.sender, &m.uuid, &m.body) {
+            store.log("warn", why, &format!("sync {log}: uuid={} from={}", m.uuid, m.sender));
+            continue;
+        }
         // 落库必须保留签名时的原始 body（不改写 conv）：改写会破坏签名与 PoW，导致摘要对不上、
         // 每轮同步都误触发补发。会话归属由 messages.conv 列负责。
         let body = serde_json::to_string(&m.body).unwrap_or_default();
@@ -682,15 +685,54 @@ fn sender_key_ok(id: &Identity, store: &Store, msg: &SignedMessage) -> bool {
 
 /// 拨号方在同步握手期间收到的「离线托管」消息：同样要验 PoW 与签名再入库
 
-/// 收到单聊 Double Ratchet 密文时立刻推进棘轮状态并缓存明文（不能等展示时再解密：
-/// 否则先发后收会导致发送方状态先被初始化成发起方，收件时解不开）
-fn try_decrypt_dm(id: &Identity, store: &Store, sender: &str, uuid: &str, conv: &str, body: &crate::proto::MessageBody) {
-    if !conv.starts_with("g-") && body.text.starts_with(crate::doubleratchet::PREFIX) {
-        if store.plain_cache_get(uuid).is_none() {
-            if let Some(p) = crate::doubleratchet::decrypt_message(store, id, sender, &body.text) {
-                store.plain_cache_put(uuid, &p);
-            }
+/// 入站文本消息的格式/算法头校验（P0 安全整改）：
+/// - 拒绝旧版简易棘轮 qr1: 密文；
+/// - 群文本必须带 qe1: 版本头且能用群密钥通过 AEAD 校验；
+/// - 单聊文本必须带 qdr1: 版本头（明文一律拒绝）；
+/// 非 text 类型（file 等）不在此校验范围。
+pub(crate) fn check_incoming_shape(store: &Store, body: &crate::proto::MessageBody) -> Result<(), &'static str> {
+    let kind = if body.kind.is_empty() { "text" } else { body.kind.as_str() };
+    if kind != "text" {
+        return Ok(());
+    }
+    if body.text.starts_with("qr1:") {
+        return Err("legacy_ratchet_rejected");
+    }
+    if body.conv.starts_with("g-") {
+        let key = store.group_content_key(&body.conv);
+        if key.len() != 64 {
+            return Err("group_key_missing");
         }
+        return match crate::simplex::decrypt_group_text(&key, &body.conv, &body.text) {
+            Some(_) => Ok(()),
+            None => Err("group_decrypt_failed"),
+        };
+    }
+    if !body.text.starts_with(crate::doubleratchet::PREFIX) {
+        return Err("plaintext_rejected");
+    }
+    Ok(())
+}
+
+/// 收到单聊 Double Ratchet 密文时校验算法头、推进棘轮状态并缓存明文
+///（不能等展示时再解密：否则先发后收会导致发送方状态先被初始化成发起方，收件时解不开）。
+/// 解密失败（被篡改 / 缺密钥 / 重放错位）返回 Err，由调用方丢弃该消息并记安全告警。
+pub(crate) fn check_incoming_body(id: &Identity, store: &Store, sender: &str, uuid: &str, body: &crate::proto::MessageBody) -> Result<(), &'static str> {
+    check_incoming_shape(store, body)?;
+    let kind = if body.kind.is_empty() { "text" } else { body.kind.as_str() };
+    if kind != "text" || body.conv.starts_with("g-") {
+        return Ok(());
+    }
+    // 已解密过的重复投递（签名与幂等校验已通过）直接放行
+    if store.plain_cache_get(id, uuid).is_some() {
+        return Ok(());
+    }
+    match crate::doubleratchet::decrypt_message(store, id, sender, &body.text) {
+        Some(p) => {
+            store.plain_cache_put(id, uuid, &p);
+            Ok(())
+        }
+        None => Err("decrypt_failed"),
     }
 }
 
@@ -714,7 +756,10 @@ pub(crate) fn accept_pushed_msg(id: &Identity, store: &Store, p: &serde_json::Va
         return;
     }
     let store_conv = if !msg.body.conv.starts_with("g-") && msg.body.conv == id.peer_id() { msg.sender.clone() } else { msg.body.conv.clone() };
-    try_decrypt_dm(id, store, &msg.sender, &msg.uuid, &msg.body.conv, &msg.body);
+    if let Err(why) = check_incoming_body(id, store, &msg.sender, &msg.uuid, &msg.body) {
+        store.log("warn", why, &format!("offline uuid={} from={}", msg.uuid, msg.sender));
+        return;
+    }
     let body = serde_json::to_string(&msg.body).unwrap_or_default();
     let _ = store.merge_message(
         &msg.uuid, &store_conv, &msg.sender, &msg.sender_public, msg.seq, &msg.body.kind,
@@ -833,7 +878,11 @@ pub fn serve_session(mut session: Session, id: &Identity, store: &Store) {
                     continue;
                 }
                 let store_conv = if !msg.body.conv.starts_with("g-") && msg.body.conv == id.peer_id() { msg.sender.clone() } else { msg.body.conv.clone() };
-                try_decrypt_dm(id, store, &msg.sender, &msg.uuid, &msg.body.conv, &msg.body);
+                if let Err(why) = check_incoming_body(id, store, &msg.sender, &msg.uuid, &msg.body) {
+                    store.log("warn", why, &format!("uuid={} from={}", msg.uuid, msg.sender));
+                    let _ = session.send_value(&frame("sig_fail", json!({"uuid": msg.uuid, "reason": why})));
+                    continue;
+                }
                 let body = serde_json::to_string(&msg.body).unwrap_or_default();
                 let merged = store.merge_message(
                     &msg.uuid,
@@ -1642,7 +1691,9 @@ pub fn serve_session(mut session: Session, id: &Identity, store: &Store) {
                 let path = home.join(format!("rc_code_{code}.json"));
                 match std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str::<crate::remote::Invite>(&t).ok()) {
                     Some(inv) if !inv.expired() && inv.host_peer == id.peer_id() => {
-                        store.log("info", "rc_inv_fetch", &format!("code={code} ok"));
+                        // 安全整改：验证码一次性——取到即作废对应映射文件，后续再用同一验证码一律失败
+                        let _ = std::fs::remove_file(&path);
+                        store.log("info", "rc_inv_fetch", &format!("code={code} ok (one-time, consumed)"));
                         let _ = session.send_value(&frame("rc_inv_resp", json!({"ok": true, "invite": inv})));
                     }
                     Some(_) => {
@@ -1676,6 +1727,25 @@ pub fn serve_session(mut session: Session, id: &Identity, store: &Store) {
                     let _ = session.send_value(&frame("remote_deny", json!({"reason": "not_my_invite"})));
                     continue;
                 }
+                // 安全整改（P0）：被控端默认关闭，必须在设置里显式开启才接受远控请求
+                let accept_on = store
+                    .config_get("remote_accept_enabled")
+                    .map(|v| v == "1" || v == "true")
+                    .unwrap_or(false);
+                if !accept_on {
+                    store.log("warn", "remote_denied_disabled", &format!("invite={} from={}", invite.invite_id, peer.peer_id));
+                    let _ = session.send_value(&frame("remote_deny", json!({"reason": "remote_disabled"})));
+                    continue;
+                }
+                // 一次性邀请：每个邀请凭证只能成功建立一次会话
+                let used_key = format!("rc_used:{}", invite.invite_id);
+                if store.config_get(&used_key).is_some() {
+                    store.log("warn", "remote_invite_reused", &format!("invite={} from={}", invite.invite_id, peer.peer_id));
+                    let _ = session.send_value(&frame("remote_deny", json!({"reason": "invite_used"})));
+                    continue;
+                }
+                store.config_set(&used_key, "1").ok();
+                let _ = std::fs::remove_file(home.join(format!("{}.json", invite.invite_id)));
                 let mut rs = crate::remote::RemoteSession::from_invite(&invite, &peer.peer_id);
                 rs.state = crate::remote::SessionState::Active;
                 store.save_remote_session(&rs);

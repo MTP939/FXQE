@@ -114,7 +114,14 @@ impl Identity {
             public_key: self.public_hex(),
         };
         let json = serde_json::to_vec_pretty(&ks)?;
-        std::fs::write(dir.join("identity.keystore.json"), json)?;
+        let kp = dir.join("identity.keystore.json");
+        std::fs::write(&kp, json)?;
+        // 安全整改：私钥文件仅当前用户可读写（0600）
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&kp, std::fs::Permissions::from_mode(0o600));
+        }
         Ok(())
     }
 
