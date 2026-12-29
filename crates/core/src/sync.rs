@@ -533,7 +533,7 @@ fn sync_one(id: &Identity, store: &Store, addr: &str, verbose: bool) -> SyncOutc
     let mut offer = build_offer(store, &sess.peer.peer_id);
     let mut pages = 0usize;
     loop {
-        let _ = sess.send_value(&frame("sync_req", serde_json::to_value(&offer).unwrap()));
+        let _ = sess.send_value(&frame("sync_req", serde_json::to_value(&offer).unwrap_or(serde_json::Value::Null)));
         let mut got: Option<SyncData> = None;
         for _ in 0..8 {
             let Ok(v) = sess.recv_value(20) else { break };
@@ -555,7 +555,7 @@ fn sync_one(id: &Identity, store: &Store, addr: &str, verbose: bool) -> SyncOutc
                     if let Some(p) = frame_payload(&v) {
                         if let Ok(other) = serde_json::from_value::<SyncOffer>(p.clone()) {
                             let reply = collect(store, &other, PAGE, &id.peer_id(), &sess.peer.peer_id);
-                            let _ = sess.send_value(&frame("sync_resp", serde_json::to_value(&reply).unwrap()));
+                            let _ = sess.send_value(&frame("sync_resp", serde_json::to_value(&reply).unwrap_or(serde_json::Value::Null)));
                         }
                     }
                 }
@@ -603,7 +603,7 @@ fn sync_one(id: &Identity, store: &Store, addr: &str, verbose: bool) -> SyncOutc
             break;
         }
         first_round = false;
-        let _ = sess.send_value(&frame("sync_push", serde_json::to_value(&data).unwrap()));
+        let _ = sess.send_value(&frame("sync_push", serde_json::to_value(&data).unwrap_or(serde_json::Value::Null)));
         let mut need: Vec<String> = Vec::new();
         match sess.recv_value(20) {
             Ok(v) if frame_kind(&v) == Some("sync_ack") => {
@@ -644,7 +644,7 @@ fn sync_one(id: &Identity, store: &Store, addr: &str, verbose: bool) -> SyncOutc
             if !fix.is_empty() {
                 let n2 = fix.len();
                 let patch = SyncData { groups: vec![], messages: fix, has_more: false, recent: Vec::new() };
-                let _ = sess.send_value(&frame("sync_push", serde_json::to_value(&patch).unwrap()));
+                let _ = sess.send_value(&frame("sync_push", serde_json::to_value(&patch).unwrap_or(serde_json::Value::Null)));
                 let _ = sess.recv_value(20);
                 outcome.msgs_pushed += n2;
                 store.log("info", "sync_repair", &format!("补发 {n2} 条给 {peer_id}"));
@@ -1939,7 +1939,7 @@ pub fn serve_session(mut session: Session, id: &Identity, store: &Store) {
                 let Some(p) = frame_payload(&v) else { continue };
                 let offer: SyncOffer = serde_json::from_value(p.clone()).unwrap_or_default();
                 let data = collect(store, &offer, PAGE, &id.peer_id(), &peer.peer_id);
-                let _ = session.send_value(&frame("sync_resp", serde_json::to_value(&data).unwrap()));
+                let _ = session.send_value(&frame("sync_resp", serde_json::to_value(&data).unwrap_or(serde_json::Value::Null)));
 
             }
             Some("sync_push") => {
@@ -2003,7 +2003,7 @@ pub fn probe_public() -> Vec<easytier::ProbeResult> {
 /// 判断本机是否已有 EasyTier 运行中的端口（默认 11010）
 pub fn easytier_local_alive() -> bool {
     TcpStream::connect_timeout(
-        &"127.0.0.1:11010".parse().unwrap(),
+        &"127.0.0.1:11010".parse().unwrap_or_else(|_| std::net::SocketAddr::from(([127, 0, 0, 1], 11010))),
         std::time::Duration::from_millis(600),
     )
     .is_ok()

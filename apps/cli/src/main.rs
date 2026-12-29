@@ -891,9 +891,7 @@ fn cmd_run(args: &[String]) {
     let gui_mode = cfg!(windows)
         && !args.iter().any(|a| a == "--no-open")
         && !args.iter().any(|a| a == "--browser" || a == "--web");
-    // 每次进入 Windows 原生界面：先显示 5 秒开发者信息卡，再继续口令/主界面
-    #[cfg(windows)]
-    if gui_mode { gui_win::startup_splash(); }
+    // 启动时不再显示开发者信息卡；同一张卡只在「更多 → 帮助」里显示
     let has_keystore = home.join("identity.keystore.json").exists();
     let pw = match arg_value(args, "--password").or_else(|| std::env::var("FXQE_PASSWORD").ok()) {
         Some(p) => p,

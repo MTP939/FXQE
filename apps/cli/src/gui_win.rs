@@ -4077,7 +4077,7 @@ pub fn lan_onboarding(home: &std::path::Path, id: &fxqe_core::identity::Identity
 }
 
 // ---------------------------------------------------------------------------
-// 启动 / 帮助开发者信息卡（原生绘制，5 秒进度条；帮助弹窗多第 5 行）
+// 帮助开发者信息卡（原生绘制；启动时不再显示，帮助弹窗多第 5 行）
 // ---------------------------------------------------------------------------
 struct SplashCtx {
     hwnd: HWND,
@@ -4205,7 +4205,7 @@ unsafe fn pump_messages() {
     }
 }
 
-/// 显示开发者信息卡：startup=false 时等 5 秒进度条走完自动关闭；help=true 时多第 5 行并等点击/回车/ESC
+/// 显示开发者信息卡：仅帮助菜单调用（5 行 + 关闭按钮，等点击/回车/ESC）
 unsafe fn show_splash(startup: bool, duration_ms: u64) {
     let hinst = GetModuleHandleW(std::ptr::null());
     let cls = w("FxqeSplashWnd");
@@ -4306,13 +4306,6 @@ unsafe fn show_splash(startup: bool, duration_ms: u64) {
     for f in [b.f_role, b.f_name, b.f_mail, b.f_qq, b.f_contact, b.f_btn] {
         if !f.is_null() { DeleteObject(f as HGDIOBJ); }
     }
-}
-
-/// 每次进入 Windows 原生界面先显示 5 秒开发者信息卡（进度条走完自动进入）
-pub fn startup_splash() {
-    let ms: u64 = std::env::var("FXQE_SPLASH_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(5000);
-    if ms == 0 { return; }
-    unsafe { show_splash(true, ms); }
 }
 
 // ---------------------------------------------------------------------------
@@ -4416,7 +4409,7 @@ pub fn run_gui(ui_port: u16, peer_id: String) {
     }
 }
 // ===========================================================================================
-// 应用内全屏远控观看窗口（内置引擎，不启动任何外部 RustDesk 窗口）
+// 应用内全屏远控观看窗口（内置 RustDesk，使用 FXQE 自己的 GUI，不启动任何外部 RustDesk 窗口）
 // 联机成功后在 FXQE 自己的无边框全屏窗口里显示对方屏幕；鼠标/键盘直接作用于对方。
 // 按 Esc、点右上角「关闭」或在任务栏关闭 = 一次关闭：窗口销毁 + 自动结束远控会话。
 // 帧数据来自本机界面服务的 /api/remote/tiles（32×32 分块增量，纯 Rust 抓屏，不依赖 ffmpeg）。
@@ -4755,7 +4748,7 @@ unsafe extern "system" fn rdview_wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: L
     }
 }
 
-/// 远控菜单（应用内，不出现任何外部 RustDesk 窗口）
+/// 远控菜单（内置 RustDesk，FXQE 自己的 GUI，不出现任何外部 RustDesk 窗口）
 unsafe fn show_rd_menu(st: *mut State) {
     let menu = CreatePopupMenu();
     if menu.is_null() { return; }

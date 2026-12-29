@@ -944,9 +944,9 @@ fn sos_send_friend(store: &Store, home: &std::path::Path, id: &Identity, c: &cra
     let msg = SignedMessage::create(id, &conv, &body_text, "text", seq);
     store.plain_cache_put(id, &msg.uuid, text);
     store.insert_message_at(&msg.uuid, &conv, &msg.sender, &msg.sender_public, msg.seq, &msg.body.kind,
-        &serde_json::to_string(&msg.body).unwrap(), &msg.signature, MsgState::Pending.as_str(), Some(msg.ts), msg.hlc.as_deref()).ok();
+        &serde_json::to_string(&msg.body).unwrap_or_default(), &msg.signature, MsgState::Pending.as_str(), Some(msg.ts), msg.hlc.as_deref()).ok();
     if let Some(p) = &msg.pow { store.set_message_pow(&msg.uuid, &p.to_db()); }
-    session.send_value(&frame("msg", serde_json::to_value(&msg).unwrap())).map_err(|e| format!("发送失败：{e}"))?;
+    session.send_value(&frame("msg", serde_json::to_value(&msg).unwrap_or(serde_json::Value::Null))).map_err(|e| format!("发送失败：{e}"))?;
     // 等待 ack（最多 3 秒，不阻塞太久）
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
     let mut acked = false;
@@ -971,7 +971,7 @@ fn sos_send_group(store: &Store, id: &Identity, gid: &str, text: &str) -> Result
     let seq = store.conv_cursor(gid) + 1;
     let msg = SignedMessage::create(id, gid, &stored_text, "text", seq);
     store.insert_message_at(&msg.uuid, gid, &msg.sender, &msg.sender_public, msg.seq, &msg.body.kind,
-        &serde_json::to_string(&msg.body).unwrap(), &msg.signature, MsgState::Pending.as_str(), Some(msg.ts), msg.hlc.as_deref()).ok();
+        &serde_json::to_string(&msg.body).unwrap_or_default(), &msg.signature, MsgState::Pending.as_str(), Some(msg.ts), msg.hlc.as_deref()).ok();
     if let Some(p) = &msg.pow { store.set_message_pow(&msg.uuid, &p.to_db()); }
     store.set_state(&msg.uuid, MsgState::Delivered.as_str()).ok();
     crate::relay::enqueue_local(&msg);
@@ -1269,7 +1269,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                             &msg.sender_public,
                             msg.seq,
                             &msg.body.kind,
-                            &serde_json::to_string(&msg.body).unwrap(),
+                            &serde_json::to_string(&msg.body).unwrap_or_default(),
                             &msg.signature,
                             MsgState::Pending.as_str(),
                             Some(msg.ts),
@@ -1280,7 +1280,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                         store.set_message_pow(&msg.uuid, &p.to_db());
                     }
                     if session
-                        .send_value(&frame("msg", serde_json::to_value(&msg).unwrap()))
+                        .send_value(&frame("msg", serde_json::to_value(&msg).unwrap_or(serde_json::Value::Null)))
                         .is_err()
                     {
                         // 链路中途断了：保留为待同步，后台自动同步会在双方在线时补送
@@ -1697,7 +1697,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             store
                 .insert_message_at(
                     &msg.uuid, &gid, &msg.sender, &msg.sender_public, msg.seq, &msg.body.kind,
-                    &serde_json::to_string(&msg.body).unwrap(), &msg.signature,
+                    &serde_json::to_string(&msg.body).unwrap_or_default(), &msg.signature,
                     MsgState::Pending.as_str(), Some(msg.ts), msg.hlc.as_deref(),
                 )
                 .ok();
@@ -1779,7 +1779,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                     version,
                     ts: meta.ts,
                     mode: mode.clone(),
-                    meta_json: serde_json::to_string(&meta).unwrap(),
+                    meta_json: serde_json::to_string(&meta).unwrap_or_default(),
                     signature,
                 })
                 .ok();
@@ -3306,7 +3306,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                     });
                 let Some(addr) = addr else { continue };
                 if let Ok(mut sess) = link::dial(&addr, id) {
-                    let _ = sess.send_value(&frame("mute_order", serde_json::to_value(&order).unwrap()));
+                    let _ = sess.send_value(&frame("mute_order", serde_json::to_value(&order).unwrap_or(serde_json::Value::Null)));
                     if sess.recv_value(3).is_ok() {
                         sent += 1;
                     }

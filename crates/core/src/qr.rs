@@ -190,7 +190,7 @@ fn encode_version(data: &[u8], version: usize) -> Qr {
             best = Some((mask, cand, penalty));
         }
     }
-    let (_, modules, _) = best.unwrap();
+    let (_, modules, _) = match best { Some(b) => b, None => (0u8, vec![vec![false; size]; size], u32::MAX) };
     Qr { size, modules }
 }
 

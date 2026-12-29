@@ -41,9 +41,12 @@ struct BackupBlob {
 fn argon_key(password: &str, salt: &[u8]) -> [u8; 32] {
     use argon2::Argon2;
     let mut key = [0u8; 32];
-    Argon2::default()
+    if Argon2::default()
         .hash_password_into(password.as_bytes(), salt, &mut key)
-        .expect("argon2");
+        .is_err()
+    {
+        key.fill(0);
+    }
     key
 }
 

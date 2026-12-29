@@ -7,13 +7,20 @@
 >
 > | 平台 | 文件 | 直接下载 |
 > | --- | --- | --- |
-> | Windows 11/10 x64 + Linux x64 便携版 | `FXQE-b3.4.0-pc.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.4.0/FXQE-b3.4.0-pc.zip) |
-> | Android 8+（arm64） | `FXQE-b3.4.0-arm64.apk` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.4.0/FXQE-b3.4.0-arm64.apk) |
-> | 全套（说明 + APK + PC 包 + 源码包） | `FXQE-b3.4.0-all.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.4.0/FXQE-b3.4.0-all.zip) |
-> | 纯净源码包 | `FXQE-b3.4.0-src.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.4.0/FXQE-b3.4.0-src.zip) |
+> | Windows 11/10 x64 + Linux x64 便携版 | `FXQE-b3.5.0-pc.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-pc.zip) |
+> | Android 8+（arm64） | `FXQE-b3.5.0-arm64.apk` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-arm64.apk) |
+> | 全套（说明 + APK + PC 包 + 源码包） | `FXQE-b3.5.0-all.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-all.zip) |
+> | 纯净源码包 | `FXQE-b3.5.0-src.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-src.zip) |
 
 
-## b3.4.0（Beta）本机接口与存储加固（已落地）
+## b3.5.0（Beta）本轮改动
+
+- 启动时默认开启 EasyTier 虚拟局域网（首次自动生成配置并用本机私钥加密保存，设置里可关闭，`--no-public` 可禁用），便于公网加好友。
+- 启动时的 5 秒开发者信息卡已删除（网页/Windows/Android），「更多 → 帮助」中的开发者信息卡保留。
+- 远控保留并统一称为「内置 RustDesk（FXQE 自己的 GUI）」：RustDesk 1.5.5 移植代码与随包官方内核能力未删除，界面完全在 FXQE 自己的 GUI 内，不启动外部 RustDesk 窗口。
+- `ml-dsa` 从 0.0.4 升级到 0.1.3（seed 生成，兼容旧版 4896 字节 expanded 私钥与原有本机封装）；核心库非测试路径的部分 `unwrap/expect` 改为安全兜底。
+
+## b3.5.0（Beta）本机接口与存储加固（延续 b3.4.0，已落地）
 
 - **本机 HTTP 接口鉴权**：每次启动生成一次性随机 `api_token`（写入 `<数据目录>/api_token`，Unix 0600，并注入页面）。所有非 GET 的 `/api/*` 必须携带 `X-FXQE-Token`，否则返回 401。带 `Origin` 的请求只允许同源 `http://127.0.0.1:<端口>` / `http://localhost:<端口>` / `http://[::1]:<端口>`，`Sec-Fetch-Site: cross-site` 直接 403（防 CSRF / DNS 重绑定）。远控、删除好友/文件/动态、踢人、修改设置等敏感操作还要求 `X-FXQE-Confirm: 1`（网页端先弹二次确认框）。
 - **无明文降级 / 严格解密**：单聊文本必须为 `qdr1:` 且通过 Double Ratchet AEAD；群文本必须为 `qe1:` 且通过群密钥 AEAD（AAD 绑定群 ID）；明文、旧版 `qr1:`、篡改密文一律丢弃并写入 `security.log`。加密失败直接报错终止发送。
@@ -26,10 +33,10 @@
 - 内存中满足会话内前向保密：消息密钥随用随弃，后续链密钥推不出历史消息密钥。
 - 但棘轮状态为支持离线/乱序消息需要持久化，当前以本机私钥加密存于 `fxqe.db`。如果攻击者同时掌握数据库文件与启动口令（或已解锁进程内存），就能恢复棘轮状态并解密后续消息；这是持久化会话模型的固有权衡，不等于 Signal「重启即丢链密钥」模型。
 
-## 已知未完成项（b3.4.0）
+## 已知未完成项（b3.5.0）
 
-- `ml-dsa` 仍为 `0.0.4`（离线构建环境无更新版本，未能升级/替换）；该依赖较早且未经审计，用于签名验签，后续优先处理。
-- 存量 `unwrap/expect` 未全量清理；核心库与 UI/远控解耦、虚拟局域网插件化尚未实施。
+- 存量 `unwrap/expect` 未全量清理（核心库非测试路径已收敛，剩余主要在旧 CLI 与测试辅助路径）。
+- 核心库与 UI/远控彻底解耦尚未实施；虚拟局域网按用户要求启动默认开启（保留设置开关与 `--no-public`），不再作为默认关闭的插件。
 - 未经第三方安全审计（见下）。
 
 ## 报告安全问题
@@ -41,7 +48,7 @@
 - 身份：X448 密钥交换 + ML-DSA-87 签名；启动口令经 Argon2 派生后加密本机私钥。
 - 单聊：完整版 Double Ratchet（前向保密 + 后向恢复）；群聊：群密钥分发。
 - 传输：FXQE 自己的加密帧（`crates/core` 的 `proto` / `link` / `sync` / `doubleratchet`），不依赖 TLS 证书体系；旧 `ratchet` 简易棘轮已下线删除。
-- 远控：复用 FXQE 已加密会话，被控端默认关闭；权限分「仅观看 / 可控制 / 一次性授权」，邀请码一次性，默认仅观看。内置抓屏与键鼠注入参考并移植自 RustDesk 1.5.5（AGPL-3.0，原样源码见 `third_party/rustdesk-1.5.5/`），属于集成/复用而非自研；也可按设置调用官方 RustDesk 内核。
+- 远控：复用 FXQE 已加密会话，被控端默认关闭；权限分「仅观看 / 可控制 / 一次性授权」，邀请码一次性，默认仅观看。内置 RustDesk（FXQE 自己的 GUI）：抓屏与键鼠注入参考并移植自 RustDesk 1.5.5（AGPL-3.0，原样源码见 `third_party/rustdesk-1.5.5/`），属于集成/复用而非自研；也可按设置调用官方 RustDesk 内核，但界面始终使用 FXQE 自己的 GUI。
 - 虚拟局域网：集成外部 EasyTier 可执行文件（不是 FXQE 自研组网）；每台电脑有自己的 EasyTier 网络，加好友时交换配置并用对方/本机私钥加密保存；默认关闭 UPnP、不做端口转发。
 
 > **未经第三方安全审计。** 自研密码协议与实现可能存在未知缺陷，请把它当开源实验项目使用；涉及高敏感场景请先自行审计或等待社区审计结果。不要在公网直接暴露本机界面端口（默认只监听 `127.0.0.1:8737`）。

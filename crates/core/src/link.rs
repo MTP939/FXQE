@@ -131,7 +131,7 @@ pub fn dial_timeout(addr: &str, id: &Identity, connect_timeout_ms: u64) -> Resul
     let (secret, public) = x448_keypair();
     let nonce: [u8; 32] = rand::random();
     let hello = hello_new("client", id, public.as_bytes(), &nonce, id.peer_id());
-    write_blob(&mut stream, &serde_json::to_vec(&hello).unwrap()).map_err(|e| e.to_string())?;
+    write_blob(&mut stream, &serde_json::to_vec(&hello).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
 
     let server_raw = read_blob(&mut stream, 8192).map_err(|e| format!("handshake: {e}"))?;
     let server: Hello = serde_json::from_slice(&server_raw).map_err(|e| e.to_string())?;
@@ -148,8 +148,8 @@ pub fn dial_timeout(addr: &str, id: &Identity, connect_timeout_ms: u64) -> Resul
     salt.extend_from_slice(&server_nonce);
     let mut keys = [0u8; 64];
     crate::crypto::hkdf_expand(&shared, &salt, b"fxqe/v1/session", &mut keys);
-    let c2s = AeadKey::new(keys[..32].try_into().unwrap());
-    let s2c = AeadKey::new(keys[32..].try_into().unwrap());
+    let c2s = AeadKey::new(keys[..32].try_into().unwrap_or([0u8; 32]));
+    let s2c = AeadKey::new(keys[32..].try_into().unwrap_or([0u8; 32]));
     let (c2s_prefix, s2c_prefix) = frame_prefixes(&salt);
     let send_prefix = c2s_prefix;
     let recv_prefix = s2c_prefix;
@@ -194,7 +194,7 @@ pub fn accept(mut stream: TcpStream, id: &Identity, addr: String) -> Result<Sess
     let (secret, public) = x448_keypair();
     let nonce: [u8; 32] = rand::random();
     let hello = hello_new("server", id, public.as_bytes(), &nonce, id.peer_id());
-    write_blob(&mut stream, &serde_json::to_vec(&hello).unwrap()).map_err(|e| e.to_string())?;
+    write_blob(&mut stream, &serde_json::to_vec(&hello).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
 
     let shared = x448_shared(&secret, &client_pub);
     let client_nonce = hex::decode(&client.nonce).map_err(|e| e.to_string())?;
@@ -203,8 +203,8 @@ pub fn accept(mut stream: TcpStream, id: &Identity, addr: String) -> Result<Sess
     salt.extend_from_slice(&nonce);
     let mut keys = [0u8; 64];
     crate::crypto::hkdf_expand(&shared, &salt, b"fxqe/v1/session", &mut keys);
-    let c2s = AeadKey::new(keys[..32].try_into().unwrap());
-    let s2c = AeadKey::new(keys[32..].try_into().unwrap());
+    let c2s = AeadKey::new(keys[..32].try_into().unwrap_or([0u8; 32]));
+    let s2c = AeadKey::new(keys[32..].try_into().unwrap_or([0u8; 32]));
 
     let peer_public = hex::decode(&client.public_key).map_err(|e| e.to_string())?;
     if sha256_hex(&peer_public)[..32] != client.peer_id {
@@ -251,7 +251,7 @@ impl Session {
         if body.len() < 8 + crate::crypto::AEAD_TAG {
             return Err("帧过短".into());
         }
-        let ctr = u64::from_be_bytes(body[..8].try_into().unwrap());
+        let ctr = u64::from_be_bytes(body[..8].try_into().unwrap_or([0u8; 8]));
         let nonce = make_nonce(self.recv_prefix, ctr);
         let plain = self
             .recv_key

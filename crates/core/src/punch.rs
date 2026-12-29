@@ -30,16 +30,16 @@ pub fn serve_rendezvous(bind: &str) -> std::io::Result<()> {
         let t = parse(&msg);
         match t.first().copied() {
             Some("REG") if t.len() >= 2 => {
-                table.lock().unwrap().insert(t[1].to_string(), from);
+                table.lock().unwrap_or_else(|e| e.into_inner()).insert(t[1].to_string(), from);
                 let _ = sock.send_to(format!("OK {from}\n").as_bytes(), from);
             }
             Some("PUB") if t.len() >= 3 => {
                 // 发布「peer_id → 我的 fxqe TCP 地址」，实现按公钥/peer_id 拨号
-                addrs.lock().unwrap().insert(t[1].to_string(), t[2].to_string());
+                addrs.lock().unwrap_or_else(|e| e.into_inner()).insert(t[1].to_string(), t[2].to_string());
                 let _ = sock.send_to(b"OK\n", from);
             }
             Some("LOOKUP") if t.len() >= 2 => {
-                let rec = addrs.lock().unwrap().get(t[1]).cloned();
+                let rec = addrs.lock().unwrap_or_else(|e| e.into_inner()).get(t[1]).cloned();
                 match rec {
                     Some(a) => { let _ = sock.send_to(format!("ADDR {a}\n").as_bytes(), from); }
                     None => { let _ = sock.send_to(b"NOPE\n", from); }
@@ -49,7 +49,7 @@ pub fn serve_rendezvous(bind: &str) -> std::io::Result<()> {
                 let target = t[1];
                 let nonce = t[2];
                 let me = t.get(3).copied().unwrap_or("anon");
-                let addr = table.lock().unwrap().get(target).copied();
+                let addr = table.lock().unwrap_or_else(|e| e.into_inner()).get(target).copied();
                 match addr {
                     Some(ta) => {
                         let _ = sock.send_to(format!("PING {me} {from} {nonce}\n").as_bytes(), ta);

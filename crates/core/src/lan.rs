@@ -242,7 +242,7 @@ pub fn enabled(store: &Store) -> bool {
     match store.config_get(KEY_ENABLED).as_deref() {
         Some("1") => true,
         Some("0") => false,
-        _ => store.config_get("public_mesh").map(|v| v == "1").unwrap_or(false),
+        _ => true,
     }
 }
 

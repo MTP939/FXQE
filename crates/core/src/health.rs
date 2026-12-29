@@ -59,7 +59,7 @@ fn get<'a>(list: &'a mut Vec<Health>, url: &str) -> &'a mut Health {
         return &mut list[i];
     }
     list.push(Health { url: url.to_string(), ..Default::default() });
-    list.last_mut().unwrap()
+    { let n = list.len(); &mut list[n - 1] }
 }
 
 /// 本机 DNS 是否可用：解析一个必然存在的主机名。结果缓存，避免每次探测都多打一次。

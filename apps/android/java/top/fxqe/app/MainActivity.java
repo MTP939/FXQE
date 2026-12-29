@@ -193,8 +193,8 @@ public class MainActivity extends Activity {
         // 旧版本曾把密码明文存在 SharedPreferences；现在一律不保存密码，每次都问
         if (sp.contains("pwd")) sp.edit().remove("pwd").apply();
         boolean hasIdentity = new File(dataDir(), "identity.keystore.json").exists();
-        // 每次进入先显示 5 秒开发者信息卡，再进入密码/主界面（网页版由 ?nosplash=1 跳过重复显示）
-        showDeveloperCard(false, () -> askPassword(hasIdentity));
+        // 启动时不再显示开发者信息卡；同一张卡只在「更多 → 帮助」里显示
+        askPassword(hasIdentity);
     }
 
     private static String md5less(String s) { return s; }
@@ -375,7 +375,7 @@ public class MainActivity extends Activity {
     // 本机 HTTP 客户端
     // ------------------------------------------------------------------
     private String apiTokenCache = null;
-    /** 读取界面服务写入 <home>/api_token 的一次性访问令牌（b3.4.0 本机接口鉴权） */
+    /** 读取界面服务写入 <home>/api_token 的一次性访问令牌（b3.5.0 本机接口鉴权） */
     private String apiToken() {
         if (apiTokenCache != null && !apiTokenCache.isEmpty()) return apiTokenCache;
         try {
@@ -2563,7 +2563,7 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * 开发者信息卡：启动时显示 5 秒（4 行 + 进度条）后自动关闭；
+     * 开发者信息卡：仅从「更多 → 帮助」打开（5 行 + 关闭按钮）；
      * 帮助时显示同一张卡并多第 5 行「有问题请联系我 QQ」，点「关闭」后继续原流程。
      */
     private void showDeveloperCard(final boolean help, final Runnable onDone) {

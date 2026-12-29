@@ -3,8 +3,8 @@
 use argon2::Argon2;
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
-use ml_dsa::signature::{Signer, Verifier};
-use ml_dsa::{EncodedSignature, EncodedSigningKey, EncodedVerifyingKey, KeyGen, MlDsa87, Signature, SigningKey, VerifyingKey};
+use ml_dsa::signature::{Keypair, Signer, Verifier};
+use ml_dsa::{EncodedSignature, EncodedVerifyingKey, ExpandedSigningKey, ExpandedSigningKeyBytes, MlDsa87, Seed, Signature, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
 
@@ -13,18 +13,25 @@ use crate::crypto::{canonical, sha256_hex, AeadKey};
 pub type Vk = VerifyingKey<MlDsa87>;
 
 #[derive(Clone)]
+enum SignKey {
+    Seeded(SigningKey<MlDsa87>),
+    /// 兼容 b3.4.0 及更早版本落盘的 expanded 私钥格式（无 seed）
+    Expanded(ExpandedSigningKey<MlDsa87>),
+}
+
+#[derive(Clone)]
 pub struct Identity {
-    signing: SigningKey<MlDsa87>,
+    signing: SignKey,
     verify_key: Vec<u8>,
 }
 
 impl Identity {
     pub fn generate() -> Self {
-        let mut rng = rand::rngs::OsRng;
-        let kp = MlDsa87::key_gen(&mut rng);
-        let signing = kp.signing_key().clone();
-        let verify_key = kp.verifying_key().encode().to_vec();
-        Self { signing, verify_key }
+        let seed_bytes: [u8; 32] = rand::random();
+        let seed = Seed::from(seed_bytes);
+        let signing = SigningKey::<MlDsa87>::from_seed(&seed);
+        let verify_key = signing.verifying_key().encode().to_vec();
+        Self { signing: SignKey::Seeded(signing), verify_key }
     }
 
     /// 公钥字节（ML-DSA-87 固定 2592 字节）
@@ -42,20 +49,41 @@ impl Identity {
     }
 
     pub fn sign(&self, message: &[u8]) -> Vec<u8> {
-        self.signing.sign(message).encode().to_vec()
+        match &self.signing {
+            SignKey::Seeded(k) => k.sign(message).encode().to_vec(),
+            SignKey::Expanded(k) => k.sign(message).encode().to_vec(),
+        }
     }
 
     pub fn sign_canonical<T: Serialize>(&self, value: &T) -> String {
         hex::encode(self.sign(&canonical(value)))
     }
 
+    /// 始终导出 FIPS 204 expanded 私钥字节（4896 字节），与旧版本 self_seal 派生密钥保持兼容
+    #[allow(deprecated)]
     pub fn secret_bytes(&self) -> Vec<u8> {
-        self.signing.encode().to_vec()
+        match &self.signing {
+            SignKey::Seeded(k) => k.expanded_key().to_expanded().to_vec(),
+            SignKey::Expanded(k) => k.to_expanded().to_vec(),
+        }
     }
 
     pub fn from_secret_bytes(bytes: &[u8], verify_key: Vec<u8>) -> Option<Self> {
-        let enc = EncodedSigningKey::<MlDsa87>::try_from(bytes).ok()?;
-        Some(Self { signing: SigningKey::decode(&enc), verify_key })
+        if bytes.len() == 32 {
+            let seed = Seed::try_from(bytes).ok()?;
+            let signing = SigningKey::<MlDsa87>::from_seed(&seed);
+            if signing.verifying_key().encode().as_slice() != verify_key.as_slice() {
+                return None;
+            }
+            return Some(Self { signing: SignKey::Seeded(signing), verify_key });
+        }
+        let enc = ExpandedSigningKeyBytes::<MlDsa87>::try_from(bytes).ok()?;
+        #[allow(deprecated)]
+        let signing = ExpandedSigningKey::<MlDsa87>::from_expanded(&enc);
+        if signing.verifying_key().encode().as_slice() != verify_key.as_slice() {
+            return None;
+        }
+        Some(Self { signing: SignKey::Expanded(signing), verify_key })
     }
 
     /// 用「自己的私钥」派生出的对称密钥把一段本地数据封起来（本地落盘用）
