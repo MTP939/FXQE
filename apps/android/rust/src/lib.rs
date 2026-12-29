@@ -391,7 +391,7 @@ pub extern "system" fn Java_top_fxqe_app_MainActivity_nativeVersion(
     mut env: JNIEnv,
     _class: JClass,
 ) -> jni::sys::jstring {
-    env.new_string("FXQE b3.5.2 Beta Android")
+    env.new_string("FXQE b3.6.0 Beta Android")
         .map(|s| s.into_raw())
         .unwrap_or(std::ptr::null_mut())
 }

@@ -363,6 +363,97 @@
   .new-msg-btn.on{display:block}
   #btnMatrix .badge{margin-left:5px;padding:0 5px;font-size:10px;min-width:16px;display:inline-block;vertical-align:middle}
 
+
+  /* ===== b3.6 GUI 视觉优化：统一线性图标、清爽顶栏、精致气泡与欢迎页 ===== */
+  :root{
+    --bg:#f1f4f9; --panel:#fff; --side:#fafbfe; --rail:#f3f6fc; --line:#e5eaf2; --text:#141b29; --sub:#6c7a90;
+    --brand:#2563eb; --brand2:#3b82f6; --brand-soft:#e8f1ff; --ok:#16a36a; --bad:#ef4444; --ring:0 0 0 3px rgba(37,99,235,.14);
+    --shadow:0 20px 55px rgba(20,40,90,.14);
+  }
+  body{background:radial-gradient(circle at 8% -10%,#dbeafe 0,transparent 34%),radial-gradient(circle at 100% 0%,#ede9fe 0,transparent 30%),var(--bg)}
+  .topbar{height:58px;padding:0 16px;gap:10px;background:rgba(255,255,255,.86);border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(20,40,90,.03)}
+  .brand{min-width:auto;gap:9px}
+  .logo{width:34px;height:34px;border-radius:11px;font-size:10.5px;letter-spacing:0;background:linear-gradient(135deg,#2563eb,#4f7dfb 55%,#22b8f0);box-shadow:0 5px 14px rgba(37,99,235,.28)}
+  .brand b{font-size:17px;letter-spacing:.1px}
+  .brand .ver{font-size:10.5px;padding:2px 7px;border-radius:999px;background:#edf3ff;color:#4c6da8}
+  .top-actions{flex:1;min-width:0;gap:2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+  .top-actions::-webkit-scrollbar{display:none}
+  .top-actions .btn{padding:7px 10px;font-size:12.5px;border-radius:9px;background:transparent;color:#526078;border:1px solid transparent;box-shadow:none;white-space:nowrap}
+  .top-actions .btn:hover{background:#eef4ff;color:var(--brand);transform:none;border-color:#dbe8ff}
+  .top-actions .btn.ghost{background:transparent;border-color:transparent}
+  .top-actions .btn.primary{padding:7px 14px;background:linear-gradient(135deg,#2563eb,#3b82f6);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.25);border:none}
+  .top-actions .btn.primary:hover{filter:brightness(1.06);color:#fff}
+  .top-actions .btn.sos{padding:7px 11px;background:linear-gradient(135deg,#ff5a5f,#e53935);color:#fff;box-shadow:0 4px 12px rgba(229,57,53,.22);border:none}
+  .top-actions .btn.sos:hover{color:#fff;filter:brightness(1.05)}
+  .sos-btn{animation:none}
+  .me{margin-left:0;flex:none}
+  .badge-net{padding:3px 9px;border-radius:999px;background:#f1f5fb;font-size:11px;border:1px solid var(--line)}
+  .badge-net.on{background:#e8f8f0;border-color:#bfe9d4;color:#12805a}
+  .rail{width:74px;padding:12px 0 10px;gap:2px;background:linear-gradient(180deg,#f4f7fd,#f7f9fe);border-right:1px solid var(--line)}
+  .rail-avatar{width:42px;height:42px;border-radius:13px;margin-bottom:8px;font-size:16px;background:linear-gradient(135deg,#4f8cff,#2563eb);box-shadow:0 5px 14px rgba(37,99,235,.26)}
+  .rail-btn{width:56px;height:54px;padding:0;gap:3px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#64748b;font-size:0;transition:background .16s,color .16s}
+  .rail-btn svg{width:21px;height:21px;display:block}
+  .rail-btn span{font-size:10px;line-height:1;color:currentColor;opacity:.86}
+  .rail-btn:hover{background:#eaf2ff;color:#2563eb;transform:none;box-shadow:none}
+  .rail-btn.on{background:#e4efff;color:#2563eb;box-shadow:inset 0 0 0 1px #cfe1ff}
+  .rail-btn.on span{opacity:1;font-weight:600}
+  .side{width:312px;background:rgba(251,252,255,.92)}
+  .side-head{padding:14px 14px 10px;gap:10px}
+  .side-head b{font-size:15.5px;letter-spacing:.2px}
+  .search input{padding:9px 13px;border-radius:11px;background:#eef2f8;font-size:12.5px}
+  .item{padding:11px 12px;margin:2px 8px;border-radius:12px}
+  .item.on{background:linear-gradient(90deg,#e1edff,#f2f7ff);box-shadow:inset 3px 0 0 #2563eb}
+  .avatar{border-radius:12px}
+  .me-card{padding:11px 14px;background:rgba(255,255,255,.86)}
+  .chat{background:radial-gradient(circle at 90% 0%,rgba(59,130,246,.09),transparent 38%),radial-gradient(circle at 5% 100%,rgba(124,58,237,.06),transparent 38%),linear-gradient(180deg,#f6f9fe,#eff4fb)}
+  .chat-head{height:62px;padding:0 18px;background:rgba(255,255,255,.88);border-bottom:1px solid var(--line);box-shadow:none}
+  .chat-head .title{font-size:15.5px}
+  .chat-actions .btn{padding:5px 10px;font-size:12px;border-radius:9px;background:#f2f6fc;border-color:transparent;color:#4d5d76}
+  .chat-actions .btn:hover{background:#e6f0ff;color:#2563eb}
+  .chat-body{padding:20px 22px 10px}
+  .day-sep span{background:rgba(226,234,246,.9);color:#7b8aa1;padding:3px 11px;border-radius:999px}
+  .msg{margin-bottom:15px}
+  .msg .bubble{padding:10px 14px;border-radius:4px 16px 16px 16px;border-color:#e6ecf5;box-shadow:0 3px 12px rgba(20,45,90,.06);font-size:14px}
+  .msg.mine .bubble{background:linear-gradient(135deg,#3b82f6,#2563eb);border-color:transparent;border-radius:16px 4px 16px 16px;box-shadow:0 6px 16px rgba(37,99,235,.22)}
+  .msg .avatar{width:36px;height:36px;border-radius:11px}
+  .empty{color:#7b8aa1}
+  .empty-hero{width:min(520px,86%);margin:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;padding:26px 30px;border-radius:22px;background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.9);box-shadow:0 18px 50px rgba(20,45,95,.08);backdrop-filter:blur(8px)}
+  .empty-logo{width:56px;height:56px;border-radius:17px;background:linear-gradient(135deg,#2563eb,#4f7dfb 55%,#22b8f0);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;letter-spacing:.5px;box-shadow:0 8px 20px rgba(37,99,235,.28)}
+  .empty-title{font-size:19px;font-weight:700;color:#1b2638;margin-top:4px}
+  .empty-sub{font-size:12.5px;color:#7b8aa1;line-height:1.6}
+  .empty-tips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+  .empty-tips span{font-size:11px;color:#667896;background:#eef4ff;border:1px solid #dce8ff;border-radius:999px;padding:3px 10px}
+  .composer{padding:8px 14px 12px;background:rgba(255,255,255,.92);box-shadow:0 -2px 16px rgba(30,60,110,.04)}
+  .composer-tools{gap:5px}
+  .tool-btn{padding:5px 9px;border-radius:8px;background:#f2f6fc;color:#51617a;font-size:12px}
+  .tool-btn:hover{background:#e6f0ff;color:#2563eb;transform:none}
+  .composer textarea{border-radius:14px;background:#f6f9fe;border-color:#e3eaf4;min-height:50px}
+  .send-btn{border-radius:13px;padding:10px 22px}
+  .modal{border-radius:20px}
+  html[data-theme="dark"]{--bg:#0f141c;--panel:#171e29;--side:#141a23;--rail:#111821;--line:#263042;--text:#e8eef7;--sub:#8c99ad;--brand:#4b9bff;--brand2:#63adff;--brand-soft:#1a2d46;--ring:0 0 0 3px rgba(75,155,255,.18)}
+  html[data-theme="dark"] body{background:radial-gradient(circle at 10% 0%,#172840 0,transparent 36%),#0f141c}
+  html[data-theme="dark"] .topbar{background:rgba(20,26,36,.9);border-color:var(--line)}
+  html[data-theme="dark"] .brand .ver{background:#1d2838;color:#9fb9da}
+  html[data-theme="dark"] .top-actions .btn{color:#a8b6ca}
+  html[data-theme="dark"] .top-actions .btn:hover{background:#1d2b3f;color:#71b4ff;border-color:#2b405e}
+  html[data-theme="dark"] .rail{background:#111821;border-color:var(--line)}
+  html[data-theme="dark"] .rail-btn{color:#8b9bb1}
+  html[data-theme="dark"] .rail-btn:hover{background:#1a2637;color:#6fb5ff}
+  html[data-theme="dark"] .rail-btn.on{background:#1b2e47;color:#6fb5ff;box-shadow:inset 0 0 0 1px #2b4a70}
+  html[data-theme="dark"] .side{background:rgba(20,26,35,.94)}
+  html[data-theme="dark"] .search input{background:#1b2432}
+  html[data-theme="dark"] .item:hover{background:#1a2433}
+  html[data-theme="dark"] .item.on{background:linear-gradient(90deg,#1a314e,#19283b)}
+  html[data-theme="dark"] .chat{background:radial-gradient(circle at 90% 0%,rgba(59,130,246,.14),transparent 38%),linear-gradient(180deg,#111821,#0e131a)}
+  html[data-theme="dark"] .chat-head{background:rgba(23,30,41,.9);border-color:var(--line)}
+  html[data-theme="dark"] .chat-actions .btn{background:#1e2a3a;color:#b4c2d6}
+  html[data-theme="dark"] .empty-hero{background:rgba(23,30,41,.72);border-color:#263246}
+  html[data-theme="dark"] .empty-title{color:#e8eef7}
+  html[data-theme="dark"] .empty-tips span{background:#1c2b40;border-color:#2b405c;color:#a7bbd6}
+  html[data-theme="dark"] .tool-btn{background:#1d2838;color:#b5c3d6}
+  html[data-theme="dark"] .composer{background:rgba(22,29,40,.94)}
+  html[data-theme="dark"] .day-sep span{background:#202b3b;color:#93a3b9}
+
   /* 启动/帮助 开发者信息卡 */
   .splash-mask{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 28% 18%,#e2f4ff 0,#f5faff 42%,#e6f1ff 100%);transition:opacity .38s ease,visibility .38s ease;visibility:visible;opacity:1}
   .splash-mask.hide{opacity:0;visibility:hidden;pointer-events:none}
@@ -415,18 +506,18 @@
 </div>
 <div class="app" id="app">
   <div class="topbar">
-    <div class="brand"><div class="logo">FXQE</div><b>FXQE</b><span class="ver">QQ 风格 · Beta b3.5.2</span></div>
+    <div class="brand"><div class="logo">FXQE</div><b>FXQE</b><span class="ver">QQ 风格 · Beta b3.6.0</span></div>
     <div class="top-actions">
       <button class="btn primary" onclick="openAddFriend()">＋ 加好友</button>
-      <button class="btn ghost" onclick="openSearch()" title="搜索聊天记录 / 好友 / 群">🔍 搜索</button>
+      <button class="btn ghost" onclick="openSearch()" title="搜索聊天记录 / 好友 / 群">搜索</button>
       <button class="btn ghost" onclick="openJoinGroup()">＋ 加群 / 建群</button>
-      <button class="btn ghost" onclick="openGamePanel()" title="和好友一起玩游戏：虚拟局域网联机、发现好友开服">🎮 一起玩</button>
+      <button class="btn ghost" onclick="openGamePanel()" title="和好友一起玩游戏：虚拟局域网联机、发现好友开服">一起玩</button>
       <button class="btn ghost opt-hide" onclick="openMe()">我的二维码</button>
-      <button class="btn sos sos-btn" onclick="openSos()" title="SOS 位置播报">🆘 SOS</button>
-      <button class="btn ghost" onclick="openMiniApps()" title="小程序中心与开发接口">🧩 小程序</button>
-      <button class="btn ghost" onclick="openCalendar()" title="本地日历 / 日程">📅 日程</button>
-      <button class="btn ghost" id="btnMatrix" onclick="openMatrix()" title="Matrix 联邦互联">🌐 Matrix<span id="mxBadge" class="badge" style="display:none">0</span></button>
-      <button class="btn ghost opt-hide" onclick="openSettings()">⚙ 设置 / 虚拟局域网</button>
+      <button class="btn sos sos-btn" onclick="openSos()" title="SOS 位置播报">SOS 求助</button>
+      <button class="btn ghost" onclick="openMiniApps()" title="小程序中心与开发接口">小程序</button>
+      <button class="btn ghost" onclick="openCalendar()" title="本地日历 / 日程">日程</button>
+      <button class="btn ghost" id="btnMatrix" onclick="openMatrix()" title="Matrix 联邦互联">Matrix<span id="mxBadge" class="badge" style="display:none">0</span></button>
+      <button class="btn ghost opt-hide" onclick="openSettings()">设置 / 虚拟局域网</button>
       <button class="btn ghost opt-hide" onclick="showHelpSplash()" title="帮助与联系方式">帮助</button>
     </div>
     <div class="me"><span id="topNet" class="badge-net">未连接</span></div>
@@ -435,16 +526,16 @@
   <div class="main">
     <div class="rail">
       <div class="rail-avatar" id="railAvatar" onclick="openMe()" title="我的二维码">我<span class="dot on"></span></div>
-      <button class="rail-btn on" id="rChats" onclick="switchTab('chats')" title="消息">💬<span>消息</span></button>
-      <button class="rail-btn" id="rFriends" onclick="switchTab('friends')" title="联系人">👥<span>联系人</span></button>
-      <button class="rail-btn" id="rGroups" onclick="switchTab('groups')" title="群聊">🏠<span>群聊</span></button>
-      <button class="rail-btn" id="rNear" onclick="switchTab('near')" title="附近">📡<span>附近</span></button>
-      <button class="rail-btn" id="rNodes" onclick="switchTab('nodes')" title="节点">🌐<span>节点</span></button>
-      <button class="rail-btn" id="rFiles" onclick="switchTab('files')" title="文件">📁<span>文件</span></button>
-      <button class="rail-btn" id="rShare" onclick="switchTab('share')" title="共享">🗂<span>共享</span></button>
-      <button class="rail-btn" id="rMoments" onclick="openMoments()" title="朋友圈">🌤<span>朋友圈</span></button>
+      <button class="rail-btn on" id="rChats" onclick="switchTab('chats')" title="消息"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H5l-2 2v-4.2A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 11h8M8 14.5h5"/></svg><span>消息</span></button>
+      <button class="rail-btn" id="rFriends" onclick="switchTab('friends')" title="联系人"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 5.5a3 3 0 0 1 0 5.8M17 20a5 5 0 0 0-1.8-3.8"/></svg><span>联系人</span></button>
+      <button class="rail-btn" id="rGroups" onclick="switchTab('groups')" title="群聊"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9h5v-5h2v5h5v-9"/></svg><span>群聊</span></button>
+      <button class="rail-btn" id="rNear" onclick="switchTab('near')" title="附近"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4"/><path d="M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg><span>附近</span></button>
+      <button class="rail-btn" id="rNodes" onclick="switchTab('nodes')" title="节点"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>节点</span></button>
+      <button class="rail-btn" id="rFiles" onclick="switchTab('files')" title="文件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg><span>文件</span></button>
+      <button class="rail-btn" id="rShare" onclick="switchTab('share')" title="共享"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M9 10v9"/></svg><span>共享</span></button>
+      <button class="rail-btn" id="rMoments" onclick="openMoments()" title="朋友圈"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4.5 17 4.5-4 3.5 3 2.5-2 4.5 4"/></svg><span>朋友圈</span></button>
       <div style="flex:1"></div>
-      <button class="rail-btn" id="btnTheme" onclick="toggleTheme()" title="深浅色切换">🌙</button>
+      <button class="rail-btn" id="btnTheme" onclick="toggleTheme()" title="深浅色切换"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><span style="display:none"></span></button>
     </div>
     <div class="side">
       <div class="side-head">
@@ -474,30 +565,30 @@
           <button class="btn ghost" onclick="doSync()">同步</button>
         </div>
       </div>
-<div class="chat-body" id="chatBody"><div class="empty">选左边一个人或群开始聊</div></div>
+<div class="chat-body" id="chatBody"><div class="empty empty-hero"><div class="empty-logo">FX</div><div class="empty-title">开始聊天</div><div class="empty-sub">从左侧选择好友或群聊，消息端到端加密</div><div class="empty-tips"><span>Enter 发送</span><span>Shift+Enter 换行</span><span>可拖入文件 / 粘贴截图</span></div></div></div>
       <button id="newMsgBtn" class="new-msg-btn" onclick="jumpToLatest()">↓ 有新消息</button>
       <div class="composer">
         <div id="threadBar" class="thread-bar"></div>
         <div class="composer-tools">
-          <button class="tool-btn" onclick="toggleEmoji()">😀 表情</button>
-          <button class="tool-btn" onclick="pickMedia('image')">🖼 图片</button>
-          <button class="tool-btn" onclick="pickMedia('video')">🎬 视频</button>
-          <button class="tool-btn" onclick="pickMedia('file')">📎 文件</button>
+          <button class="tool-btn" onclick="toggleEmoji()">表情</button>
+          <button class="tool-btn" onclick="pickMedia('image')">图片</button>
+          <button class="tool-btn" onclick="pickMedia('video')">视频</button>
+          <button class="tool-btn" onclick="pickMedia('file')">文件</button>
           <select id="fontSel" class="tool-btn" style="width:auto;padding:4px 6px;max-width:170px" onchange="setMsgFont(this.value)" title="消息字体：你选哪种，发出去的消息对方也按同款字体显示">
-            <option value="">🔤 字体：默认</option>
+            <option value="">字体：默认</option>
           </select>
-          <button class="tool-btn" onclick="callMedia('audio')">🎙 语音</button>
-          <button class="tool-btn" onclick="callMedia('video')">📹 视频</button>
-          <button class="tool-btn" onclick="callMedia('screen')">🖥 看屏</button>
-          <button class="tool-btn" onclick="callMedia('camera')" title="查看对方摄像头（全屏，需 ffmpeg/ffplay）">📷 摄像头</button>
+          <button class="tool-btn" onclick="callMedia('audio')">语音</button>
+          <button class="tool-btn" onclick="callMedia('video')">视频</button>
+          <button class="tool-btn" onclick="callMedia('screen')">看屏</button>
+          <button class="tool-btn" onclick="callMedia('camera')" title="查看对方摄像头（全屏，需 ffmpeg/ffplay）">摄像头</button>
           <span style="width:1px;height:18px;background:var(--line);display:inline-block;margin:0 2px"></span>
           <button class="tool-btn" onclick="insertMd('**','**','加粗文字')" title="加粗"><b>B</b></button>
           <button class="tool-btn" onclick="insertMd('*','*','斜体文字')" title="斜体"><i>I</i></button>
           <button class="tool-btn" onclick="insertMd('`','`','代码')" title="行内代码">&lt;/&gt;</button>
           <button class="tool-btn" onclick="insertMd('```\n','\n```','代码块')" title="代码块">▤</button>
-          <button class="tool-btn" onclick="insertMd('[链接文字](https://',' )','example.com')" title="链接">🔗</button>
+          <button class="tool-btn" onclick="insertMd('[链接文字](https://',' )','example.com')" title="链接">链接</button>
           <select id="ttlSel" class="tool-btn" style="width:auto;padding:4px 6px" onchange="setTtl(this.value)" title="阅后即焚（本会话发送的消息到期自动销毁）">
-            <option value="0">🔥 阅后即焚：关</option><option value="10">🔥 10 秒</option><option value="60">🔥 1 分钟</option><option value="300">🔥 5 分钟</option><option value="3600">🔥 1 小时</option><option value="86400">🔥 1 天</option>
+            <option value="0">阅后即焚：关</option><option value="10">10 秒</option><option value="60">1 分钟</option><option value="300">5 分钟</option><option value="3600">1 小时</option><option value="86400">1 天</option>
           </select>
           <span style="flex:1"></span>
           <span class="sub" id="typingHint" style="font-size:11px"></span>
@@ -796,7 +887,7 @@
       <div class="hint" style="margin-top:4px">关闭时一律拒绝任何远控请求；开启后也只接受你本机刚生成、未过期的邀请码，且每个邀请码只能用一次。</div>
     </div>
     <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
-      <label style="margin:0">关于 FXQE · 当前版本 <span id="aboutVer">b3.5.2（Beta 测试版）</span></label>
+      <label style="margin:0">关于 FXQE · 当前版本 <span id="aboutVer">b3.6.0（Beta 测试版）</span></label>
       <div class="hint" style="margin:4px 0">查看最新版本、更新日志与下载地址（GitHub Release）。</div>
       <div class="row" style="gap:8px">
         <button class="btn" type="button" onclick="openLatestRelease()">🌐 检查更新 / 最新版本</button>
@@ -1080,7 +1171,7 @@ function applyTheme(t){
   document.documentElement.setAttribute('data-theme', t);
   try{ if(typeof miniAppEmit==='function') miniAppEmit('theme',{theme:t}); }catch(e){}
   try{ localStorage.setItem('FXQE-theme', t) }catch(e){}
-  const b = $('btnTheme'); if(b && !b.querySelector('span')) b.textContent = t==='dark' ? '☀️' : '🌙';
+  const b = $('btnTheme'); if(b && !b.querySelector('span')) b.textContent = t==='dark' ? '☀️' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><span style="display:none"></span>';
 }
 function toggleTheme(){
   const cur = document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark';
@@ -1091,7 +1182,7 @@ let state = { me:null, tab:'chats', friends:[], groups:[], chats:[], near:[], no
 function $(id){return document.getElementById(id)}
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1800)}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-// ===== 安全整改（b3.5.2）：本机访问令牌 + 敏感操作二次确认 =====
+// ===== 安全整改（b3.6.0）：本机访问令牌 + 敏感操作二次确认 =====
 function fxqeToken(){ try { return (document.querySelector('meta[name="fxqe-token"]')||{}).content || ''; } catch(e){ return ''; } }
 // 所有指向本机 /api/ 的 fetch 自动带上 X-FXQE-Token（含图片上传、字体上传等原始 fetch 调用）
 (function(){
@@ -2498,7 +2589,7 @@ window.addEventListener('message', async (ev)=>{
     state.appCallTimes.push(now);
     const done=(data)=>{ appLogsPush('OK', method+(method==='send_message'&&p.to?' → '+String(p.to).slice(0,24):'')); reply(true,data); };
     if(method==='toast'){ toast(String(p.text||'')); return done({}); }
-    if(method==='host_info'){ return done({app:'FXQE', version:'b3.5.2', api_version:'2.1', sdk_version:'2.1.0', app_id:app.id, app_version:app.version||'1.0.0', theme:document.documentElement.getAttribute('data-theme')||'light', platform:isAndroidUA()?'android':'desktop', permissions:perms, domains:app.domains||[], page:state.appPage}); }
+    if(method==='host_info'){ return done({app:'FXQE', version:'b3.6.0', api_version:'2.1', sdk_version:'2.1.0', app_id:app.id, app_version:app.version||'1.0.0', theme:document.documentElement.getAttribute('data-theme')||'light', platform:isAndroidUA()?'android':'desktop', permissions:perms, domains:app.domains||[], page:state.appPage}); }
     if(method==='theme'){ return done(document.documentElement.getAttribute('data-theme')||'light'); }
     if(method==='me'){ const me=await api('/api/me'); return done(me); }
     if(method==='friends'){ if(!perms.includes('chat.read')) throw new Error('缺少权限 chat.read'); const r=await api('/api/friends'); return done({friends:r.friends||[]}); }
@@ -2537,7 +2628,7 @@ window.addEventListener('message', async (ev)=>{
     if(method==='nav_title'){ state.appPageTitle=String(p.title||'').slice(0,40); renderAppToolbar(); return done({}); }
     if(method==='navigate'){ const r=appNavigate(String(p.mode||'navigateTo'), String(p.url||''), Number(p.delta)||1); return done(r); }
     if(method==='route_info'){ return done({page:state.appPage||app.entry||'index.html', pages:(state.appStack&&state.appStack.length?state.appStack:[app.entry||'index.html']).slice()}); }
-    if(method==='system_info'){ return done({platform:isAndroidUA()?'android':'desktop', system:isAndroidUA()?'Android':'Desktop', windowWidth:window.innerWidth, windowHeight:window.innerHeight, screenWidth:screen.width, screenHeight:screen.height, pixelRatio:window.devicePixelRatio||1, language:navigator.language||'zh-CN', theme:document.documentElement.getAttribute('data-theme')||'light', SDKVersion:'2.0.0', hostVersion:'b3.5.2', appId:app.id, appVersion:app.version||'1.0.0'}); }
+    if(method==='system_info'){ return done({platform:isAndroidUA()?'android':'desktop', system:isAndroidUA()?'Android':'Desktop', windowWidth:window.innerWidth, windowHeight:window.innerHeight, screenWidth:screen.width, screenHeight:screen.height, pixelRatio:window.devicePixelRatio||1, language:navigator.language||'zh-CN', theme:document.documentElement.getAttribute('data-theme')||'light', SDKVersion:'2.0.0', hostVersion:'b3.6.0', appId:app.id, appVersion:app.version||'1.0.0'}); }
     if(method==='ui_preview'){ const urls=Array.isArray(p.urls)?p.urls.map(x=>String(x)).filter(Boolean):[]; if(!urls.length) throw new Error('urls 不能为空'); fxUiPreview(urls, String(p.current||'')); return done({}); }
     if(method==='clipboard_set'){ if(!perms.includes('clipboard')) throw new Error('缺少权限 clipboard'); const text=String(p.data==null?'':p.data); let ok=false; try{ if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); ok=true; } }catch(e){} if(!ok){ const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.left='-9999px'; document.body.appendChild(ta); ta.select(); try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); } if(!ok){ const r=await api('/api/clipboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})}); if(!r.ok) throw new Error(r.error||'写入剪贴板失败'); } return done({}); }
     if(method==='clipboard_get'){ if(!perms.includes('clipboard')) throw new Error('缺少权限 clipboard'); let text=''; let ok=false; if(navigator.clipboard&&navigator.clipboard.readText){ try{ text=await navigator.clipboard.readText(); ok=true; }catch(e){} } if(!ok){ const r=await api('/api/clipboard'); if(r.ok){ text=r.text||''; ok=true; } else throw new Error(r.error||'读取剪贴板失败'); } return done({data:String(text||'')}); }
@@ -3550,7 +3641,7 @@ function fontStyleAttr(key){
 function renderFontOptions(){
   const sel=$('fontSel'); if(!sel) return;
   const cur=state.font||'';
-  let html='<option value="">🔤 字体：默认</option>';
+  let html='<option value="">字体：默认</option>';
   const inner=Object.keys(MSG_FONTS).filter(k=>k);
   html+='<optgroup label="内置字体">'+inner.map(k=>`<option value="${k}">${esc(MSG_FONTS[k].name)}</option>`).join('')+'</optgroup>';
   if((state.sysFonts||[]).length){

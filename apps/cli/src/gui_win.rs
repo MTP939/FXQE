@@ -1290,14 +1290,14 @@ unsafe fn paint_qq(hwnd: HWND) {
     let my_av: Option<&[u8]> = if my_av_owned.is_empty() { None } else { Some(my_av_owned.as_slice()) };
 
     // 底色
-    fill_rect(mdc, 0, 0, cw, ch, rgb(246, 248, 252));
+    fill_rect(mdc, 0, 0, cw, ch, rgb(244, 247, 252));
 
     // ---------------- 左侧蓝条 ----------------
-    fill_rect(mdc, 0, 0, SB_W, ch, rgb(43, 95, 217));
-    fill_rect(mdc, 0, 0, SB_W, 64, rgb(36, 82, 196));
+    fill_rect(mdc, 0, 0, SB_W, ch, rgb(37, 99, 235));
+    fill_rect(mdc, 0, 0, SB_W, 64, rgb(29, 78, 216));
     if !draw_bmp_round(mdc, 14, 10, 54, 50, &my_av_owned, 12) {
         round_box(mdc, 16, 12, 52, 48, 12, rgb(255, 255, 255), rgb(255, 255, 255));
-        draw_text(mdc, "FX", RECT { left: 16, top: 12, right: 52, bottom: 48 }, DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(43, 95, 217), fbold);
+        draw_text(mdc, "FX", RECT { left: 16, top: 12, right: 52, bottom: 48 }, DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(37, 99, 235), fbold);
     }
     let tab = s.tab;
     for i in 0..7 {
@@ -1314,18 +1314,18 @@ unsafe fn paint_qq(hwnd: HWND) {
             round_box(mdc, 8, y, SB_W - 8, y + 56, 14, rgb(255, 255, 255), rgb(255, 255, 255));
         }
         draw_text(mdc, hit_label(id), RECT { left: 8, top: y, right: SB_W - 8, bottom: y + 56 }, DT_CENTER | DT_VCENTER | DT_SINGLELINE,
-            if active { rgb(43, 95, 217) } else { rgb(214, 228, 255) }, freg);
+            if active { rgb(37, 99, 235) } else { rgb(214, 228, 255) }, freg);
     }
     draw_text(mdc, "帮助", RECT { left: 8, top: ch - 62, right: SB_W - 8, bottom: ch - 22 }, DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(214, 228, 255), fsmall);
 
     // ---------------- 会话列表 ----------------
-    fill_rect(mdc, SB_W, 0, CHAT_X, ch, rgb(246, 248, 252));
+    fill_rect(mdc, SB_W, 0, CHAT_X, ch, rgb(244, 247, 252));
     let list_title = match tab { 0 => "消息", 1 => "群聊", 3 => "附近", _ => "节点" };
-    draw_text(mdc, list_title, RECT { left: SB_W + 18, top: 10, right: CHAT_X - 50, bottom: 40 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE, rgb(24, 30, 44), ftitle);
+    draw_text(mdc, list_title, RECT { left: SB_W + 18, top: 10, right: CHAT_X - 50, bottom: 40 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE, rgb(20, 27, 41), ftitle);
     let short_id: String = s.peer_id.chars().take(10).collect();
     draw_text(mdc, &format!("我的 ID  {}…", short_id), RECT { left: SB_W + 18, top: 38, right: CHAT_X - 50, bottom: 58 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE, rgb(138, 146, 162), fsmall);
     if let Some(r) = hit_rect(s, ID_MENU_ADD) {
-        fill_circle(mdc, r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, rgb(43, 95, 217));
+        fill_circle(mdc, r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, rgb(37, 99, 235));
         draw_text(mdc, "＋", r, DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(255, 255, 255), fbold);
     }
     fill_rect(mdc, SB_W, 62, CHAT_X, 63, rgb(228, 233, 242));
@@ -1339,7 +1339,7 @@ unsafe fn paint_qq(hwnd: HWND) {
         let selected = !s.conv.is_empty() && it.conv == s.conv;
         if selected {
             fill_rect(mdc, r.left, r.top, r.right, r.bottom, rgb(222, 232, 255));
-            fill_rect(mdc, r.left, r.top, r.left + 3, r.bottom, rgb(43, 95, 217));
+            fill_rect(mdc, r.left, r.top, r.left + 3, r.bottom, rgb(37, 99, 235));
         }
         let av_color = hash_color(if it.conv.is_empty() { &it.title } else { &it.conv });
         let ax = r.left + 14; let ay = r.top + 13;
@@ -1360,7 +1360,7 @@ unsafe fn paint_qq(hwnd: HWND) {
         // 在线状态点 / 群标记
         if it.kind == 1 {
             let online = s.friends.iter().find(|f| f.peer_id == it.conv).map(|f| f.online).unwrap_or(false);
-            fill_circle(mdc, ax + 30, ay + 30, ax + 40, ay + 40, rgb(246, 248, 252));
+            fill_circle(mdc, ax + 30, ay + 30, ax + 40, ay + 40, rgb(244, 247, 252));
             fill_circle(mdc, ax + 32, ay + 32, ax + 38, ay + 38, if online { rgb(52, 199, 89) } else { rgb(176, 182, 194) });
         }
         if preview.unread > 0 {
@@ -1429,8 +1429,8 @@ unsafe fn paint_qq(hwnd: HWND) {
             if m.mine {
                 let bx1 = cw - 56;
                 let bx0 = bx1 - bw;
-                draw_avatar(mdc, cw - 42, by - 2, cw - 14, by + 26, my_av, rgb(43, 95, 217), "我", fsmall, true);
-                round_box(mdc, bx0, by, bx1, by + bh, 14, rgb(43, 95, 217), rgb(43, 95, 217));
+                draw_avatar(mdc, cw - 42, by - 2, cw - 14, by + 26, my_av, rgb(37, 99, 235), "我", fsmall, true);
+                round_box(mdc, bx0, by, bx1, by + bh, 14, rgb(37, 99, 235), rgb(37, 99, 235));
                 draw_text(mdc, &m.text, RECT { left: bx0 + 12, top: by + 8, right: bx1 - 12, bottom: by + bh - 8 }, DT_LEFT | DT_WORDBREAK, rgb(255, 255, 255), freg);
             } else {
                 let bx0 = CHAT_X + 56;
@@ -1456,7 +1456,7 @@ unsafe fn paint_qq(hwnd: HWND) {
         let cav = if s.conv_kind == 1 { s.friend_avatars.get(&s.conv).map(|(_, b)| b.clone()) } else { None };
         let ini = nm.chars().next().map(|c| c.to_string()).unwrap_or_else(|| "?".into());
         draw_avatar(mdc, CHAT_X + 16, 13, CHAT_X + 54, 51, cav.as_deref(), av_color, &ini, fbold, false);
-        draw_text(mdc, &nm, RECT { left: CHAT_X + 66, top: 8, right: cw - 320, bottom: 32 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, rgb(24, 30, 44), fbold);
+        draw_text(mdc, &nm, RECT { left: CHAT_X + 66, top: 8, right: cw - 320, bottom: 32 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, rgb(20, 27, 41), fbold);
         let status = if s.conv_kind == 2 {
             "群聊 · 端到端加密".to_string()
         } else {
@@ -1466,7 +1466,7 @@ unsafe fn paint_qq(hwnd: HWND) {
         let scol = if s.conv_kind == 2 || s.friends.iter().find(|f| f.peer_id == s.conv).map(|f| f.online).unwrap_or(false) { rgb(46, 168, 96) } else { rgb(148, 156, 172) };
         draw_text(mdc, &status, RECT { left: CHAT_X + 66, top: 33, right: cw - 320, bottom: 55 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE, scol, fsmall);
     } else {
-        draw_text(mdc, "FXQE", RECT { left: CHAT_X + 18, top: 8, right: cw - 320, bottom: 36 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE, rgb(24, 30, 44), ftitle);
+        draw_text(mdc, "FXQE", RECT { left: CHAT_X + 18, top: 8, right: cw - 320, bottom: 36 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE, rgb(20, 27, 41), ftitle);
         draw_text(mdc, "QQ 风格原生窗口 · 端到端加密聊天 / 远控 / 文件", RECT { left: CHAT_X + 18, top: 36, right: cw - 320, bottom: 56 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE, rgb(138, 146, 162), fsmall);
     }
     // 头部按钮
@@ -1494,7 +1494,7 @@ unsafe fn paint_qq(hwnd: HWND) {
     let (ix, iy, iw, ih) = (CHAT_X + 16, composer_top + 42, (cw - 108 - (CHAT_X + 16)).max(120), (ch - 14 - (composer_top + 42)).max(30));
     round_box(mdc, ix, iy, ix + iw, iy + ih, 10, rgb(255, 255, 255), rgb(208, 218, 234));
     if let Some(r) = hit_rect(s, ID_SEND) {
-        round_box(mdc, r.left, r.top, r.right, r.bottom, 12, rgb(43, 95, 217), rgb(43, 95, 217));
+        round_box(mdc, r.left, r.top, r.right, r.bottom, 12, rgb(37, 99, 235), rgb(37, 99, 235));
         draw_text(mdc, "发送", r, DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(255, 255, 255), fbold);
     }
 
@@ -1529,10 +1529,10 @@ unsafe fn paint_lan_page(hdc: *mut c_void, cw: i32, ch: i32, s: &State) {
     // 顶栏
     fill_rect(hdc, CHAT_X, 0, cw, HEAD_H, rgb(255, 255, 255));
     fill_rect(hdc, CHAT_X, HEAD_H - 1, cw, HEAD_H, rgb(230, 234, 242));
-    draw_text(hdc, "虚拟局域网", RECT { left: CHAT_X + 18, top: 8, right: cw - 180, bottom: 36 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE, rgb(24, 30, 44), ftitle);
+    draw_text(hdc, "虚拟局域网", RECT { left: CHAT_X + 18, top: 8, right: cw - 180, bottom: 36 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE, rgb(20, 27, 41), ftitle);
     draw_text(hdc, "每台电脑自己的 EasyTier 网络 · 加好友自动交换并同时组网 · 密钥用本机私钥加密保存", RECT { left: CHAT_X + 18, top: 36, right: cw - 180, bottom: 56 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE, rgb(138, 146, 162), fsmall);
     round_box(hdc, cw - 150, 20, cw - 20, 46, 12, rgb(235, 244, 255), rgb(210, 226, 250));
-    draw_text(hdc, "内置 EasyTier", RECT { left: cw - 150, top: 20, right: cw - 20, bottom: 46 }, DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(43, 95, 217), fsmall);
+    draw_text(hdc, "内置 EasyTier", RECT { left: cw - 150, top: 20, right: cw - 20, bottom: 46 }, DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(37, 99, 235), fsmall);
 
     let Some(v) = s.lan.as_ref() else {
         draw_text(hdc, "正在读取虚拟局域网信息…", RECT { left: CHAT_X, top: 140, right: cw, bottom: 180 }, DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(140, 148, 164), freg);
@@ -1553,7 +1553,7 @@ unsafe fn paint_lan_page(hdc: *mut c_void, cw: i32, ch: i32, s: &State) {
     let addr = jget(v, "addr");
     let network = jget(v, "network");
     let configured = v.get("configured").and_then(|x| x.as_bool()).unwrap_or(false);
-    draw_text(hdc, if name.is_empty() { "我的虚拟局域网" } else { name }, RECT { left: x1 + 20, top: y1 + 12, right: x2 - 150, bottom: y1 + 44 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, rgb(24, 30, 44), ftitle);
+    draw_text(hdc, if name.is_empty() { "我的虚拟局域网" } else { name }, RECT { left: x1 + 20, top: y1 + 12, right: x2 - 150, bottom: y1 + 44 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, rgb(20, 27, 41), ftitle);
     let (st_txt, st_bg, st_fg) = if !configured {
         ("未配置", rgb(244, 244, 248), rgb(130, 138, 154))
     } else if enabled {
@@ -1573,7 +1573,7 @@ unsafe fn paint_lan_page(hdc: *mut c_void, cw: i32, ch: i32, s: &State) {
     for (r, id) in s.lan_hits.iter() {
         let primary = *id == ID_LAN_TOGGLE || *id == ID_GAME_START;
         let label = if *id == ID_LAN_TOGGLE { if enabled { "关闭虚拟网" } else { "开启虚拟网" } } else { hit_label(*id) };
-        round_box(hdc, r.left, r.top, r.right, r.bottom, 12, if primary { rgb(43, 95, 217) } else { rgb(240, 244, 251) }, if primary { rgb(43, 95, 217) } else { rgb(218, 226, 242) });
+        round_box(hdc, r.left, r.top, r.right, r.bottom, 12, if primary { rgb(37, 99, 235) } else { rgb(240, 244, 251) }, if primary { rgb(37, 99, 235) } else { rgb(218, 226, 242) });
         draw_text(hdc, label, RECT { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, DT_CENTER | DT_VCENTER | DT_SINGLELINE, if primary { rgb(255, 255, 255) } else { rgb(52, 70, 108) }, fsmall);
     }
     // 成员
@@ -1600,13 +1600,13 @@ unsafe fn paint_lan_page(hdc: *mut c_void, cw: i32, ch: i32, s: &State) {
         }
         None => "联机：点「一起玩游戏」邀请好友进入同一虚拟局域网；对方开服后点「扫描开服」可见（默认不转发端口）".to_string(),
     };
-    draw_text(hdc, &game_line, RECT { left: x1 + 20, top: y2 - 66, right: x2 - 20, bottom: y2 - 40 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, rgb(43, 95, 217), fsmall);
+    draw_text(hdc, &game_line, RECT { left: x1 + 20, top: y2 - 66, right: x2 - 20, bottom: y2 - 40 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, rgb(37, 99, 235), fsmall);
 
     // ---------- 好友的虚拟局域网 ----------
     let y3 = 408;
     round_box(hdc, x1, y3, x2, ch - 16, 16, rgb(255, 255, 255), rgb(224, 230, 242));
     let joined = v.get("joined").and_then(|x| x.as_array()).cloned().unwrap_or_default();
-    draw_text(hdc, &format!("好友的虚拟局域网（已自动加入，重启后同时组网，无需手动配置）  共 {} 个", joined.len()), RECT { left: x1 + 20, top: y3 + 12, right: x2 - 20, bottom: y3 + 40 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE, rgb(24, 30, 44), fbold);
+    draw_text(hdc, &format!("好友的虚拟局域网（已自动加入，重启后同时组网，无需手动配置）  共 {} 个", joined.len()), RECT { left: x1 + 20, top: y3 + 12, right: x2 - 20, bottom: y3 + 40 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE, rgb(20, 27, 41), fbold);
     fill_rect(hdc, x1 + 20, y3 + 46, x2 - 20, y3 + 47, rgb(234, 238, 246));
     if joined.is_empty() {
         draw_text(hdc, "还没有。加一个好友后，对方电脑的虚拟局域网配置会自动加密保存到本机，并显示在这里。\n（不用向对方要网络名/密钥，也不用双方填成一样的参数；加好友后自动加入并组网）", RECT { left: x1 + 20, top: y3 + 66, right: x2 - 20, bottom: y3 + 130 }, DT_LEFT | DT_WORDBREAK, rgb(140, 148, 164), freg);
@@ -1623,7 +1623,7 @@ unsafe fn paint_lan_page(hdc: *mut c_void, cw: i32, ch: i32, s: &State) {
         let sub = format!("网络标识 {}  ·  好友虚拟 IP {}:{}  ·  密钥仅本机私钥可解密", jget(j, "network"), jget(j, "ip"), j.get("port").and_then(|x| x.as_u64()).unwrap_or(0));
         draw_text(hdc, &sub, RECT { left: x1 + 20, top: ry + 28, right: x2 - 140, bottom: ry + 48 }, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, rgb(130, 138, 154), fsmall);
         round_box(hdc, x2 - 118, ry + 8, x2 - 20, ry + 34, 12, rgb(235, 244, 255), rgb(214, 228, 250));
-        draw_text(hdc, if enabled { "自动组网" } else { "已保存" }, RECT { left: x2 - 118, top: ry + 8, right: x2 - 20, bottom: ry + 34 }, DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(43, 95, 217), fsmall);
+        draw_text(hdc, if enabled { "自动组网" } else { "已保存" }, RECT { left: x2 - 118, top: ry + 8, right: x2 - 20, bottom: ry + 34 }, DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(37, 99, 235), fsmall);
         ry += 58;
     }
 }
@@ -4125,7 +4125,7 @@ unsafe fn paint_splash(dc: *mut c_void, ctx: &SplashCtx) {
         DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(214, 240, 255), ctx.f_name);
     draw_text(mdc, "xhy",
         RECT { left: 0, top: 82, right: cw - 16, bottom: 194 },
-        DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(0, 153, 255), ctx.f_name);
+        DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(59, 130, 246), ctx.f_name);
 
     // 第 3、4 行
     draw_text(mdc, "QQ3623149967@qq.com",
@@ -4148,7 +4148,7 @@ unsafe fn paint_splash(dc: *mut c_void, ctx: &SplashCtx) {
         let hbtn = 38;
         let xbtn = (cw - wbtn) / 2;
         let ybtn = ch - 86;
-        round_box(mdc, xbtn, ybtn, xbtn + wbtn, ybtn + hbtn, hbtn, rgb(0, 153, 255), rgb(0, 153, 255));
+        round_box(mdc, xbtn, ybtn, xbtn + wbtn, ybtn + hbtn, hbtn, rgb(59, 130, 246), rgb(59, 130, 246));
         draw_text(mdc, "关闭",
             RECT { left: xbtn, top: ybtn, right: xbtn + wbtn, bottom: ybtn + hbtn },
             DT_CENTER | DT_VCENTER | DT_SINGLELINE, rgb(255, 255, 255), ctx.f_btn);
@@ -4161,7 +4161,7 @@ unsafe fn paint_splash(dc: *mut c_void, ctx: &SplashCtx) {
         let pw = ((tw as f32) * ctx.progress.clamp(0.0, 1.0)) as i32;
         if pw > 2 {
             let end = (tx + pw.max(6)).min(tx + tw);
-            round_box(mdc, tx, ty, end, ty + 6, 6, rgb(0, 153, 255), rgb(0, 153, 255));
+            round_box(mdc, tx, ty, end, ty + 6, 6, rgb(59, 130, 246), rgb(59, 130, 246));
         }
     }
     BitBlt(dc, 0, 0, cw, ch, mdc, 0, 0, 0x00CC0020);
