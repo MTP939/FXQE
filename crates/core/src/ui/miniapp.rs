@@ -459,9 +459,9 @@ fn builtins() -> Vec<Builtin> {
                 icon: "⚙️".into(), builtin: true, category: "示例".into(), domains: vec![], tab_bar: vec![] },
             html: SAMPLE_WASM_HTML, extra: &[],
             wasm: &[
-                ("rust_core.wasm", include_bytes!("../assets/miniapps/rust_core.wasm") as &[u8]),
-                ("c_core.wasm", include_bytes!("../assets/miniapps/c_core.wasm") as &[u8]),
-                ("cpp_core.wasm", include_bytes!("../assets/miniapps/cpp_core.wasm") as &[u8]),
+                ("rust_core.wasm", include_bytes!("../../assets/miniapps/rust_core.wasm") as &[u8]),
+                ("c_core.wasm", include_bytes!("../../assets/miniapps/c_core.wasm") as &[u8]),
+                ("cpp_core.wasm", include_bytes!("../../assets/miniapps/cpp_core.wasm") as &[u8]),
             ],
         },
     ]

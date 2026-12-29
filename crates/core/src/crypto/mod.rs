@@ -1,5 +1,12 @@
 //! 基础密码学原语：规范化序列化、哈希、HKDF、X448、ChaCha20-Poly1305。
 
+
+//! 密码学独立模块（便于单独审计）：AEAD/KDF/X448（本文件）、身份签名 `identity`、
+//! 单聊 Double Ratchet `doubleratchet`、群密钥/密钥包裹 `simplex`。
+pub mod doubleratchet;
+pub mod identity;
+pub mod simplex;
+
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
 use hkdf::Hkdf;
@@ -33,16 +40,14 @@ pub fn x448_keypair() -> (Secret, PublicKey) {
     use rand::RngCore;
     let mut raw = [0u8; 56];
     rand::thread_rng().fill_bytes(&mut raw);
-    let secret = Secret::from_bytes(&raw).expect("valid x448 secret");
+    let secret = Secret::from(raw);
     let public = PublicKey::from(&secret);
     (secret, public)
 }
 
 pub fn x448_shared(secret: &Secret, peer: &PublicKey) -> [u8; 32] {
-    let shared = secret
-        .as_diffie_hellman(peer)
-        .expect("x448 diffie-hellman");
     let mut out = [0u8; 32];
+    let Some(shared) = secret.as_diffie_hellman(peer) else { return out };
     hkdf_expand(shared.as_bytes(), b"fxqe-x448-salt", b"fxqe/v1/shared", &mut out);
     out
 }

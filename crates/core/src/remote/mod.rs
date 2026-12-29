@@ -6,6 +6,11 @@
 //! - 邀请凭证必须签名，可设有效期；一次性授权用一次即失效
 //! - 信令走已加密的消息通道，媒体流由 WebRTC 承载（本模块只管信令与权限）
 
+
+//! 远控模块：权限策略 `remote` 本体 + 内置 RustDesk 抓屏/输入/协议 `rd` + 外部内核切换 `rdengine`。
+pub mod rd;
+pub mod rdengine;
+
 use serde::{Deserialize, Serialize};
 
 use crate::identity::{verify_canonical, Identity};
@@ -307,7 +312,7 @@ pub fn inject_input(payload: &serde_json::Value, custom_cmd: Option<&str>) -> Re
     if let Some(c) = custom_cmd.map(str::trim).filter(|c| !c.is_empty()) {
         return run_custom_input(c, payload);
     }
-    // 默认注入已改走 RustDesk 事件模型（crates/core/src/rd/input.rs），
+    // 默认注入已改走 RustDesk 事件模型（crates/core/src/remote/rd/input.rs），
     // 兼容旧动作 move/click/scroll/key/text，并新增 down/up/move_rel/key_down/key_up 与修饰键。
     crate::rd::input::inject_json(payload)
 }

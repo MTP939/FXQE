@@ -428,6 +428,20 @@ mod backup_tests {
         assert!(verify_bytes(&id.public_bytes(), b"hello", &sig));
     }
 
+
+    #[test]
+    fn expanded_secret_compat_with_b350() {
+        // b3.5.0 起落盘仍为 4896 字节 FIPS 204 expanded 私钥；验证可重新载入并保持 self_seal 兼容
+        let id = Identity::generate();
+        let sec = id.secret_bytes();
+        assert_eq!(sec.len(), 4896, "FIPS 204 ML-DSA-87 expanded secret key is 4896 bytes");
+        let back = Identity::from_secret_bytes(&sec, id.public_bytes()).expect("legacy expanded key must load");
+        let sig = back.sign(b"compat");
+        assert!(verify_bytes(&id.public_bytes(), b"compat", &sig));
+        let sealed = id.self_seal("legacy-state");
+        assert_eq!(back.self_open(&sealed).as_deref(), Some("legacy-state"));
+    }
+
     #[test]
     fn wrong_password_fails() {
         let dir = tmp("wrong");

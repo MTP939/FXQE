@@ -280,7 +280,7 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "fxqe"
-version = "3.5.0"
+version = "3.5.1"
 dependencies = [
  "fxqe-core",
  "hex",
@@ -291,7 +291,7 @@ dependencies = [
 
 [[package]]
 name = "fxqe-android"
-version = "3.5.0"
+version = "3.5.1"
 dependencies = [
  "fxqe-core",
  "jni",
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "fxqe-core"
-version = "3.5.0"
+version = "3.5.1"
 dependencies = [
  "argon2",
  "chacha20poly1305",

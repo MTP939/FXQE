@@ -3,7 +3,7 @@
 //! 之后每轮由随机生成的 DH 棘轮密钥对推进；每条消息带头部 (dh_pub, pn, n)，
 //! 乱序/离线补发的消息通过缓存的 skipped key 解密。状态按会话持久化到本地 SQLite。
 //! 密文格式： qdr1:<dh_pub_hex>:<pn>:<n>:<nonce_hex>:<ct_hex>
-use crate::identity::Identity;
+use crate::crypto::identity::Identity;
 use crate::store::Store;
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
@@ -72,7 +72,7 @@ fn gen_dh() -> (Secret, PublicKey) {
     rand::thread_rng().fill_bytes(&mut b);
     b[0] &= 252;
     b[55] |= 128;
-    let s = Secret::from_bytes(&b).expect("56 bytes");
+    let s = Secret::from(b);
     let p = PublicKey::from(&s);
     (s, p)
 }
@@ -89,7 +89,7 @@ pub fn channel(a: &str, b: &str) -> String {
 }
 
 pub fn init_root(id: &Identity, peer_wp_hex: &str, ch: &str) -> Option<[u8; 32]> {
-    let shared = crate::simplex::shared_secret(id, peer_wp_hex)?;
+    let shared = crate::crypto::simplex::shared_secret(id, peer_wp_hex)?;
     Some(sha("fxqe-dr-root|", &[&shared, ch.as_bytes()]))
 }
 
@@ -121,7 +121,7 @@ fn save(store: &Store, id: &Identity, ch: &str, st: &DrState) {
     }
 }
 
-fn static_priv(id: &Identity) -> String { hx(crate::simplex::wrap_secret(id).as_bytes()) }
+fn static_priv(id: &Identity) -> String { hx(crate::crypto::simplex::wrap_secret(id).as_bytes()) }
 
 /// 发送方首次初始化：以对方静态 wp 作为远端 DH，生成本机棘轮对并推进一次根密钥
 fn init_sender(id: &Identity, peer_wp_hex: &str, ch: &str) -> Option<DrState> {
@@ -147,7 +147,7 @@ fn init_receiver(id: &Identity, peer_wp_hex: &str, ch: &str) -> Option<DrState> 
     Some(DrState {
         root: hx(&root),
         dh_priv: static_priv(id),
-        dh_pub: crate::simplex::wrap_public_hex(id),
+        dh_pub: crate::crypto::simplex::wrap_public_hex(id),
         dh_remote: None,
         cks: None, ckr: None,
         ns: 0, nr: 0, pn: 0,
@@ -275,6 +275,56 @@ pub fn decrypt_message(store: &Store, id: &Identity, conv_peer: &str, text: &str
 mod tests {
     use super::*;
     #[test]
+    fn dr_replay_rejected_and_parallel_send_safe() {
+        // 1) 重放：同一段密文第二次解密必须失败
+        let (sa, sb, a, b, aid, bid) = setup("replay");
+        let c1 = encrypt_message(&sa, &a, &bid, "once").expect("enc");
+        assert_eq!(decrypt_message(&sb, &b, &aid, &c1).as_deref(), Some("once"));
+        assert!(decrypt_message(&sb, &b, &aid, &c1).is_none(), "replay must be rejected");
+
+        // 2) 并发发送：多线程同时推进同一会话棘轮，进程级 STATE_LOCK 必须保证不损坏状态
+        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let path = std::env::temp_dir().join(format!("dr_par_{}_{}.db", std::process::id(), n));
+        let _ = std::fs::remove_file(&path);
+        {
+            let s0 = Store::open(&path).unwrap();
+            let a0 = Identity::generate();
+            let b0 = Identity::generate();
+            s0.upsert_contact(&b0.peer_id(), &b0.public_hex(), "127.0.0.1:1", Some("B")).ok();
+            s0.set_contact_wrap_pub(&b0.peer_id(), &crate::crypto::simplex::wrap_public_hex(&b0));
+        }
+        let a = Identity::generate();
+        let b = Identity::generate();
+        let path2 = std::env::temp_dir().join(format!("dr_par2_{}_{}.db", std::process::id(), n));
+        let _ = std::fs::remove_file(&path2);
+        {
+            let s0 = Store::open(&path2).unwrap();
+            s0.upsert_contact(&b.peer_id(), &b.public_hex(), "127.0.0.1:1", Some("B")).ok();
+            s0.set_contact_wrap_pub(&b.peer_id(), &crate::crypto::simplex::wrap_public_hex(&b));
+        }
+        let mut handles = Vec::new();
+        for t in 0..2 {
+            let p = path2.clone(); let a = a.clone(); let bid = b.peer_id();
+            handles.push(std::thread::spawn(move || {
+                let st = Store::open(&p).unwrap();
+                let mut out = Vec::new();
+                for i in 0..3 {
+                    out.push(encrypt_message(&st, &a, &bid, &format!("t{t}-{i}")).expect("parallel enc"));
+                }
+                out
+            }));
+        }
+        let mut all = Vec::new();
+        for h in handles { all.extend(h.join().expect("thread panicked")); }
+        assert_eq!(all.len(), 6);
+        for c in &all { assert!(c.starts_with(PREFIX)); }
+        let uniq: std::collections::HashSet<_> = all.iter().collect();
+        assert_eq!(uniq.len(), 6, "nonce/counter collision under parallel send");
+        let _ = (sa, sb, a, b, aid, bid);
+        let _ = path;
+    }
+
+    #[test]
     fn dr_roundtrip() {
         let da = std::env::temp_dir().join(format!("dr_a_{}.db", std::process::id()));
         let db = std::env::temp_dir().join(format!("dr_b_{}.db", std::process::id()));
@@ -285,9 +335,9 @@ mod tests {
         let (aid, bid) = (a.peer_id(), b.peer_id());
         let (apub, bpub) = (a.public_hex(), b.public_hex());
         sa.upsert_contact(&bid, &bpub, "127.0.0.1:1", Some("B")).ok();
-        sa.set_contact_wrap_pub(&bid, &crate::simplex::wrap_public_hex(&b));
+        sa.set_contact_wrap_pub(&bid, &crate::crypto::simplex::wrap_public_hex(&b));
         sb.upsert_contact(&aid, &apub, "127.0.0.1:2", Some("A")).ok();
-        sb.set_contact_wrap_pub(&aid, &crate::simplex::wrap_public_hex(&a));
+        sb.set_contact_wrap_pub(&aid, &crate::crypto::simplex::wrap_public_hex(&a));
         let c1 = encrypt_message(&sa, &a, &bid, "hello1").expect("enc1");
         eprintln!("c1={}", &c1[..60.min(c1.len())]);
         let p1 = decrypt_message(&sb, &b, &aid, &c1);
@@ -309,9 +359,9 @@ mod tests {
         let b = Identity::generate();
         let (aid, bid) = (a.peer_id(), b.peer_id());
         sa.upsert_contact(&bid, &b.public_hex(), "127.0.0.1:1", Some("B")).ok();
-        sa.set_contact_wrap_pub(&bid, &crate::simplex::wrap_public_hex(&b));
+        sa.set_contact_wrap_pub(&bid, &crate::crypto::simplex::wrap_public_hex(&b));
         sb.upsert_contact(&aid, &a.public_hex(), "127.0.0.1:2", Some("A")).ok();
-        sb.set_contact_wrap_pub(&aid, &crate::simplex::wrap_public_hex(&a));
+        sb.set_contact_wrap_pub(&aid, &crate::crypto::simplex::wrap_public_hex(&a));
         (sa, sb, a, b, aid, bid)
     }
 

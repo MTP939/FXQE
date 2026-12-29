@@ -7,10 +7,10 @@
 >
 > | 平台 | 文件 | 直接下载 |
 > | --- | --- | --- |
-> | Windows 11/10 x64 + Linux x64 便携版 | `FXQE-b3.5.0-pc.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-pc.zip) |
-> | Android 8+（arm64） | `FXQE-b3.5.0-arm64.apk` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-arm64.apk) |
-> | 全套（说明 + APK + PC 包 + 源码包） | `FXQE-b3.5.0-all.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-all.zip) |
-> | 纯净源码包 | `FXQE-b3.5.0-src.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-src.zip) |
+> | Windows 11/10 x64 + Linux x64 便携版 | `FXQE-b3.5.1-pc.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-pc.zip) |
+> | Android 8+（arm64） | `FXQE-b3.5.1-arm64.apk` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-arm64.apk) |
+> | 全套（说明 + APK + PC 包 + 源码包） | `FXQE-b3.5.1-all.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-all.zip) |
+> | 纯净源码包 | `FXQE-b3.5.1-src.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-src.zip) |
 
 
 FXQE 本体以 **GNU Affero General Public License v3.0（AGPL-3.0）** 发布，完整条款见根目录 `LICENSE`。
@@ -19,7 +19,7 @@ FXQE 本体以 **GNU Affero General Public License v3.0（AGPL-3.0）** 发布�
 
 | 组件 | 位置 | 许可证 | 说明 |
 | --- | --- | --- | --- |
-| RustDesk 1.5.5 | `third_party/rustdesk-1.5.5/` | AGPL-3.0（见 `third_party/rustdesk-1.5.5/LICENCE`） | 上游 <https://github.com/rustdesk/rustdesk> 标签 `1.5.5` 原样源码；`libs/hbb_common/` 来自 <https://github.com/rustdesk/hbb_common>。FXQE 的 `crates/core/src/rd/` 是按其协议/抓屏/输入思路移植的子集，不是完整 RustDesk。 |
+| RustDesk 1.5.5 | `third_party/rustdesk-1.5.5/` | AGPL-3.0（见 `third_party/rustdesk-1.5.5/LICENCE`） | 上游 <https://github.com/rustdesk/rustdesk> 标签 `1.5.5` 原样源码；`libs/hbb_common/` 来自 <https://github.com/rustdesk/hbb_common>。FXQE 的 `crates/core/src/remote/rd/` 是按其协议/抓屏/输入思路移植的子集，不是完整 RustDesk。 |
 
 > 因为仓库包含 AGPL-3.0 的 RustDesk 源码，且发行物包含基于其移植的代码，**FXQE 整体按 AGPL-3.0 分发**：再分发（包括通过网络提供服务）时必须提供对应源码并保留许可证与版权声明。
 

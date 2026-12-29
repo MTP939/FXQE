@@ -2,10 +2,10 @@
 //! 每个群有一条随机 32 字节 content_key；群主把这把钥匙用 X448 密封盒
 //! 逐个成员各包一份（只有对应成员的静态 X448 私钥能解开），存进 group_key_wraps。
 //! 成员加群时顺带把自己的包裹取走解开，得到同一把群钥匙。
-use crate::identity::Identity;
+use crate::crypto::identity::Identity;
 use crate::store::Store;
 use chacha20poly1305::aead::{Aead, KeyInit};
-use chacha20poly1305::{ChaCha20Poly1305, Nonce};
+use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
 use rand::RngCore;
 use sha2::{Digest, Sha256};
 use x448::{PublicKey, Secret};
@@ -28,7 +28,7 @@ fn x448_secret(id: &Identity) -> Secret {
     // 清掉 clamping 冲突位
     out[0] &= 252;
     out[55] |= 128;
-    Secret::from_bytes(&out).expect("56 bytes")
+    Secret::from(out)
 }
 
 /// 本机的静态 X448 公钥（hex）——可以公开，给对方包群钥匙用
@@ -40,7 +40,7 @@ pub fn wrap_public_hex(id: &Identity) -> String {
 
 fn seal_key(shared: &[u8]) -> ChaCha20Poly1305 {
     let d = Sha256::digest(shared);
-    ChaCha20Poly1305::new_from_slice(&d).expect("32 bytes")
+    { let mut k = [0u8; 32]; k.copy_from_slice(&d); ChaCha20Poly1305::new(Key::from_slice(&k)) }
 }
 
 /// 把 32 字节群钥匙包给某个 X448 公钥持有者：ephemeral_pub(56) || nonce(12) || ct

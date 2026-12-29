@@ -1,6 +1,10 @@
 //! 内建 GUI：本地 HTTP 服务 + 单页前端。零外部依赖，桌面三端通用。
 //! 打开 http://127.0.0.1:8737 即为完整界面。
 
+
+//! 界面（本机 HTTP 界面 + 单文件网页 GUI + 小程序运行时），与核心协议/密码学解耦。
+pub mod miniapp;
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 

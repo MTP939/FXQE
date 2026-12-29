@@ -1,13 +1,11 @@
-//! FXQE 核心库：协议、加密、存储、EasyTier 链路与同步全部在这里，四端共用。
+//! FXQE 核心库：四端共用。按职责分组为 `crypto`（密码学，可单独审计）、`net`（网络组件）、
+//! `remote`（内置 RustDesk 远控）、`ui`（本机界面/网页 GUI/小程序），其余为业务与存储模块；
+//! 旧顶层模块路径通过 `pub use` 兼容保留。
 
 pub mod call;
 pub mod calendar;
 pub mod matrix;
 pub mod clipboard;
-pub mod crypto;
-pub mod discovery;
-pub mod doubleratchet;
-pub mod easytier;
 pub mod features;
 pub mod file;
 pub mod folder;
@@ -16,29 +14,38 @@ pub mod group_rules;
 pub mod gamelan;
 pub mod health;
 pub mod hosted;
-pub mod identity;
-pub mod link;
 pub mod lan;
 pub mod nodes;
 pub mod pow;
 pub mod profile;
-pub mod proxy;
-pub mod proto;
-pub mod punch;
 pub mod qr;
-pub mod rd;
-pub mod rdengine;
-pub mod relay;
-pub mod simplex;
-pub mod remote;
 pub mod sos;
-pub mod miniapp;
 pub mod moments;
 pub mod mount;
 pub mod state;
 pub mod store;
 pub mod sync;
-pub mod ui_server;
+
+// ---- 模块分组与兼容路径（旧路径 `crate::xxx` 继续可用）----
+pub mod crypto;
+pub mod ui;
+pub mod remote;
+pub mod net;
+
+pub mod identity { pub use crate::crypto::identity::*; }
+pub mod doubleratchet { pub use crate::crypto::doubleratchet::*; }
+pub mod simplex { pub use crate::crypto::simplex::*; }
+pub mod ui_server { pub use crate::ui::*; }
+pub mod miniapp { pub use crate::ui::miniapp::*; }
+pub mod rd { pub use crate::remote::rd::*; }
+pub mod rdengine { pub use crate::remote::rdengine::*; }
+pub mod discovery { pub use crate::net::discovery::*; }
+pub mod easytier { pub use crate::net::easytier::*; }
+pub mod link { pub use crate::net::link::*; }
+pub mod proto { pub use crate::net::proto::*; }
+pub mod proxy { pub use crate::net::proxy::*; }
+pub mod punch { pub use crate::net::punch::*; }
+pub mod relay { pub use crate::net::relay::*; }
 
 /// 二维码协议前缀：fxqe://（不再兼容其他前缀）
 pub fn norm_qr(s: &str) -> String {

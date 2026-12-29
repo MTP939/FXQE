@@ -3,18 +3,18 @@
 > [!TIP]
 > **在线下载 / 安装 / 帮助**
 > 🌐 下载安装页：**<https://mtp939.github.io/FXQE/>** ｜ 📥 已构建版本：**<https://github.com/MTP939/FXQE/releases/latest>** ｜ 📖 在线帮助：**<https://mtp939.github.io/FXQE/help.html>**
-> 想直接下： [Windows/Linux 便携包](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-pc.zip) · [Android APK](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-arm64.apk) · [全套包](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-all.zip) · [源码包](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-src.zip)
+> 想直接下： [Windows/Linux 便携包](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-pc.zip) · [Android APK](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-arm64.apk) · [全套包](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-all.zip) · [源码包](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-src.zip)
 
-[![Release](https://img.shields.io/badge/release-b3.5.0%20Beta-4ea1ff)](https://github.com/MTP939/FXQE/releases/tag/b3.5.0)
+[![Release](https://img.shields.io/badge/release-b3.5.1%20Beta-4ea1ff)](https://github.com/MTP939/FXQE/releases/tag/b3.5.1)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-33d69f)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android-9aa7b4)](#下载与安装)
 [![下载页](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%E5%AE%89%E8%A3%85%E9%A1%B5-mtp939.github.io%2FFXQE-ffb454)](https://mtp939.github.io/FXQE/)
 
 > 纯 Rust 核心 · 端到端加密 · 内置 EasyTier 虚拟局域网 · QQ 风格界面 · Windows / Linux / Android 三端
 >
-> 版本 **b3.5.0（Beta 测试版）** · 许可证 **AGPL-3.0**（见 `LICENSE`）· 第三方组件见 `NOTICE.md`
+> 版本 **b3.5.1（Beta 测试版）** · 许可证 **AGPL-3.0**（见 `LICENSE`）· 第三方组件见 `NOTICE.md`
 
-> **b3.5.0（Beta）更新摘要**：继续沿用 `b` 前缀（b = Beta 测试版）。① **启动时自动开启 EasyTier 虚拟局域网**（首次自动生成网络名/密钥并保存，公网加好友可用；可在设置里关闭或启动加 `--no-public`）；② **删除启动时的 5 秒开发者信息卡**，「更多 → 帮助」里的同一张卡保留（网页/Windows/Android 三端一致）；③ 远控统一命名为 **内置 RustDesk（FXQE 自己的 GUI）**，不写「自研」，不弹出外部 RustDesk 窗口；④ `ml-dsa` 由 0.0.4 升级到 **0.1.3**（seed 生成 + 兼容旧版 expanded 私钥，本地封存格式不变、可平滑升级）；⑤ 继续清理核心库非测试路径的 `unwrap/expect`；⑥ 新增/保留 b3.4.0 的全部安全整改。
+> **b3.5.1（Beta）更新摘要**：P4 架构整理与安全测试补强。① **密码学独立模块**：`crates/core/src/crypto/`（AEAD/KDF/X448 + `identity` + `doubleratchet` + `simplex`）集中放置，便于单独审计；② **UI / 远控 / 网络分组解耦**：`ui/`（本机 HTTP API + 网页 GUI + 小程序）、`remote/`（权限 + 内置 RustDesk `rd` + 引擎切换）、`net/`（link/proto/proxy/punch/relay/discovery/easytier），旧顶层模块路径通过 `pub use` 兼容；③ **核心库非测试路径 `unwrap/expect` 清零**（X448 改用不会失败的 `Secret::from`，密钥派生/群密钥封装不再 panic）；④ 新增**重放拒绝、并发发送棘轮串行化、旧版 expanded 私钥兼容**安全测试，共 **115 项**通过；⑤ 保留 b3.5.0 的 EasyTier 启动默认开启、删除启动开发者卡、内置 RustDesk（FXQE 自己的 GUI）与 ml-dsa 0.1.3 升级。
 
 FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务器，身份是本机生成的密钥对（32 位网络 ID），好友之间直接加密通信；跨公网加好友依靠汇聚服务器或虚拟局域网地址自动推导，双方同时在线即可互发消息、传文件、语音/视频/看屏/摄像头、远控和一起玩游戏联机。
 
@@ -28,11 +28,11 @@ FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows 11/10 x64 + Linux x64 | [FXQE-b3.5.0-pc.zip](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-pc.zip) | 便携版，解压后双击 `FXQE.exe` 即用（无安装器、无控制台）；含 Linux 版 `FXQE-linux-x64` 与内置 EasyTier |
-| Android 8+ (arm64) | [FXQE-b3.5.0-arm64.apk](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-arm64.apk) | 纯原生界面，内置 EasyTier 无 TUN 模式 |
-| 全套 | [FXQE-b3.5.0-all.zip](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-all.zip) | 使用说明 + APK + PC 包 + 源码包 |
-| 源码 | [FXQE-b3.5.0-src.zip](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-src.zip) | 纯净源码快照（等同于本仓库 `main` 分支） |
-| 手册 | [help.html](https://mtp939.github.io/FXQE/help.html) · [manual.md](https://github.com/MTP939/FXQE/releases/download/b3.5.0/FXQE-b3.5.0-manual.md) | 完整使用说明 |
+| Windows 11/10 x64 + Linux x64 | [FXQE-b3.5.1-pc.zip](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-pc.zip) | 便携版，解压后双击 `FXQE.exe` 即用（无安装器、无控制台）；含 Linux 版 `FXQE-linux-x64` 与内置 EasyTier |
+| Android 8+ (arm64) | [FXQE-b3.5.1-arm64.apk](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-arm64.apk) | 纯原生界面，内置 EasyTier 无 TUN 模式 |
+| 全套 | [FXQE-b3.5.1-all.zip](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-all.zip) | 使用说明 + APK + PC 包 + 源码包 |
+| 源码 | [FXQE-b3.5.1-src.zip](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-src.zip) | 纯净源码快照（等同于本仓库 `main` 分支） |
+| 手册 | [help.html](https://mtp939.github.io/FXQE/help.html) · [manual.md](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-manual.md) | 完整使用说明 |
 
 **安装要点（Windows）**：完整解压 → 保持 `FXQE.exe`、`easytier\`、`easytier-linux\`、`Start-FXQE.cmd` 同目录 → 双击 `FXQE.exe` → 设置启动口令 → 按向导配置 EasyTier（首次配置后启动默认自动开启）。首次开虚拟局域网时 UAC 选“是”。便携包不含 FFmpeg（仅语音/视频/看屏/摄像头需要）。
 
@@ -112,7 +112,7 @@ fxqe doc --out 使用说明.html
 > CLI 与网页版共用同一核心库；`fxqe web` 等价于 `fxqe run`，网页端功能与 Windows 网页版一致。
 
 ### Android
-- 安装 `FXQE-b3.5.0-arm64.apk`（arm64-v8a，Android 8+；内置 `libfxqe.so` 与 EasyTier arm64 可执行文件）。
+- 安装 `FXQE-b3.5.1-arm64.apk`（arm64-v8a，Android 8+；内置 `libfxqe.so` 与 EasyTier arm64 可执行文件）。
 - 启动：首次设置启动密码/之后输入密码 → 原生主界面（启动不再显示开发者信息卡；「更多 → 帮助」里可打开）。
 - 内置 EasyTier 启动时自动拉起（无 TUN 模式），首次启动同时配置启动密码与 EasyTier 参数。
 - 「更多」菜单包含：联机与虚拟网、扫码/加好友/加群、群管理/成员/拉好友、节点、文件库、语音/视频/看屏/摄像头、通话设置、远控邀请/连接、文件夹共享、一次性邀请码、**安卓被控：开始/停止共享本机屏幕**、昵称、汇聚、同步、帮助。
@@ -140,7 +140,7 @@ RUST_MIN_STACK=33554432 cargo test -p fxqe-core
 
 # Android（需 Android SDK、NDK、JDK 17；脚本会按需下载 ZXing 与 EasyTier arm64）
 bash packaging/android/build-apk.sh
-# 产物：dist/android/FXQE-b3.5.0-arm64.apk
+# 产物：dist/android/FXQE-b3.5.1-arm64.apk
 ```
 
 > 源码包/仓库不含 `target/`、`dist/`、APK、exe、EasyTier 二进制、数据库与身份私钥；运行 `cargo test` 或构建脚本时按需下载依赖。
@@ -153,18 +153,17 @@ bash packaging/android/build-apk.sh
 p2p-im/
 ├─ Cargo.toml / Cargo.lock           工作区（crates/core、apps/cli、apps/android/rust）
 ├─ crates/core/                      核心库（所有平台共用）
-│  ├─ src/main.rs                    启动入口/CLI 主流程（run/web/ui 等）
-│  ├─ src/easytier.rs                EasyTier v2.6 配置生成与 EtFlags（默认不转发）
-│  ├─ src/lan.rs                     虚拟局域网（自有网络 + 加密保存的好友网络 + 参数）
+│  ├─ src/crypto/                    密码学独立模块（便于审计）：mod.rs(AEAD/KDF/X448) + identity + doubleratchet + simplex
+│  ├─ src/net/                       网络组件：link / proto / proxy / punch / relay / discovery / easytier
+│  ├─ src/remote/                    远控模块：mod.rs(权限) + rd/(内置 RustDesk 抓屏/输入/协议/分块帧) + rdengine.rs
+│  ├─ src/ui/                        界面模块：mod.rs(本机 HTTP API 127.0.0.1:8737) + ui.html(QQ 风格网页 GUI) + miniapp.rs
+│  ├─ src/lan.rs                     虚拟局域网（自有网络 + 加密保存的好友网络 + 参数；设置可启停）
 │  ├─ src/gamelan.rs                 一起玩游戏/开服发现（UDP 25788 播报 + 端口扫描）
 │  ├─ src/call.rs                    语音/视频/看屏/摄像头（ffmpeg/ffplay 全屏）
-│  ├─ src/sync.rs / link.rs / proto.rs / ratchet.rs / simplex.rs   加密会话与同步帧
+│  ├─ src/sync.rs                    加密会话与同步帧（使用 crypto/ 模块）
 │  ├─ src/group_rules.rs             多语言自然语言群规则解析与拦截
-│  ├─ src/miniapp* / wasm*           小程序与 WASM 沙箱
-│  ├─ src/rd/                        RustDesk 协议/抓屏/输入/连续帧移植子集
-│  ├─ src/rdengine.rs / remote.rs    远控引擎切换与权限
-│  ├─ src/ui_server.rs               本机界面 HTTP API（127.0.0.1:8737）
-│  └─ src/ui.html                    QQ 风格网页界面（单文件，内嵌帮助手册）
+│  ├─ src/store.rs / state.rs        加密 SQLite 存储与状态
+│  └─ src/lib.rs                     模块分组与旧路径兼容 re-export
 ├─ apps/cli/                         命令行 + Windows 原生 GUI
 │  ├─ src/main.rs                    全部 CLI 命令
 │  ├─ src/gui_win.rs                 Windows 原生 QQ 风格窗口（Win32 自绘）
@@ -193,7 +192,7 @@ p2p-im/
 
 ---
 
-## 六、能力说明（b3.5.0 已实现）
+## 六、能力说明（b3.5.1 已实现）
 
 - **三端能力同一水平线**：网页版、Windows 原生 QQ 风格窗口、Android 原生界面共用同一核心库与同一套 HTTP API。搜索、日历、话题线程、小程序（WASM 沙箱）、Matrix 联邦互通、语音/视频/看屏/摄像头、内置 RustDesk、共享文件夹挂载、虚拟局域网与一起玩游戏，三端都内置了原生入口。
   - Windows 原生窗口：左侧/「更多」菜单新增「🔍 全局搜索（原生）」「📅 日历日程（原生）」「🧩 小程序中心（原生）」「🧵 话题线程回复（原生）」「🌐 Matrix 联邦互通（原生）」，与完整功能面板（网页版）同源。
@@ -207,17 +206,19 @@ p2p-im/
 
 ---
 
-## 七、安全整改与如实边界（b3.5.0 Beta）
+## 七、安全整改与如实边界（b3.5.1 Beta）
 
-> **版本号说明**：版本展示前缀为 `b`，含义是 **Beta 测试版**（如 `b3.5.0`，GitHub 标签为 `b3.5.0`；Cargo 包内语义化版本仍为 `3.5.0`）。
+> **版本号说明**：版本展示前缀为 `b`，含义是 **Beta 测试版**（如 `b3.5.1`，GitHub 标签为 `b3.5.1`；Cargo 包内语义化版本仍为 `3.5.1`）。
 
-**b3.5.0 本轮改动**
+**b3.5.0 已完成的安全与体验整改（b3.5.1 继续保留）**
 
 - **启动即开启 EasyTier**：`lan::enabled()` 在未显式关闭时默认开启；首次启动自动生成本机虚拟局域网名/密钥并用本机私钥加密保存，启动时自动拉起 EasyTier 并刷新公网可推导地址，便于公网加好友。设置页仍可手动关闭，或启动时加 `--no-public`。
 - **删除启动开发者信息卡**：网页版 `#splashMask` 默认隐藏、不再启动计时；Windows 不再调用启动信息卡；Android `onCreate` 直接进入口令/主界面。**「更多 → 帮助」里的同一张开发者信息卡保留**（含「有问题请联系我 QQ」与联系邮箱）。
 - **内置 RustDesk（FXQE 自己的 GUI）**：远控能力/window/源码包全部保留（`third_party/rustdesk-1.5.5/`、`crates/core/src/rd*`、`rdengine.rs`、`remote.rs`），文案统一为「内置 RustDesk」，不写「自研」，不声称外部 RustDesk 窗口；联机前 6 位码面板、联机后整屏观看都在 FXQE 自己的 GUI 内完成，关闭一次即彻底退出。
 - **`ml-dsa` 升级到 0.1.3**：签名/验签/私钥仍为 ML-DSA-87（FIPS 204 Level 5）；新身份用 32 字节随机 seed 生成，落盘仍导出并加密封存 FIPS 204 expanded 私钥（4896 字节），因此旧版 b3.4.0 的密钥文件、`self_seal` 封存的棘轮状态与明文缓存可直接平滑升级，不需要重建身份。
-- **`unwrap/expect` 清理**：核心库非测试路径的 `unwrap/expect` 继续收敛（链接握手、同步帧序列化、本机接口 JSON、打洞表锁、二维码兜底等改为安全兜底）；剩余主要集中在旧 CLI 与测试代码，未声称全量清零。
+- **核心库非测试路径 `unwrap/expect` 清零**：X448 私钥改用不会失败的 `Secret::from([u8;56])`，DH 失败返回零共享密钥由上层拒绝，群密钥 ChaCha 构造改用固定 `Key`，链接握手/同步帧序列化/本机接口 JSON/打洞表锁/二维码兜底全部改为安全兜底；测试代码与旧 CLI 仍保留部分 `expect`。
+- **架构分组（P4）**：新增 `crypto/`、`net/`、`remote/`、`ui/` 四个模块目录，旧顶层路径（如 `crate::identity`、`crate::rd`、`crate::ui_server`、`crate::link`）通过 `pub use` 兼容保留；`lan` 仍是独立模块，按用户要求启动默认开启、可在设置关闭（`--no-public`）。
+- **安全测试补强**：新增 `dr_replay_rejected_and_parallel_send_safe`（同一密文重放拒绝 + 多线程并发发送棘轮串行化）、`expanded_secret_compat_with_b350`（旧版 4896 字节 expanded 私钥可载入并保持 `self_seal` 兼容）。
 - **保留 b3.4.0 安全整改**：无明文降级、严格 `qdr1:`/`qe1:` 入站校验、本机接口 `api_token` + 同源 Origin + 敏感操作二次确认、棘轮状态/明文缓存 `sealed1:`/`ps1:` 加密落库、旧简易棘轮下线、远控被控端默认关闭 + 一次性邀请码 + 默认仅观看、0600 文件权限与 `security.log`。
 
 **前向保密边界（如实说明）**
@@ -233,8 +234,8 @@ p2p-im/
 
 **仍未完成 / 已知风险**
 
-- 存量 `unwrap/expect` 全量清理尚未完成（核心库非测试路径已收敛，剩余主要在旧 CLI 与测试辅助路径）。
-- 架构层面：密码学逻辑集中在 `crypto` / `identity` / `doubleratchet` / `simplex` 模块，日志分级与安全告警单独落盘已完成；但「核心库与 UI/远控彻底解耦」尚未实施，仅为后续路线。虚拟局域网按用户要求改为**启动默认开启**（不再是默认关闭的可选插件），仍保留设置开关与 `--no-public`。
+- 核心库非测试路径 `unwrap/expect` 已清零；**测试代码与旧 CLI 仍保留部分 `expect`**（CLI 参数/打开数据库失败时直接打印错误退出），未声称全仓零 panic。
+- 架构层面：已按 `crypto` / `net` / `remote` / `ui` 分组（旧路径兼容），但仍是同一个 `fxqe-core` crate 内模块，不是独立 crate 边界；「虚拟局域网改为默认关闭的可选插件」与用户“启动即开启 EasyTier”要求冲突，因此保持**独立 `lan` 模块 + 可随时关闭**（设置开关 / `--no-public`），不默认关闭。
 - **未经第三方安全审计**。请把它当开源实验/Beta 项目使用，高敏感场景请先自行审计。
 - 启动开发者信息卡已删除；「更多 → 帮助」里的开发者信息卡保留。
 
