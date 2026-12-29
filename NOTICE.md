@@ -7,10 +7,10 @@
 >
 > | 平台 | 文件 | 直接下载 |
 > | --- | --- | --- |
-> | Windows 11/10 x64 + Linux x64 便携版 | `FXQE-b3.5.1-pc.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-pc.zip) |
-> | Android 8+（arm64） | `FXQE-b3.5.1-arm64.apk` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-arm64.apk) |
-> | 全套（说明 + APK + PC 包 + 源码包） | `FXQE-b3.5.1-all.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-all.zip) |
-> | 纯净源码包 | `FXQE-b3.5.1-src.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.1/FXQE-b3.5.1-src.zip) |
+> | Windows 11/10 x64 + Linux x64 便携版 | `FXQE-b3.5.2-pc.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.2/FXQE-b3.5.2-pc.zip) |
+> | Android 8+（arm64） | `FXQE-b3.5.2-arm64.apk` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.2/FXQE-b3.5.2-arm64.apk) |
+> | 全套（说明 + APK + PC 包 + 源码包） | `FXQE-b3.5.2-all.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.2/FXQE-b3.5.2-all.zip) |
+> | 纯净源码包 | `FXQE-b3.5.2-src.zip` | [下载](https://github.com/MTP939/FXQE/releases/download/b3.5.2/FXQE-b3.5.2-src.zip) |
 
 
 FXQE 本体以 **GNU Affero General Public License v3.0（AGPL-3.0）** 发布，完整条款见根目录 `LICENSE`。

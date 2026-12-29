@@ -4491,7 +4491,7 @@ unsafe fn rdview_run(port: u16, conv: String, session: String) {
         std::ptr::null_mut(),
     );
     if hwnd.is_null() { return; }
-    stp.as_mut().unwrap().port = port;
+    if let Some(p) = stp.as_mut() { p.port = port; }
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, stp as isize);
     VIEW_HWND.store(hwnd as isize, std::sync::atomic::Ordering::SeqCst);
     SetForegroundWindow(hwnd);

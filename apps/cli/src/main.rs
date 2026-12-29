@@ -26,6 +26,26 @@ fn arg_value(args: &[String], key: &str) -> Option<String> {
     args.iter().position(|a| a == key).and_then(|i| args.get(i + 1).cloned())
 }
 
+
+/// CLI 友好退出：参数/IO/数据库错误直接打印原因并以非 0 退出，不 panic、不打印回溯
+trait OrDie<T> { fn or_die(self, msg: &str) -> T; }
+impl<T, E: std::fmt::Display> OrDie<T> for Result<T, E> {
+    fn or_die(self, msg: &str) -> T {
+        match self {
+            Ok(v) => v,
+            Err(e) => { eprintln!("错误：{msg}：{e}"); std::process::exit(1); }
+        }
+    }
+}
+impl<T> OrDie<T> for Option<T> {
+    fn or_die(self, msg: &str) -> T {
+        match self {
+            Some(v) => v,
+            None => { eprintln!("错误：缺少或无效参数：{msg}"); std::process::exit(1); }
+        }
+    }
+}
+
 fn password(args: &[String]) -> String {
     if let Some(p) = arg_value(args, "--password") {
         return p;
@@ -403,7 +423,7 @@ fn cmd_remote(args: &[String]) {
             let ttl: i64 = arg_value(args, "--ttl").and_then(|v| v.parse().ok()).unwrap_or(600);
             let inv = Invite::create(&id, perm, ttl);
             let path = home().join(format!("{}.json", inv.invite_id));
-            std::fs::write(&path, serde_json::to_string_pretty(&inv).unwrap()).ok();
+            std::fs::write(&path, serde_json::to_string_pretty(&inv).unwrap_or_default()).ok();
             println!("邀请已生成（{}，{} 秒后失效）", inv.permission.as_str(), ttl);
             println!("  invite_id : {}", inv.invite_id);
             println!("  file      : {}", path.display());
@@ -411,15 +431,15 @@ fn cmd_remote(args: &[String]) {
         }
         "request" => {
             let id = load_identity(args);
-            let to = arg_value(args, "--to").expect("--to ip:port");
-            let inv_path = arg_value(args, "--invite-file").expect("--invite-file 邀请文件");
-            let raw = std::fs::read(&inv_path).expect("读邀请文件失败");
-            let inv: Invite = serde_json::from_slice(&raw).expect("邀请格式不对");
+            let to = arg_value(args, "--to").or_die("--to ip:port");
+            let inv_path = arg_value(args, "--invite-file").or_die("--invite-file 邀请文件");
+            let raw = std::fs::read(&inv_path).or_die("读邀请文件失败");
+            let inv: Invite = serde_json::from_slice(&raw).or_die("邀请格式不对");
             if !inv.verify() {
                 eprintln!("邀请签名校验失败，拒绝使用");
                 std::process::exit(1);
             }
-            let store = Store::open(&db_path()).expect("db");
+            let store = Store::open(&db_path()).or_die("db");
             let mut s = match link::dial(&to, &id) {
                 Ok(s) => s,
                 Err(e) => {
@@ -448,8 +468,8 @@ fn cmd_remote(args: &[String]) {
         }
         "input" => {
             let id = load_identity(args);
-            let to = arg_value(args, "--to").expect("--to ip:port");
-            let sid = arg_value(args, "--session").expect("--session 会话ID");
+            let to = arg_value(args, "--to").or_die("--to ip:port");
+            let sid = arg_value(args, "--session").or_die("--session 会话ID");
             let action = arg_value(args, "--action").unwrap_or_else(|| "click".into());
             let mut p = serde_json::json!({
                 "session_id": sid, "action": action,
@@ -477,7 +497,7 @@ fn cmd_remote(args: &[String]) {
         }
         "list" => {
             let id = load_identity(args);
-            let store = Store::open(&db_path()).expect("db");
+            let store = Store::open(&db_path()).or_die("db");
             println!("本机 {} 的远控会话：", id.peer_id());
             let rows = store.remote_sessions();
             if rows.is_empty() {
@@ -489,8 +509,8 @@ fn cmd_remote(args: &[String]) {
         }
         "end" => {
             let id = load_identity(args);
-            let to = arg_value(args, "--to").expect("--to ip:port");
-            let sid = arg_value(args, "--session").expect("--session 会话ID");
+            let to = arg_value(args, "--to").or_die("--to ip:port");
+            let sid = arg_value(args, "--session").or_die("--session 会话ID");
             let mut s = match link::dial(&to, &id) {
                 Ok(s) => s,
                 Err(e) => {
@@ -516,7 +536,7 @@ fn cmd_remote(args: &[String]) {
 
 fn cmd_send_file(args: &[String]) {
     let id = load_identity(args);
-    let store = Store::open(&db_path()).expect("打开库失败");
+    let store = Store::open(&db_path()).or_die("打开库失败");
     let to = arg_value(args, "--to").unwrap_or_else(|| {
         eprintln!("缺少 --to ip:port");
         std::process::exit(1)
@@ -542,14 +562,14 @@ fn cmd_send_file(args: &[String]) {
 fn cmd_init(args: &[String]) {
     let pw = password(args);
     let dir = home();
-    std::fs::create_dir_all(&dir).expect("创建目录失败");
+    std::fs::create_dir_all(&dir).or_die("创建目录失败");
     if dir.join("identity.keystore.json").exists() {
         eprintln!("已存在身份密钥：{}", dir.display());
         std::process::exit(1);
     }
     let id = Identity::generate();
-    id.save_encrypted(&dir, &pw).expect("保存密钥失败");
-    let store = Store::open(&db_path()).expect("建库失败");
+    id.save_encrypted(&dir, &pw).or_die("保存密钥失败");
+    let store = Store::open(&db_path()).or_die("建库失败");
     let name = arg_value(args, "--name").unwrap_or_else(|| "本机".into());
     store.upsert_public_key(&id.public_hex(), &id.peer_id(), Some(&name)).ok();
     store.config_set("nickname", &name).ok();
@@ -591,7 +611,7 @@ fn cmd_et(args: &[String]) {
             println!("合计 {} 个节点，tcp 可达 {} 个", results.len(), alive);
         }
         "config" => {
-            let store = Store::open(&db_path()).expect("建库失败");
+            let store = Store::open(&db_path()).or_die("建库失败");
             let network = arg_value(args, "--network")
                 .or_else(|| store.config_get("network_name"))
                 .unwrap_or_else(|| "fxqe-default".into());
@@ -611,7 +631,7 @@ fn cmd_et(args: &[String]) {
                 flags: fxqe_core::easytier::EtFlags::default(),
             };
             let path = home().join("easytier.toml");
-            cfg.write(&path).expect("写配置失败");
+            cfg.write(&path).or_die("写配置失败");
             println!("已生成 {}", path.display());
             println!("包含 {} 个公共节点：", PUBLIC_NODES.len());
             for n in PUBLIC_NODES {
@@ -678,19 +698,19 @@ fn spawn_retrier(id: Identity) {
 
 fn cmd_serve(args: &[String]) {
     let id = load_identity(args);
-    let _store = Store::open(&db_path()).expect("建库失败");
+    let _store = Store::open(&db_path()).or_die("建库失败");
     let port: u16 = arg_value(args, "--port")
         .and_then(|p| p.parse().ok())
         .unwrap_or(12000);
     let bind = format!("0.0.0.0:{port}");
-    let listener = TcpListener::bind(&bind).expect("端口占用");
+    let listener = TcpListener::bind(&bind).or_die("端口占用");
     println!("fxqe 监听中 {bind}  peer={}", id.peer_id());
 
     // 上线同步：后台线程，不阻塞首屏
     {
         let id2 = id.clone();
         std::thread::spawn(move || {
-            let store2 = Store::open(&db_path()).expect("sync db");
+            let store2 = Store::open(&db_path()).or_die("sync db");
             let addrs = sync::addresses_from_config(&store2);
             if addrs.is_empty() {
                 return;
@@ -719,7 +739,7 @@ fn cmd_serve(args: &[String]) {
         let id3 = id.clone();
         std::thread::spawn(move || match link::accept(stream, &id3, addr) {
             Ok(session) => {
-                let store3 = Store::open(&db_path()).expect("worker db");
+                let store3 = Store::open(&db_path()).or_die("worker db");
                 sync::serve_session(session, &id3, &store3);
             }
             Err(e) => eprintln!("握手失败：{e}"),
@@ -729,7 +749,7 @@ fn cmd_serve(args: &[String]) {
 
 fn cmd_send(args: &[String]) {
     let id = load_identity(args);
-    let to = arg_value(args, "--to").expect("--to ip:port");
+    let to = arg_value(args, "--to").or_die("--to ip:port");
     let text = arg_value(args, "--text").unwrap_or_default();
     // 会话 ID 必须在握手之后确定：默认用对方的 peer_id，而不是自己的。
     // 早期版本这里回退成自己的 peer_id，会导致「自己发的消息落在自己的会话里」，
@@ -745,7 +765,7 @@ fn cmd_send(args: &[String]) {
     let conv = explicit_conv.unwrap_or_else(|| session.peer.peer_id.clone());
     // 敏感词拦截：群聊用群主签名的词表，私聊用本地词表；全部本地运算，不外发
     {
-        let store = Store::open(&db_path()).expect("db");
+        let store = Store::open(&db_path()).or_die("db");
         let mut words: Vec<String> = store
             .config_get("sensitive_words")
             .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
@@ -760,7 +780,7 @@ fn cmd_send(args: &[String]) {
             std::process::exit(3);
         }
     }
-    let store = Store::open(&db_path()).expect("db");
+    let store = Store::open(&db_path()).or_die("db");
     let peer_hex = hex::encode(&session.peer.public_key);
     store
         .upsert_contact(&session.peer.peer_id, &peer_hex, &to, None)
@@ -772,7 +792,7 @@ fn cmd_send(args: &[String]) {
         None => { eprintln!("加密失败：缺少对方的密钥协商信息，消息未发送"); return; }
     };
     let msg = SignedMessage::create(&id, &conv, &text, "text", seq);
-    let payload = serde_json::to_value(&msg).unwrap();
+    let payload = serde_json::to_value(&msg).unwrap_or(serde_json::Value::Null);
     store
         .insert_message_at(
             &msg.uuid,
@@ -781,7 +801,7 @@ fn cmd_send(args: &[String]) {
             &msg.sender_public,
             msg.seq,
             &msg.body.kind,
-            &serde_json::to_string(&msg.body).unwrap(),
+            &serde_json::to_string(&msg.body).unwrap_or_default(),
             &msg.signature,
             MsgState::Pending.as_str(),
             Some(msg.ts),
@@ -943,7 +963,7 @@ fn cmd_run(args: &[String]) {
             eprintln!("保存身份失败：{e}");
             std::process::exit(1);
         }
-        let store = Store::open(&db_path()).expect("建库失败");
+        let store = Store::open(&db_path()).or_die("建库失败");
         let name = arg_value(args, "--name").unwrap_or_else(|| "我".into());
         store.upsert_public_key(&id.public_hex(), &id.peer_id(), Some(&name)).ok();
         store.config_set("nickname", &name).ok();
@@ -1148,7 +1168,7 @@ fn cmd_run(args: &[String]) {
             });
             // 等界面服务把第一个请求接起来（最多 5 秒）
             for _ in 0..50 {
-                let sa: std::net::SocketAddr = format!("127.0.0.1:{ui_port}").parse().unwrap();
+                let sa: std::net::SocketAddr = format!("127.0.0.1:{ui_port}").parse().unwrap_or_else(|_| std::net::SocketAddr::from(([127, 0, 0, 1], ui_port)));
                 if std::net::TcpStream::connect_timeout(&sa, std::time::Duration::from_millis(150)).is_ok() {
                     break;
                 }
@@ -1620,7 +1640,7 @@ fn elevate(bin: &str, args: &[&str]) -> bool {
 
 fn cmd_sync(args: &[String]) {
     let id = load_identity(args);
-    let store = Store::open(&db_path()).expect("db");
+    let store = Store::open(&db_path()).or_die("db");
     let mut addrs = Vec::new();
     if let Some(a) = arg_value(args, "--addr") {
         addrs.push(a);
@@ -1659,7 +1679,7 @@ fn cmd_sync(args: &[String]) {
 
 fn cmd_status(args: &[String]) {
     let id = load_identity(args);
-    let store = Store::open(&db_path()).expect("db");
+    let store = Store::open(&db_path()).or_die("db");
     println!("节点 ID : {}", id.peer_id());
     println!("数据目录 : {}", home().display());
     println!("消息总数 : {}", store.message_count());
@@ -1682,9 +1702,9 @@ fn cmd_status(args: &[String]) {
 
 fn cmd_revoke_msg(args: &[String]) {
     let id = load_identity(args);
-    let to = arg_value(args, "--to").expect("--to ip:port");
-    let uuid = arg_value(args, "--uuid").expect("--uuid 消息ID");
-    let store = Store::open(&db_path()).expect("db");
+    let to = arg_value(args, "--to").or_die("--to ip:port");
+    let uuid = arg_value(args, "--uuid").or_die("--uuid 消息ID");
+    let store = Store::open(&db_path()).or_die("db");
     let sender_public = id.public_hex();
     let _payload = format!("{uuid}|{sender_public}");
     let mut session = match link::dial(&to, &id) {
@@ -1723,7 +1743,7 @@ fn cmd_group(args: &[String]) {
     match sub {
         "create" => {
             let id = load_identity(args);
-            let store = Store::open(&db_path()).expect("db");
+            let store = Store::open(&db_path()).or_die("db");
             let gid = arg_value(args, "--id").unwrap_or_else(|| "g1".into());
             let name = arg_value(args, "--name").unwrap_or_else(|| "新群".into());
             let mode = arg_value(args, "--mode").unwrap_or_else(|| "A".into());
@@ -1763,7 +1783,7 @@ fn cmd_group(args: &[String]) {
                 notice: String::new(), rules: Default::default(), number: number.clone(),
             };
             let signature = id.sign_canonical(&meta);
-            let meta_json = serde_json::to_string(&meta).unwrap();
+            let meta_json = serde_json::to_string(&meta).unwrap_or_default();
             let signed = fxqe_core::group::SignedGroupMeta { meta: meta.clone(), signature: signature.clone() };
             println!("签名校验：{}", signed.verify());
             store
@@ -1783,7 +1803,7 @@ fn cmd_group(args: &[String]) {
         }
         "list" => {
             let id = load_identity(args);
-            let store = Store::open(&db_path()).expect("db");
+            let store = Store::open(&db_path()).or_die("db");
             println!("本机 {} 的群：", id.peer_id());
             for g in store.groups() {
                 println!("  {} {} v{} mode={} 成员{}人", g.id, g.name.unwrap_or_default(), g.version, g.mode, store.members(&g.id).len());
@@ -1798,7 +1818,7 @@ fn cmd_group(args: &[String]) {
 
 
 fn cmd_contacts(args: &[String]) {
-    let store = Store::open(&db_path()).expect("库");
+    let store = Store::open(&db_path()).or_die("库");
     let me = load_identity(args).peer_id();
     if let Some(peer) = arg_value(args, "--peer") {
         if let Some(name) = arg_value(args, "--name") {
@@ -1820,7 +1840,7 @@ fn cmd_contacts(args: &[String]) {
 }
 
 fn cmd_unread(args: &[String]) {
-    let store = Store::open(&db_path()).expect("库");
+    let store = Store::open(&db_path()).or_die("库");
     let me = load_identity(args).peer_id();
     let mut total = 0;
     for c in store.contacts().unwrap_or_default() {
@@ -1834,7 +1854,7 @@ fn cmd_unread(args: &[String]) {
 }
 
 fn cmd_search(args: &[String]) {
-    let store = Store::open(&db_path()).expect("库");
+    let store = Store::open(&db_path()).or_die("库");
     let q = arg_value(args, "--q").unwrap_or_default();
     let conv = arg_value(args, "--conv");
     let hits = store.search(&q, conv.as_deref(), 30);
@@ -1846,8 +1866,8 @@ fn cmd_search(args: &[String]) {
 }
 
 fn cmd_delete_one(args: &[String]) {
-    let store = Store::open(&db_path()).expect("库");
-    let uuid = arg_value(args, "--uuid").expect("--uuid");
+    let store = Store::open(&db_path()).or_die("库");
+    let uuid = arg_value(args, "--uuid").or_die("--uuid");
     if store.delete_local(&uuid) {
         println!("已本地删除 {uuid}（不影响对方）");
     } else {
@@ -1856,8 +1876,8 @@ fn cmd_delete_one(args: &[String]) {
 }
 
 fn cmd_export(args: &[String]) {
-    let store = Store::open(&db_path()).expect("库");
-    let conv = arg_value(args, "--conv").expect("--conv");
+    let store = Store::open(&db_path()).or_die("库");
+    let conv = arg_value(args, "--conv").or_die("--conv");
     let json = args.iter().any(|a| a == "--json");
     let msgs = store.conv_messages(&conv, 100000);
     let path = home().join(format!("export-{}-{}.{}", conv, fxqe_core::now(), if json { "json" } else { "md" }));
@@ -1878,10 +1898,10 @@ fn cmd_export(args: &[String]) {
 }
 
 fn cmd_emoji(args: &[String]) {
-    let store = Store::open(&db_path()).expect("库");
+    let store = Store::open(&db_path()).or_die("库");
     match args.get(2).map(|s| s.as_str()).unwrap_or("list") {
         "import" => {
-            let path = arg_value(args, "--path").expect("--path");
+            let path = arg_value(args, "--path").or_die("--path");
             let group = arg_value(args, "--group").unwrap_or_else(|| "默认".into());
             match fxqe_core::features::import_emoji(&home(), &store, std::path::Path::new(&path), &group) {
                 Ok(h) => println!("已导入表情 {h}"),
@@ -1906,7 +1926,7 @@ fn cmd_backup(args: &[String]) {
 }
 
 fn cmd_restore(args: &[String]) {
-    let file = arg_value(args, "--file").expect("--file");
+    let file = arg_value(args, "--file").or_die("--file");
     match fxqe_core::features::restore(&home(), std::path::Path::new(&file), &password(args)) {
         Ok(peer) => println!("恢复完成，身份 {peer}。请重启 serve/ui"),
         Err(e) => println!("恢复失败：{e}"),
@@ -1915,7 +1935,7 @@ fn cmd_restore(args: &[String]) {
 
 fn cmd_retry(args: &[String]) {
     let id = load_identity(args);
-    let store = Store::open(&db_path()).expect("库");
+    let store = Store::open(&db_path()).or_die("库");
     let (ok, fail) = fxqe_core::features::retry_once(&id, &store);
     println!("重试完成：成功 {ok} 条，失败 {fail} 条");
 }
@@ -1950,7 +1970,7 @@ fn cmd_clean(args: &[String]) {
 }
 
 fn cmd_logs(args: &[String]) {
-    let store = Store::open(&db_path()).expect("库");
+    let store = Store::open(&db_path()).or_die("库");
     match args.get(2).map(|s| s.as_str()).unwrap_or("export") {
         _ => match fxqe_core::features::export_logs(&store, &home()) {
             Ok((p, n)) => println!("已导出 {n} 条日志 → {}", p.display()),
@@ -1961,10 +1981,10 @@ fn cmd_logs(args: &[String]) {
 
 fn cmd_edit(args: &[String]) {
     let id = load_identity(args);
-    let store = Store::open(&db_path()).expect("库");
-    let to = arg_value(args, "--to").expect("--to ip:port");
-    let uuid = arg_value(args, "--uuid").expect("--uuid");
-    let text = arg_value(args, "--text").expect("--text");
+    let store = Store::open(&db_path()).or_die("库");
+    let to = arg_value(args, "--to").or_die("--to ip:port");
+    let uuid = arg_value(args, "--uuid").or_die("--uuid");
+    let text = arg_value(args, "--text").or_die("--text");
     let base_seq = store.conv_cursor("edit") + 1;
     let mut s = match link::dial(&to, &id) {
         Ok(s) => s,
@@ -1989,7 +2009,7 @@ fn cmd_edit(args: &[String]) {
 }
 
 fn cmd_stats(args: &[String]) {
-    let store = Store::open(&db_path()).expect("库");
+    let store = Store::open(&db_path()).or_die("库");
     let id = load_identity(args);
     let (m, f, g, c) = store.stats();
     println!("身份 {}", id.peer_id());
@@ -1998,8 +2018,8 @@ fn cmd_stats(args: &[String]) {
 
 
 fn cmd_flag(args: &[String], kind: &str) {
-    let store = Store::open(&db_path()).expect("库");
-    let id = arg_value(args, "--conv").or_else(|| arg_value(args, "--peer")).expect("--conv 或 --peer");
+    let store = Store::open(&db_path()).or_die("库");
+    let id = arg_value(args, "--conv").or_else(|| arg_value(args, "--peer")).or_die("--conv 或 --peer");
     if args.iter().any(|a| a == "--off") {
         fxqe_core::features::set_flag(&store, kind, &id, false);
         println!("已关闭 {kind}：{id}");
@@ -2010,8 +2030,8 @@ fn cmd_flag(args: &[String], kind: &str) {
 }
 
 fn cmd_draft(args: &[String]) {
-    let store = Store::open(&db_path()).expect("库");
-    let conv = arg_value(args, "--conv").expect("--conv");
+    let store = Store::open(&db_path()).or_die("库");
+    let conv = arg_value(args, "--conv").or_die("--conv");
     match arg_value(args, "--text") {
         Some(t) => {
             fxqe_core::features::save_draft(&store, &conv, &t);
@@ -2025,8 +2045,8 @@ fn cmd_draft(args: &[String]) {
 }
 
 fn cmd_clear(args: &[String]) {
-    let store = Store::open(&db_path()).expect("库");
-    let conv = arg_value(args, "--conv").expect("--conv");
+    let store = Store::open(&db_path()).or_die("库");
+    let conv = arg_value(args, "--conv").or_die("--conv");
     let n = match arg_value(args, "--before-days").and_then(|v| v.parse::<i64>().ok()) {
         Some(d) => store.purge_before(&conv, fxqe_core::now() - d * 86400),
         None => store.purge_conv(&conv),
@@ -2036,8 +2056,8 @@ fn cmd_clear(args: &[String]) {
 }
 
 fn cmd_ttl(args: &[String]) {
-    let store = Store::open(&db_path()).expect("库");
-    let conv = arg_value(args, "--conv").expect("--conv");
+    let store = Store::open(&db_path()).or_die("库");
+    let conv = arg_value(args, "--conv").or_die("--conv");
     let days: i64 = arg_value(args, "--days").and_then(|v| v.parse().ok()).unwrap_or(0);
     fxqe_core::features::set_flag(&store, "ttl", &conv, days > 0);
     store.config_set(&format!("ttl:{conv}"), &days.to_string()).ok();
@@ -2047,9 +2067,9 @@ fn cmd_ttl(args: &[String]) {
 
 fn cmd_forward(args: &[String]) {
     let id = load_identity(args);
-    let store = Store::open(&db_path()).expect("库");
-    let to = arg_value(args, "--to").expect("--to ip:port");
-    let uuid = arg_value(args, "--uuid").expect("--uuid");
+    let store = Store::open(&db_path()).or_die("库");
+    let to = arg_value(args, "--to").or_die("--to ip:port");
+    let uuid = arg_value(args, "--uuid").or_die("--uuid");
     let note = arg_value(args, "--text").unwrap_or_default();
     let text = store
         .search(&uuid, None, 1)
@@ -2072,9 +2092,9 @@ fn cmd_forward(args: &[String]) {
         None => { println!("加密失败：缺少对方的密钥协商信息"); return; }
     };
     let msg = SignedMessage::create(&id, &conv, &body, "text", seq);
-    if s.send_value(&frame("msg", serde_json::to_value(&msg).unwrap())).is_ok() {
+    if s.send_value(&frame("msg", serde_json::to_value(&msg).unwrap_or(serde_json::Value::Null))).is_ok() {
         store.insert_message(&msg.uuid, &conv, &msg.sender, &msg.sender_public, seq, "text",
-            &serde_json::to_string(&msg.body).unwrap(), &msg.signature, MsgState::Sent.as_str()).ok();
+            &serde_json::to_string(&msg.body).unwrap_or_default(), &msg.signature, MsgState::Sent.as_str()).ok();
         println!("已转发 {}", msg.uuid);
     } else {
         println!("转发失败");
@@ -2082,8 +2102,8 @@ fn cmd_forward(args: &[String]) {
 }
 
 fn cmd_html(args: &[String]) {
-    let store = Store::open(&db_path()).expect("库");
-    let conv = arg_value(args, "--conv").expect("--conv");
+    let store = Store::open(&db_path()).or_die("库");
+    let conv = arg_value(args, "--conv").or_die("--conv");
     match fxqe_core::features::export_html(&store, &home(), &conv) {
         Ok((p, n)) => println!("已导出 {n} 条 → {}", p.display()),
         Err(e) => println!("导出失败：{e}"),
@@ -2105,7 +2125,7 @@ fn cmd_heal(args: &[String]) {
     let sub = args.get(2).map(|s| s.as_str()).unwrap_or("");
     match sub {
         "restore" => {
-            let key = arg_value(args, "--url").or_else(|| arg_value(args, "--name")).expect("--url 或 --name");
+            let key = arg_value(args, "--url").or_else(|| arg_value(args, "--name")).or_die("--url 或 --name");
             let list = fxqe_core::health::restore(&home, &key);
             let n = list.iter().find(|n| n.url == key || n.name == key);
             match n {
@@ -2154,7 +2174,7 @@ fn cmd_heal(args: &[String]) {
 }
 
 fn cmd_conflicts(args: &[String]) {
-    let store = Store::open(&db_path()).expect("db");
+    let store = Store::open(&db_path()).or_die("db");
     let limit: i64 = arg_value(args, "--limit").and_then(|v| v.parse().ok()).unwrap_or(20);
     let rows = store.recent_conflicts(limit);
     if rows.is_empty() {
@@ -2191,7 +2211,7 @@ fn cmd_key(args: &[String]) {
             }
         }
         "inspect" => {
-            let file = arg_value(args, "--file").expect("--file");
+            let file = arg_value(args, "--file").or_die("--file");
             match Identity::inspect_backup(std::path::Path::new(&file)) {
                 Ok(info) => {
                     println!("这是一个 fxqe 身份备份（不含密码，未解密）");
@@ -2206,8 +2226,8 @@ fn cmd_key(args: &[String]) {
             }
         }
         "import" => {
-            let file = arg_value(args, "--file").expect("--file");
-            let pw = arg_value(args, "--password").or_else(|| std::env::var("FXQE_PASSWORD").ok()).expect("--password 是备份文件的密码");
+            let file = arg_value(args, "--file").or_die("--file");
+            let pw = arg_value(args, "--password").or_else(|| std::env::var("FXQE_PASSWORD").ok()).or_die("--password 是备份文件的密码");
             let new_pw = arg_value(args, "--new-password").unwrap_or_else(|| pw.clone());
             match Identity::import_backup(std::path::Path::new(&file), &pw) {
                 Ok((id, info)) => match id.restore_to_home(&home, &new_pw) {
@@ -2227,8 +2247,8 @@ fn cmd_key(args: &[String]) {
 }
 
 fn cmd_order(args: &[String]) {
-    let store = Store::open(&db_path()).expect("db");
-    let conv = arg_value(args, "--conv").expect("--conv");
+    let store = Store::open(&db_path()).or_die("db");
+    let conv = arg_value(args, "--conv").or_die("--conv");
     let rows = store.conv_messages_ordered(&conv, 200);
     if rows.is_empty() {
         println!("会话 {conv} 没有消息");
@@ -2271,7 +2291,7 @@ fn cmd_nodes(args: &[String]) {
                 list.iter().filter(|n| n.relay == Some(false)).count());
         }
         "add" => {
-            let url = arg_value(args, "--url").expect("--url");
+            let url = arg_value(args, "--url").or_die("--url");
             let name = arg_value(args, "--name").unwrap_or_default();
             let relay = arg_value(args, "--relay").map(|v| parse_relay(&v)).unwrap_or(None);
             match fxqe_core::nodes::add(&home, &url, &name, relay) {
@@ -2280,18 +2300,18 @@ fn cmd_nodes(args: &[String]) {
             }
         }
         "rm" | "remove" => {
-            let key = arg_value(args, "--url").or_else(|| arg_value(args, "--name")).expect("--url 或 --name");
+            let key = arg_value(args, "--url").or_else(|| arg_value(args, "--name")).or_die("--url 或 --name");
             let list = fxqe_core::nodes::remove(&home, &key);
             println!("已删除，剩 {} 条", list.len());
         }
         "relay" => {
-            let key = arg_value(args, "--url").or_else(|| arg_value(args, "--name")).expect("--url");
+            let key = arg_value(args, "--url").or_else(|| arg_value(args, "--name")).or_die("--url");
             let v = arg_value(args, "--value").unwrap_or_else(|| "unknown".into());
             let list = fxqe_core::nodes::set_relay(&home, &key, parse_relay(&v));
             println!("已更新标记，剩 {} 条", list.len());
         }
         "enable" | "disable" => {
-            let key = arg_value(args, "--url").or_else(|| arg_value(args, "--name")).expect("--url");
+            let key = arg_value(args, "--url").or_else(|| arg_value(args, "--name")).or_die("--url");
             fxqe_core::nodes::set_enabled(&home, &key, sub == "enable");
             println!("已{}", if sub == "enable" { "启用" } else { "停用" });
         }
@@ -2308,7 +2328,7 @@ fn cmd_nodes(args: &[String]) {
                 return;
             }
             let tid = arg_value(args, "--id").unwrap_or_else(|| "vps".into());
-            let host = arg_value(args, "--host").expect("--host");
+            let host = arg_value(args, "--host").or_die("--host");
             let name = arg_value(args, "--name").unwrap_or_default();
             let port = arg_value(args, "--port").and_then(|v| v.parse().ok());
             match fxqe_core::nodes::apply_template(&home, &tid, &host, port, &name) {
@@ -2372,7 +2392,7 @@ fn cmd_nodes(args: &[String]) {
             println!("已导出 {} 条 → {path}", list.len());
         }
         "import" => {
-            let path = arg_value(args, "--file").expect("--file");
+            let path = arg_value(args, "--file").or_die("--file");
             match std::fs::read_to_string(&path).ok().and_then(|raw| serde_json::from_str::<Vec<fxqe_core::nodes::NodeEntry>>(&raw).ok()) {
                 Some(list) => {
                     let n = list.len();
@@ -2397,7 +2417,7 @@ fn yesno(s: &str) -> bool {
 fn cmd_lan(args: &[String]) {
     let home = home();
     let id = load_identity(args);
-    let st = Store::open(&db_path()).expect("打开数据库失败");
+    let st = Store::open(&db_path()).or_die("打开数据库失败");
     fxqe_core::lan::ensure_own(&st, &id);
     let sub = args.get(2).map(|s| s.as_str()).unwrap_or("status");
     match sub {
@@ -2471,7 +2491,7 @@ fn cmd_lan(args: &[String]) {
 fn cmd_game(args: &[String]) {
     let home = home();
     let id = load_identity(args);
-    let st = Store::open(&db_path()).expect("打开数据库失败");
+    let st = Store::open(&db_path()).or_die("打开数据库失败");
     fxqe_core::lan::ensure_own(&st, &id);
     let sub = args.get(2).map(|s| s.as_str()).unwrap_or("status");
     match sub {
@@ -2502,7 +2522,7 @@ fn cmd_game(args: &[String]) {
                 let _ = fxqe_core::lan::set_enabled(&st, true);
                 println!("虚拟局域网此前关闭，已重新开启；请重启 FXQE 让 EasyTier 组网生效。");
             }
-            fxqe_core::gamelan::set_active(&st, true, &c.peer_id).unwrap();
+            fxqe_core::gamelan::set_active(&st, true, &c.peer_id).or_die("保存联机状态失败");
             if let Some(addr) = &c.addr {
                 let me = id.clone();
                 let a2 = addr.clone();
@@ -2558,8 +2578,8 @@ fn cmd_revoke(args: &[String]) {
     let reason = arg_value(args, "--reason").unwrap_or_else(|| "用户主动作废".into());
     let stmt = id.revoke(&reason);
     let path = home().join("revocation.json");
-    let mut f = std::fs::File::create(&path).expect("写撤销声明失败");
-    f.write_all(serde_json::to_string_pretty(&stmt).unwrap().as_bytes()).ok();
+    let mut f = std::fs::File::create(&path).or_die("写撤销声明失败");
+    f.write_all(serde_json::to_string_pretty(&stmt).unwrap_or_default().as_bytes()).ok();
     println!("撤销声明已生成：{}", path.display());
     println!("校验：{}", fxqe_core::identity::verify_revocation(&stmt));
     println!("注意：分发后请立即销毁私钥文件。");
