@@ -100,7 +100,7 @@ footer b{color:var(--text)}
 <div class="wrap">
 <h2 id="features">一、这一版能做什么</h2>
 <div class="grid">
-  <div class="card"><b>b3.7.1（Beta）更新</b><span>🛠 <b>实测修复</b>：在 Wine（Windows 兼容层）与 Android 11 x86_64 模拟器上实测并修复 — Android 顶栏「好友」标签不再竖排折行（单行等宽 + 高亮胶囊，按钮改为「＋ 好友 / ＋ 群聊 / ＋ 节点」）；Windows 原生窗口切到「虚拟网」时标题正确显示「FXQE — 虚拟局域网」，页签切换同步更新标题。<br>🧪 b3.7.0 安全验证补强（KAT / fuzz 冒烟 / 威胁模型 / 审计对照）与 b3.6.0 GUI 优化全部保留；测试 <b>122 项通过</b>。正式 arm64 APK 未在 arm 模拟器运行；Wine 缺 <code>bcryptprimitives.dll</code> 时需系统提供，真实 Windows 自带。<b>未经第三方独立安全审计</b>；EasyTier 按用户要求启动默认开启，可在设置关闭或 <code>--no-public</code>。</span></div>
+  <div class="card"><b>b3.7.1（Beta）更新</b><span>🔐 <b>链路层认证</b>：握手 Hello 加入 ML-DSA-87 签名与 transcript 绑定，发消息/加好友/发文件/SOS 拨号校验期望对端节点 ID；帧计数器严格单调拒绝重放。<br>📝 单聊加密统一称「自研棘轮会话（FXQE DR v1）」，明确非 Signal 协议兼容；EasyTier 固定 v2.6.4 + SHA-256 校验，ZXing 3.5.3 校验，FFmpeg 同 release checksums 校验。<br>⚠️ 按用户要求 EasyTier 仍启动默认开启（可设置关闭/--no-public）；测试 <b>125 项通过</b>；b3.7.0 KAT/fuzz/威胁模型保留。</span></div>
   <div class="card"><b>端到端加密聊天</b><span>X448 + ML-DSA-87 身份签名，单聊完整版 Double Ratchet；对方离线也能先发，双方同时在线自动同步。</span></div>
   <div class="card"><b>内置 RustDesk（FXQE 自己的 GUI）</b><span>联机前在应用内生成/输入 6 位码，联机后整屏观看；分块增量帧（32×32 RGB565）、鼠标键盘文字剪贴板，右上角 × 或 Esc 一次关闭，不弹出外部 RustDesk 窗口。</span></div>
   <div class="card"><b>共享文件夹挂载到本地</b><span>把好友共享的文件夹镜像到本地目录，Windows 自动映射盘符（如 Z:\），每 15 秒巡检自动双向同步。</span></div>
@@ -149,12 +149,12 @@ footer b{color:var(--text)}
 <details class="note" style="margin-top:10px">
   <summary style="cursor:pointer"><b>SHA-256 校验值（2026-12-30 更新，下载后可核对文件完整性）</b></summary>
   <div style="margin-top:8px;font-size:12px;line-height:1.9;word-break:break-all;font-family:ui-monospace,Consolas,monospace">
-    <div><b>pc.zip</b><br>6c087ab5e9cd5ba46e8154e25a33c0258457c3729617940a8d179d5c28923425</div>
-    <div><b>arm64.apk</b><br>bdb15a848ae3c6bca52da98ecbb751c5d2c9da4dc2d326a74837c62b82180f91</div>
-    <div><b>all.zip</b><br>026c16f20aa92ddffd21594f6fafe56f00b89676333727d4d53fb4f189da9a1e</div>
-    <div><b>src.zip</b><br>4e787057d0e845df15cb6b51b89c593e57638d54c61c65be4a243c329ad7dadd</div>
-    <div><b>manual.md</b><br>ed01d421da5ed4d63082adef7924225bd8bc93d4af7db500f92726a2fd387cdd</div>
-    <div><b>manual.html</b><br>2faec7eb5f2688b026a915863d46995d558e0a4636f04eab0c83a7c263609752</div>
+    <div><b>pc.zip</b><br>4be9ef8d27eb678aa3133eed91583f4a880d30efedc219aeb780af654cfbba60</div>
+    <div><b>arm64.apk</b><br>0e992f3014e67c9aa0f9d53ecdb76b52dab26b0addd682ef8de133ba67dcb9eb</div>
+    <div><b>all.zip</b><br>8c1494175898324eb988e8cfe2bc69330aeb2533b6ed63a2ada37cf1cc949503</div>
+    <div><b>src.zip</b><br>6ebe2f37a79dde390ffc8d35e108cc4a959646d2775e71bb220636fd39f6e763</div>
+    <div><b>manual.md</b><br>ffdb51a8e0cc81b687c535afff486f6b5bf38d3df11cac152bbe22aabed7ceaa</div>
+    <div><b>manual.html</b><br>8c41b48adf806e5cc077d6df2c62988eed4c2e64010274ff311c853a211f88ce</div>
   </div>
   <div style="margin-top:6px">Windows 核对：<code>certutil -hashfile 文件名 SHA256</code>；Linux：<code>sha256sum 文件名</code> · <a href="./SHA256SUMS.txt" download>⬇ 下载校验值文件 SHA256SUMS.txt</a></div>
 </details>
