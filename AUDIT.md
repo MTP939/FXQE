@@ -43,3 +43,14 @@ cargo test -p fxqe-core            # 122 项通过
 cargo test -p fxqe-core kats       # 官方 KAT 4 项
 cargo test -p fxqe-core fuzz_smoke # 确定性 fuzz 冒烟 3 项
 ```
+
+
+## b3.7.1 链路层与下载安全整改
+
+- **握手无身份认证**：`net/link.rs` `Hello` 增加 ML-DSA-87 签名与服务端 `bind`（客户端 Hello 哈希）；会话密钥盐绑定双方 Hello 原文；新增 `hello_signature_binds_identity_and_transcript` 测试。
+- **拨号未校验期望对端**：新增 `dial_peer` / `dial_first_peer`；发消息、加好友、发文件、SOS 路径校验目标 `peer_id`；`handshake_and_replay_over_tcp` 测试期望不匹配被拒。
+- **帧计数器可重放**：`recv_value` 严格校验 `ctr == recv_ctr`，同会话重放/跳号/乱序拒绝。
+- **“完整版 Double Ratchet”名不副实**：文档与界面统一改称「自研棘轮会话（FXQE DR v1）」，明确无 X3DH/预密钥、KDF 为 SHA-256 标签拼接、非 Signal 协议兼容；未切换 vodozemac/libsignal（未完成，如实保留）。
+- **外部下载未固定/未校验**：EasyTier 固定 v2.6.4 并内置三平台及 Android 资产 SHA-256；ZXing 3.5.3 校验 SHA-256；FFmpeg 固定 n8.1 分支文件并校验同 release `checksums.sha256`（上游无不可变版本 URL，仍是滚动构建 + 校验清单）。
+- **EasyTier 默认开启**：按用户明确要求保留，不默认关闭；设置页与威胁模型标注风险。
+- **远控/无障碍/网卡拆独立二进制**：未完成；当前远控默认关闭、无障碍需用户在系统设置显式开启、EasyTier 可按设置关闭。单体架构未拆分，如实保留。

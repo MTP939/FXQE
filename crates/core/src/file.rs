@@ -238,7 +238,7 @@ pub fn send_file_named_ex(addr: &str, id: &Identity, store: &Store, conv: &str, 
     if meta.name.is_empty() {
         meta.name = "unnamed.bin".into();
     }
-    let mut s: Session = link::dial(addr, id)?;
+    let mut s: Session = if crate::easytier::is_peer_id(conv) { link::dial_peer(addr, id, conv)? } else { link::dial(addr, id)? };
     s.set_timeout(60);
     s.send_value(&frame("file_meta", serde_json::to_value(&meta).map_err(|e| e.to_string())?))?;
     let have: Vec<u64> = match s.recv_value(30) {

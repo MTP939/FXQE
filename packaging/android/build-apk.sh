@@ -27,6 +27,8 @@ if [ ! -f "$ET_BIN" ]; then
       "https://github.com/EasyTier/EasyTier/releases/download/${ET_VER}/Easytier-Magisk-${ET_VER}.zip" || \
     { echo "下载 EasyTier Android 二进制失败：请手动放到 $ET_BIN"; exit 1; }
   fi
+  ET_SHA="39a6b4fa21d9fdc83d3b38c90562f610c0986ecc089c4026c3be22a0ab27c5e5"
+  echo "$ET_SHA  $ET_ZIP" | sha256sum -c - || { echo "EasyTier Android 包 SHA-256 校验失败，拒绝使用"; exit 1; }
   unzip -o -q -j "$ET_ZIP" easytier-core -d "$(dirname "$ET_BIN")"
   chmod 755 "$ET_BIN"
 fi
@@ -52,6 +54,8 @@ if [ ! -f "$ZXING" ]; then
     "https://maven.aliyun.com/repository/public/com/google/zxing/core/3.5.3/core-3.5.3.jar" || \
   { echo "下载 zxing-core 失败：请手动放到 $ZXING 或设置 ZXING_JAR"; exit 1; }
 fi
+ZXING_SHA="8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82"
+echo "$ZXING_SHA  $ZXING" | sha256sum -c - || { echo "zxing-core-3.5.3.jar SHA-256 校验失败，拒绝使用"; exit 1; }
 javac --release 8 -g:none -classpath "$PLATFORM:$ZXING" \
   -d "$OUT/classes" $(find apps/android/java -name '*.java')
 

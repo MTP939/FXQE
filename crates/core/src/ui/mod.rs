@@ -935,7 +935,7 @@ fn sos_send_friend(store: &Store, home: &std::path::Path, id: &Identity, c: &cra
     if let Some(a) = resolve_addr(store, home, &c.peer_id) { push(a); }
     if crate::easytier::is_peer_id(&c.peer_id) { push(crate::easytier::public_mesh_addr(&c.peer_id)); }
     if cands.is_empty() { return Err("没有可用地址（对方离线或未开启公网直连）".into()); }
-    let (to, mut session) = link::dial_first(&cands, id, 3500).map_err(|e| format!("连接失败：{e}"))?;
+    let (to, mut session) = link::dial_first_peer(&cands, id, Some(c.peer_id.as_str()), 3500).map_err(|e| format!("连接失败：{e}"))?;
     let peer_id = session.peer.peer_id.clone();
     let conv = if c.peer_id.is_empty() { peer_id.clone() } else { c.peer_id.clone() };
     let peer_pub = hex::encode(&session.peer.public_key);
@@ -1217,7 +1217,14 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
             } else if cands.is_empty() {
                 Err("没有可用地址".to_string())
             } else {
-                link::dial_first(&cands, id, 2500)
+                let expected_peer = if !offline_conv.is_empty() {
+                    Some(offline_conv.clone())
+                } else if crate::easytier::is_peer_id(&explicit_conv) {
+                    Some(explicit_conv.clone())
+                } else if crate::easytier::is_peer_id(&to_key) {
+                    Some(to_key.clone())
+                } else { None };
+                link::dial_first_peer(&cands, id, expected_peer.as_deref(), 2500)
             };
             if let Err(e) = &dial_res {
                 if !skip_dial {
@@ -2836,7 +2843,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 }));
                 return;
             }
-            match link::dial_first(&cands, id, 4000) {
+            match link::dial_first_peer(&cands, id, if pid.is_empty() { None } else { Some(pid.as_str()) }, 4000) {
                 Ok((addr, mut session)) => {
                     let peer_id = session.peer.peer_id.clone();
                     let pub_hex = hex::encode(&session.peer.public_key);

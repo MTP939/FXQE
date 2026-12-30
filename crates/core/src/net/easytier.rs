@@ -397,21 +397,22 @@ pub fn easytier_version(bin: &str) -> Option<String> {
     None
 }
 
-/// 查 GitHub 最新 release tag（跟随 302 的 Location，不依赖 API，避免限流）
-pub fn latest_easytier_tag() -> Result<String, String> {
-    let out = run_cmd("curl", &["-sI", "-m", "20", "https://github.com/EasyTier/EasyTier/releases/latest"])?;
-    for line in out.lines() {
-        let l = line.trim();
-        if l.to_ascii_lowercase().starts_with("location:") {
-            let url = l.splitn(2, ':').nth(1).unwrap_or("").trim();
-            if let Some(tag) = url.rsplit('/').next() {
-                if !tag.is_empty() {
-                    return Ok(tag.to_string());
-                }
-            }
-        }
+/// 固定 EasyTier 版本（不跟随 /latest，避免上游最新包被替换/投毒）
+pub const EASYTIER_PINNED_TAG: &str = "v2.6.4";
+
+/// 固定版本的官方资产 SHA-256（来自 GitHub Release 资产实测）
+fn expected_easytier_sha256(asset: &str) -> Option<&'static str> {
+    match asset {
+        "easytier-linux-x86_64-v2.6.4.zip" => Some("61b659eaedba658fa66fe47d17e1426cdd77e5d02fa15fed447bb4357c09dfd6"),
+        "easytier-linux-aarch64-v2.6.4.zip" => Some("f533ec25a7ea714e09f645615012200278058525795cc3bb690ff011aec1a70f"),
+        "easytier-windows-x86_64-v2.6.4.zip" => Some("27af91e270e554709b048bd32327fefd2dfce5062ae1e8701af7550c6f525f84"),
+        _ => None,
     }
-    Err("没拿到最新版本号（可能网络不通）".into())
+}
+
+/// 返回固定版本 tag（保留函数名兼容旧调用）
+pub fn latest_easytier_tag() -> Result<String, String> {
+    Ok(EASYTIER_PINNED_TAG.to_string())
 }
 
 fn asset_name(tag: &str) -> Result<String, String> {
@@ -503,10 +504,18 @@ pub fn update_easytier(dest_dir: &Path, force: bool) -> Result<String, String> {
     std::fs::create_dir_all(&tmp_dir).map_err(|e| e.to_string())?;
     let zip_path = tmp_dir.join(&asset);
     let zp = zip_path.to_string_lossy().to_string();
-    run_cmd("curl", &["-sL", "-m", "300", "-o", &zp, &url])?;
+    run_cmd("curl", &["-fL", "-m", "300", "-o", &zp, &url])?;
     let meta = std::fs::metadata(&zip_path).map_err(|e| format!("下载的文件不存在：{e}"))?;
     if meta.len() < 100_000 {
         return Err("下载的文件太小，可能下载失败".into());
+    }
+    // 固定版本 + SHA-256 校验：校验不通过直接拒绝安装
+    let expect_sha = expected_easytier_sha256(&asset)
+        .ok_or_else(|| format!("没有内置 {asset} 的 SHA-256，拒绝安装未校验的 EasyTier 更新"))?;
+    let got = crate::crypto::sha256_file(&zip_path).ok_or("计算下载文件 SHA-256 失败")?;
+    if !got.eq_ignore_ascii_case(expect_sha) {
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+        return Err(format!("EasyTier 下载校验失败：期望 SHA-256 {expect_sha}，实际 {got}"));
     }
     let out_dir = tmp_dir.join("x");
     std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;

@@ -44,7 +44,7 @@
 ## b3.7.1（Beta）本机接口与存储加固（延续 b3.4.0，已落地）
 
 - **本机 HTTP 接口鉴权**：每次启动生成一次性随机 `api_token`（写入 `<数据目录>/api_token`，Unix 0600，并注入页面）。所有非 GET 的 `/api/*` 必须携带 `X-FXQE-Token`，否则返回 401。带 `Origin` 的请求只允许同源 `http://127.0.0.1:<端口>` / `http://localhost:<端口>` / `http://[::1]:<端口>`，`Sec-Fetch-Site: cross-site` 直接 403（防 CSRF / DNS 重绑定）。远控、删除好友/文件/动态、踢人、修改设置等敏感操作还要求 `X-FXQE-Confirm: 1`（网页端先弹二次确认框）。
-- **无明文降级 / 严格解密**：单聊文本必须为 `qdr1:` 且通过 Double Ratchet AEAD；群文本必须为 `qe1:` 且通过群密钥 AEAD（AAD 绑定群 ID）；明文、旧版 `qr1:`、篡改密文一律丢弃并写入 `security.log`。加密失败直接报错终止发送。
+- **无明文降级 / 严格解密**：单聊文本必须为 `qdr1:` 且通过 自研棘轮会话（FXQE DR v1） AEAD；群文本必须为 `qe1:` 且通过群密钥 AEAD（AAD 绑定群 ID）；明文、旧版 `qr1:`、篡改密文一律丢弃并写入 `security.log`。加密失败直接报错终止发送。
 - **落盘加密**：会话棘轮状态用本机私钥派生密钥封装为 `sealed1:`，明文缓存封装为 `ps1:`；旧明文状态/缓存首次读取时自动迁移。`fxqe.db`、`identity.keystore.json`、`api_token`、`security.log` 在 Unix 上为 0600。
 - **远控收紧**：被控端默认关闭；6 位邀请码与邀请凭证一次性；默认权限为「仅观看」，键鼠注入需显式授权，被控端按会话权限校验输入；旧版简易棘轮 `ratchet.rs` 已删除。
 - **安全日志**：`warn/error` 及以上级别同时追加写入 `<数据目录>/security.log`，与普通运行日志分离。
@@ -67,7 +67,7 @@
 ## 加密与身份模型（如实说明）
 
 - 身份：X448 密钥交换 + ML-DSA-87 签名；启动口令经 Argon2 派生后加密本机私钥。
-- 单聊：完整版 Double Ratchet（前向保密 + 后向恢复）；群聊：群密钥分发。
+- 单聊：自研棘轮会话（FXQE DR v1）（前向保密 + 后向恢复）；群聊：群密钥分发。
 - 传输：FXQE 自己的加密帧（`crates/core` 的 `proto` / `link` / `sync` / `doubleratchet`），不依赖 TLS 证书体系；旧 `ratchet` 简易棘轮已下线删除。
 - 远控：复用 FXQE 已加密会话，被控端默认关闭；权限分「仅观看 / 可控制 / 一次性授权」，邀请码一次性，默认仅观看。内置 RustDesk（FXQE 自己的 GUI）：抓屏与键鼠注入参考并移植自 RustDesk 1.5.5（AGPL-3.0，原样源码见 `third_party/rustdesk-1.5.5/`），属于集成/复用而非自研；也可按设置调用官方 RustDesk 内核，但界面始终使用 FXQE 自己的 GUI。
 - 虚拟局域网：集成外部 EasyTier 可执行文件（不是 FXQE 自研组网）；每台电脑有自己的 EasyTier 网络，加好友时交换配置并用对方/本机私钥加密保存；默认关闭 UPnP、不做端口转发。

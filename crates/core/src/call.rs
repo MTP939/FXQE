@@ -183,18 +183,40 @@ pub fn start_ffmpeg_install(home: &std::path::Path) -> Result<(), String> {
 }
 
 fn install_ffmpeg_blocking(dir: &std::path::Path) -> Result<String, String> {
-    let (url, file) = if cfg!(windows) {
-        ("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip", "ffmpeg-dl.zip")
+    // 固定 n8.1 分支构建文件名，并下载同一 release 的 checksums.sha256 做完整性校验
+    let (name, file) = if cfg!(windows) {
+        ("ffmpeg-n8.1-latest-win64-gpl.zip", "ffmpeg-dl.zip")
     } else if cfg!(target_os = "macos") {
         return Err("macOS 请用 Homebrew 安装：brew install ffmpeg".into());
     } else if cfg!(target_arch = "aarch64") {
-        ("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linuxarm64-gpl.tar.xz", "ffmpeg-dl.tar.xz")
+        ("ffmpeg-n8.1-latest-linuxarm64-gpl.tar.xz", "ffmpeg-dl.tar.xz")
     } else {
-        ("https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz", "ffmpeg-dl.tar.xz")
+        ("ffmpeg-n8.1-latest-linux64-gpl.tar.xz", "ffmpeg-dl.tar.xz")
     };
+    let base = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest";
+    let url = format!("{base}/{name}");
     let dl = dir.join(file);
-    let st = Command::new("curl").args(["-L", "--fail", "--retry", "2", "--connect-timeout", "20", "-sS", "-o", &dl.to_string_lossy(), url]).status().map_err(|e| format!("无法运行 curl：{e}"))?;
+    let st = Command::new("curl").args(["-fL", "--retry", "2", "--connect-timeout", "20", "-sS", "-o", &dl.to_string_lossy(), &url]).status().map_err(|e| format!("无法运行 curl：{e}"))?;
     if !st.success() { return Err("下载失败（请检查网络后重试）".into()); }
+    // 获取官方 checksums.sha256 并核对文件名对应 SHA-256；取不到/不匹配则拒绝安装
+    let sums_path = dir.join("checksums.sha256");
+    let st_sums = Command::new("curl").args(["-fL", "--retry", "2", "--connect-timeout", "20", "-sS", "-o", &sums_path.to_string_lossy(), &format!("{base}/checksums.sha256")]).status();
+    if !st_sums.map(|s| s.success()).unwrap_or(false) {
+        let _ = std::fs::remove_file(&dl);
+        return Err("下载 FFmpeg 校验清单失败，已中止安装".into());
+    }
+    let sums = std::fs::read_to_string(&sums_path).map_err(|e| format!("读取校验清单失败：{e}"))?;
+    let expect = sums.lines().find_map(|l| {
+        let mut it = l.split_whitespace();
+        let sha = it.next()?;
+        let fname = it.next()?.trim_start_matches('*');
+        if fname == name { Some(sha.to_string()) } else { None }
+    }).ok_or_else(|| "校验清单里没有对应 FFmpeg 文件，已中止安装".to_string())?;
+    let got = crate::crypto::sha256_file(&dl).ok_or("计算 FFmpeg 文件 SHA-256 失败")?;
+    if !got.eq_ignore_ascii_case(&expect) {
+        let _ = std::fs::remove_file(&dl);
+        return Err(format!("FFmpeg 下载 SHA-256 校验失败：期望 {expect}，实际 {got}"));
+    }
     set_install(true, "下载完成，正在解压…");
     let ext = if cfg!(windows) { "zip" } else { "tar.xz" };
     let _ = ext;

@@ -1,4 +1,6 @@
-//! 完整版 Double Ratchet（Signal 规范）：非对称 DH 棘轮 + 发送/接收对称链 + 跳过的消息密钥。
+//! FXQE 自研棘轮会话（FXQE DR v1）：非对称 DH 棘轮 + 发送/接收对称链 + 跳过的消息密钥。
+//! 注意：设计借鉴 Double Ratchet 思路，但**不是 Signal 协议兼容实现**：无 X3DH/预密钥，
+//! 根密钥来自双方长期静态 X448 ECDH，KDF 为自研 SHA-256 标签拼接。
 //! 初始根密钥来自双方静态 X448 包裹密钥的 ECDH（simplex::wrap_*），
 //! 之后每轮由随机生成的 DH 棘轮密钥对推进；每条消息带头部 (dh_pub, pn, n)，
 //! 乱序/离线补发的消息通过缓存的 skipped key 解密。状态按会话持久化到本地 SQLite。

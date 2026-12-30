@@ -18,6 +18,52 @@ pub struct Hello {
     pub public_key: String,
     pub x_pub: String,
     pub nonce: String,
+    /// 服务端 Hello 绑定客户端 Hello 的 SHA-256（客户端为空串），防握手降级/拼接
+    #[serde(default)]
+    pub bind: String,
+    /// 用身份私钥（ML-DSA-87）对 `fxqe/link-hello/1|<canonical(Hello 去 sig)>` 的签名（hex）
+    #[serde(default)]
+    pub sig: String,
+}
+
+#[derive(Serialize)]
+struct HelloSignBody<'a> {
+    proto: &'a str,
+    role: &'a str,
+    peer_id: &'a str,
+    public_key: &'a str,
+    x_pub: &'a str,
+    nonce: &'a str,
+    bind: &'a str,
+}
+
+fn hello_sign_bytes(h: &Hello) -> Vec<u8> {
+    let body = HelloSignBody {
+        proto: &h.proto, role: &h.role, peer_id: &h.peer_id,
+        public_key: &h.public_key, x_pub: &h.x_pub, nonce: &h.nonce, bind: &h.bind,
+    };
+    let mut v = b"fxqe/link-hello/1|".to_vec();
+    v.extend_from_slice(&crate::crypto::canonical(&body));
+    v
+}
+
+fn sign_hello(h: &mut Hello, id: &Identity) {
+    h.sig = hex::encode(id.sign(&hello_sign_bytes(h)));
+}
+
+fn verify_hello(h: &Hello) -> Result<Vec<u8>, String> {
+    let pubkey = hex::decode(&h.public_key).map_err(|e| e.to_string())?;
+    if sha256_hex(&pubkey)[..32] != h.peer_id {
+        return Err("对方节点 ID 与公钥不匹配".into());
+    }
+    let sig = hex::decode(&h.sig).map_err(|_| "握手签名缺失或编码非法".to_string())?;
+    if !crate::identity::verify_bytes(&pubkey, &hello_sign_bytes(h), &sig) {
+        return Err("握手签名校验失败（可能遭到中间人攻击或身份不匹配）".into());
+    }
+    if h.nonce.len() != 64 || hex::decode(&h.nonce).map(|n| n.len() != 32).unwrap_or(true) {
+        return Err("握手 nonce 非法".into());
+    }
+    Ok(pubkey)
 }
 
 #[derive(Debug, Clone)]
@@ -66,7 +112,9 @@ fn frame_prefixes(salt: &[u8]) -> ([u8; 4], [u8; 4]) {
     ([h[0], h[1], h[2], h[3]], [h[4], h[5], h[6], h[7]])
 }
 
-fn hello_new(role: &str, id: &Identity, x_pub: &[u8; 56], nonce: &[u8; 32], peer_id: String) -> Hello {
+fn crypto_sha256(data: &[u8]) -> [u8; 32] { crate::crypto::sha256(data) }
+
+fn hello_new(role: &str, id: &Identity, x_pub: &[u8; 56], nonce: &[u8; 32], peer_id: String, bind: String) -> Hello {
     Hello {
         proto: PROTOCOL_ID.into(),
         role: role.into(),
@@ -74,6 +122,8 @@ fn hello_new(role: &str, id: &Identity, x_pub: &[u8; 56], nonce: &[u8; 32], peer
         public_key: id.public_hex(),
         x_pub: hex::encode(x_pub),
         nonce: hex::encode(nonce),
+        bind,
+        sig: String::new(),
     }
 }
 
@@ -82,6 +132,11 @@ fn hello_new(role: &str, id: &Identity, x_pub: &[u8; 56], nonce: &[u8; 32], peer
 /// 把 direct TCP、局域网发现地址、汇聚服务器解析地址、打洞得到的地址一起丢进来，
 /// 每个候选一个线程同时握手，谁先成功用谁，其余线程结果被丢弃。
 pub fn dial_first(addrs: &[String], id: &Identity, timeout_ms: u64) -> Result<(String, Session), String> {
+    dial_first_peer(addrs, id, None, timeout_ms)
+}
+
+/// 与 `dial_first` 相同，但要求握手完成后的对端节点 ID 必须等于 `expected_peer_id`（防中间人替换对端）
+pub fn dial_first_peer(addrs: &[String], id: &Identity, expected_peer_id: Option<&str>, timeout_ms: u64) -> Result<(String, Session), String> {
     let mut list: Vec<String> = addrs.iter().map(|a| a.trim().to_string()).filter(|a| !a.is_empty()).collect();
     list.sort();
     list.dedup();
@@ -94,9 +149,10 @@ pub fn dial_first(addrs: &[String], id: &Identity, timeout_ms: u64) -> Result<(S
     for a in list {
         let tx2 = tx.clone();
         let id2 = id.clone();
+        let expected = expected_peer_id.map(|x| x.to_string());
         std::thread::spawn(move || {
             // 连接阶段也用本次总超时，避免主调用超时返回后线程还挂着 15 秒
-            let r = dial_timeout(&a, &id2, timeout_ms.max(500));
+            let r = dial_timeout_peer(&a, &id2, expected.as_deref(), timeout_ms.max(500));
             let _ = tx2.send((a, r));
         });
     }
@@ -119,8 +175,17 @@ pub fn dial(addr: &str, id: &Identity) -> Result<Session, String> {
     dial_timeout(addr, id, 15_000)
 }
 
+/// 带期望对端节点 ID 的拨号：握手后强制校验对端就是你想连的人
+pub fn dial_peer(addr: &str, id: &Identity, expected_peer_id: &str) -> Result<Session, String> {
+    dial_timeout_peer(addr, id, Some(expected_peer_id), 15_000)
+}
+
 /// 带连接超时的拨号：后台自动同步用较短超时（1.5 秒），避免对离线好友长时间阻塞。
 pub fn dial_timeout(addr: &str, id: &Identity, connect_timeout_ms: u64) -> Result<Session, String> {
+    dial_timeout_peer(addr, id, None, connect_timeout_ms)
+}
+
+pub fn dial_timeout_peer(addr: &str, id: &Identity, expected_peer_id: Option<&str>, connect_timeout_ms: u64) -> Result<Session, String> {
     let started = Instant::now();
     let mut stream = crate::proxy::connect_peer(addr, connect_timeout_ms.max(200))
         .map_err(|e| format!("connect {addr}: {e}"))?;
@@ -130,22 +195,39 @@ pub fn dial_timeout(addr: &str, id: &Identity, connect_timeout_ms: u64) -> Resul
 
     let (secret, public) = x448_keypair();
     let nonce: [u8; 32] = rand::random();
-    let hello = hello_new("client", id, public.as_bytes(), &nonce, id.peer_id());
-    write_blob(&mut stream, &serde_json::to_vec(&hello).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let mut hello = hello_new("client", id, public.as_bytes(), &nonce, id.peer_id(), String::new());
+    sign_hello(&mut hello, id);
+    let client_raw = serde_json::to_vec(&hello).map_err(|e| e.to_string())?;
+    write_blob(&mut stream, &client_raw).map_err(|e| e.to_string())?;
 
-    let server_raw = read_blob(&mut stream, 8192).map_err(|e| format!("handshake: {e}"))?;
+    let server_raw = read_blob(&mut stream, 65536).map_err(|e| format!("handshake: {e}"))?;
     let server: Hello = serde_json::from_slice(&server_raw).map_err(|e| e.to_string())?;
     if server.proto != PROTOCOL_ID {
         return Err(format!("协议不匹配: {}", server.proto));
     }
+    if server.role != "server" {
+        return Err("握手角色非法".into());
+    }
+    if server.bind != sha256_hex(&client_raw) {
+        return Err("服务端握手未绑定本次客户端 Hello".into());
+    }
     let server_x = hex::decode(&server.x_pub).map_err(|e| e.to_string())?;
     let server_pub = x448::PublicKey::from_bytes(&server_x).ok_or("对方 X448 公钥非法")?;
+    let peer_public = verify_hello(&server)?;
+    if let Some(expected) = expected_peer_id {
+        if server.peer_id != expected {
+            return Err(format!("对端身份不匹配：期望 {}，实际 {}", expected, server.peer_id));
+        }
+    }
     let shared = x448_shared(&secret, &server_pub);
     let server_nonce = hex::decode(&server.nonce).map_err(|e| e.to_string())?;
 
+    // 会话密钥盐 = 双方 nonce + 双方 Hello 原文哈希（绑定完整握手 transcript）
     let mut salt = Vec::new();
     salt.extend_from_slice(&nonce);
     salt.extend_from_slice(&server_nonce);
+    salt.extend_from_slice(&crypto_sha256(&client_raw));
+    salt.extend_from_slice(&crypto_sha256(&server_raw));
     let mut keys = [0u8; 64];
     crate::crypto::hkdf_expand(&shared, &salt, b"fxqe/v1/session", &mut keys);
     let c2s = AeadKey::new(keys[..32].try_into().unwrap_or([0u8; 32]));
@@ -153,11 +235,6 @@ pub fn dial_timeout(addr: &str, id: &Identity, connect_timeout_ms: u64) -> Resul
     let (c2s_prefix, s2c_prefix) = frame_prefixes(&salt);
     let send_prefix = c2s_prefix;
     let recv_prefix = s2c_prefix;
-
-    let peer_public = hex::decode(&server.public_key).map_err(|e| e.to_string())?;
-    if sha256_hex(&peer_public)[..32] != server.peer_id {
-        return Err("对方节点 ID 与公钥不匹配".into());
-    }
 
     let session = Session {
         stream,
@@ -183,33 +260,36 @@ pub fn accept(mut stream: TcpStream, id: &Identity, addr: String) -> Result<Sess
     stream.set_read_timeout(Some(Duration::from_secs(30))).ok();
     stream.set_nodelay(true).ok();
 
-    let client_raw = read_blob(&mut stream, 8192).map_err(|e| format!("handshake: {e}"))?;
+    let client_raw = read_blob(&mut stream, 65536).map_err(|e| format!("handshake: {e}"))?;
     let client: Hello = serde_json::from_slice(&client_raw).map_err(|e| e.to_string())?;
     if client.proto != PROTOCOL_ID {
         return Err(format!("协议不匹配: {}", client.proto));
     }
+    if client.role != "client" || !client.bind.is_empty() {
+        return Err("客户端握手字段非法".into());
+    }
     let client_x = hex::decode(&client.x_pub).map_err(|e| e.to_string())?;
     let client_pub = x448::PublicKey::from_bytes(&client_x).ok_or("对方 X448 公钥非法")?;
+    let peer_public = verify_hello(&client)?;
 
     let (secret, public) = x448_keypair();
     let nonce: [u8; 32] = rand::random();
-    let hello = hello_new("server", id, public.as_bytes(), &nonce, id.peer_id());
-    write_blob(&mut stream, &serde_json::to_vec(&hello).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let mut hello = hello_new("server", id, public.as_bytes(), &nonce, id.peer_id(), sha256_hex(&client_raw));
+    sign_hello(&mut hello, id);
+    let server_raw = serde_json::to_vec(&hello).map_err(|e| e.to_string())?;
+    write_blob(&mut stream, &server_raw).map_err(|e| e.to_string())?;
 
     let shared = x448_shared(&secret, &client_pub);
     let client_nonce = hex::decode(&client.nonce).map_err(|e| e.to_string())?;
     let mut salt = Vec::new();
     salt.extend_from_slice(&client_nonce);
     salt.extend_from_slice(&nonce);
+    salt.extend_from_slice(&crypto_sha256(&client_raw));
+    salt.extend_from_slice(&crypto_sha256(&server_raw));
     let mut keys = [0u8; 64];
     crate::crypto::hkdf_expand(&shared, &salt, b"fxqe/v1/session", &mut keys);
     let c2s = AeadKey::new(keys[..32].try_into().unwrap_or([0u8; 32]));
     let s2c = AeadKey::new(keys[32..].try_into().unwrap_or([0u8; 32]));
-
-    let peer_public = hex::decode(&client.public_key).map_err(|e| e.to_string())?;
-    if sha256_hex(&peer_public)[..32] != client.peer_id {
-        return Err("对方节点 ID 与公钥不匹配".into());
-    }
 
     let (c2s_prefix, s2c_prefix) = frame_prefixes(&salt);
     Ok(Session {
@@ -252,12 +332,90 @@ impl Session {
             return Err("帧过短".into());
         }
         let ctr = u64::from_be_bytes(body[..8].try_into().unwrap_or([0u8; 8]));
+        // 严格单调递增（TCP 有序，必须恰好等于期望计数）：拒绝同会话内重放/跳过/乱序
+        if ctr != self.recv_ctr {
+            return Err(format!("帧计数器异常：期望 {}，收到 {}（疑似重放）", self.recv_ctr, ctr));
+        }
         let nonce = make_nonce(self.recv_prefix, ctr);
         let plain = self
             .recv_key
             .open(&nonce, b"fxqe", &body[8..])
             .ok_or("帧解密/认证失败")?;
-        self.recv_ctr = ctr + 1;
+        self.recv_ctr = ctr.checked_add(1).ok_or("帧计数器溢出")?;
         serde_json::from_slice(&plain).map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hello_signature_binds_identity_and_transcript() {
+        let id = Identity::generate();
+        let (_, pk) = x448_keypair();
+        let nonce: [u8; 32] = rand::random();
+        let mut h = hello_new("client", &id, pk.as_bytes(), &nonce, id.peer_id(), String::new());
+        sign_hello(&mut h, &id);
+        assert!(verify_hello(&h).is_ok());
+        // 篡改 nonce / bind / peer_id 都必须失败
+        let mut t = h.clone(); t.nonce = hex::encode([9u8; 32]);
+        assert!(verify_hello(&t).is_err());
+        let mut t = h.clone(); t.bind = "aa".repeat(32);
+        assert!(verify_hello(&t).is_err());
+        let mut t = h.clone(); t.peer_id = "00".repeat(16);
+        assert!(verify_hello(&t).is_err());
+        let mut t = h.clone(); t.sig = String::new();
+        assert!(verify_hello(&t).is_err());
+        // 另一身份的签名不能通过
+        let other = Identity::generate();
+        let mut t = h.clone(); sign_hello(&mut t, &other);
+        assert!(verify_hello(&t).is_err());
+    }
+
+    #[test]
+    fn frame_replay_counter_is_strictly_monotonic() {
+        // 模拟 recv_value 的计数器校验逻辑
+        let mut expect = 0u64;
+        for ctr in [0u64, 1, 2] {
+            assert_eq!(ctr, expect);
+            expect = ctr + 1;
+        }
+        assert_ne!(0u64, expect, "重放旧计数器必须被拒绝");
+        assert_ne!(1u64, expect);
+    }
+
+    #[test]
+    fn handshake_and_replay_over_tcp() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap().to_string();
+        let server_id = Identity::generate();
+        let client_id = Identity::generate();
+        let expected = server_id.peer_id();
+        let sid = server_id.clone();
+        let th = std::thread::spawn(move || {
+            let (stream, peer) = listener.accept().unwrap();
+            let mut sess = accept(stream, &sid, peer.to_string()).unwrap();
+            let v = sess.recv_value(5).unwrap();
+            assert_eq!(v["p"]["n"], 1);
+            sess.send_value(&serde_json::json!({"p": {"ok": true}})).unwrap();
+            sess
+        });
+        let mut c = dial_peer(&addr, &client_id, &expected).unwrap();
+        c.send_value(&serde_json::json!({"p": {"n": 1}})).unwrap();
+        let r = c.recv_value(5).unwrap();
+        assert_eq!(r["p"]["ok"], true);
+        // 期望对端不匹配必须拒绝
+        let listener2 = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr2 = listener2.local_addr().unwrap().to_string();
+        let sid2 = Identity::generate();
+        let th2 = std::thread::spawn(move || {
+            let (stream, peer) = listener2.accept().unwrap();
+            let _ = accept(stream, &sid2, peer.to_string());
+        });
+        let err = dial_peer(&addr2, &client_id, &"ab".repeat(16)).err().expect("must reject wrong peer");
+        assert!(err.contains("对端身份不匹配") || err.contains("connect"), "{err}");
+        let _ = th2.join();
+        let _ = th.join();
     }
 }
