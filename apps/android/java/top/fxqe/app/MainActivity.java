@@ -480,7 +480,8 @@ public class MainActivity extends Activity {
         TextView logo = new TextView(this);
         logo.setText("FXQE");
         logo.setTextColor(C_TEXT);
-        logo.setTextSize(17);
+        logo.setTextSize(15);
+        logo.setPadding(0, 0, dp(4), 0);
         logo.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         top.addView(logo, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -488,13 +489,19 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 3; i++) {
             final int idx = i;
             TextView t = textBtn(names[i], C_SUB, 0);
+            t.setTextSize(13);
+            t.setSingleLine(true);
+            t.setPadding(dp(3), dp(8), dp(3), dp(8));
             t.setOnClickListener(v -> switchTab(idx));
             tabViews[i] = t;
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            p.setMargins(dp(2), 0, dp(2), 0);
+            p.setMargins(dp(1), 0, dp(1), 0);
             top.addView(t, p);
         }
-        topAddView = textBtn("＋ 添加", Color.WHITE, C_BRAND);
+        topAddView = textBtn("＋ 好友", Color.WHITE, C_BRAND);
+        topAddView.setTextSize(13);
+        topAddView.setSingleLine(true);
+        topAddView.setPadding(dp(8), dp(7), dp(8), dp(7));
         topAddView.setOnClickListener(v -> primaryAddForTab());
         top.addView(topAddView, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView more = textBtn("更多", C_TEXT, C_SOFT);
@@ -707,15 +714,16 @@ public class MainActivity extends Activity {
         tab = t;
         String[] names = {"好友", "群聊", "节点"};
         for (int i = 0; i < 3; i++) {
-            tabViews[i].setText(i == t ? "• " + names[i] : names[i]);
+            tabViews[i].setText(names[i]);
             tabViews[i].setTextColor(i == t ? C_BRAND : C_SUB);
+            tabViews[i].setTypeface(i == t ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
             GradientDrawable g = new GradientDrawable();
             g.setColor(i == t ? C_SOFT : 0x00000000);
             g.setCornerRadius(dp(8));
             tabViews[i].setBackground(g);
         }
         if (topAddView != null) {
-            topAddView.setText(t == 0 ? "＋ 加好友" : (t == 1 ? "＋ 加群" : "＋ 加节点"));
+            topAddView.setText(t == 0 ? "＋ 好友" : (t == 1 ? "＋ 群聊" : "＋ 节点"));
         }
         if (t == 0) {
             setQuickActions(new String[][]{{"扫一扫加好友", "add_friend"}, {"我的二维码", "my_card"}, {"邀请码", "invite"}});
@@ -811,7 +819,7 @@ public class MainActivity extends Activity {
             }
         }
         if (titles.isEmpty()) {
-            titles.add(tab == 0 ? "还没有好友，点上方「＋ 加好友」添加"
+            titles.add(tab == 0 ? "还没有好友，点上方「＋ 好友」添加"
                 : (tab == 1 ? "还没有群，点上方「＋ 加群」或「创建群聊」" : "还没有节点，点上方「＋ 加节点」添加"));
             keys.add("");
             kinds.add(0);

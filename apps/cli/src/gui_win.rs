@@ -787,6 +787,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 ID_TAB_N => switch_tab(st, 2),
                 ID_LAN => {
                     sref(st).lan_open = true;
+                    SetWindowTextW(hwnd, w("FXQE — 虚拟局域网").as_ptr());
                     if let Some(v) = http(sref(st).port, "GET", "/api/lan", None) { sref(st).lan = Some(v); }
                     if let Some(v) = http(sref(st).port, "GET", "/api/game", None) { sref(st).game = Some(v); }
                     layout_qq(st);
@@ -2004,6 +2005,8 @@ fn url_encode(s: &str) -> String {
 unsafe fn switch_tab(st: *mut State, t: u8) {
     sref(st).tab = t;
     sref(st).lan_open = false;
+    let tab_title = match t { 0 => "FXQE — 消息", 1 => "FXQE — 群聊", 2 => "FXQE — 节点", _ => "FXQE — 附近" };
+    SetWindowTextW(sref(st).hwnd, w(tab_title).as_ptr());
     sref(st).sig.clear();
     let up = |id: usize, on: bool, label: &str| {
         let h = GetDlgItem_hack(sref(st).hwnd, id);
