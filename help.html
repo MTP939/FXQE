@@ -119,9 +119,9 @@ footer{color:var(--dim);font-size:12px;border-top:1px solid var(--line);margin-t
 <li><b>Windows 原生窗口</b>：切换到「虚拟网」时标题更新为 <code>FXQE — 虚拟局域网</code>；页签切换同步更新窗口标题（消息 / 群聊 / 节点 / 附近）。</li>
 </ul>
 <h2 id="vb371">b3.7.1（Beta 测试版）链路层认证、命名与下载校验</h2>
-<div class="box ok"><b>b3.7.1（Beta）本轮改动：</b>链路握手加入 ML-DSA-87 签名与 transcript 绑定（服务端绑定客户端 Hello 哈希，会话密钥盐绑定双方 Hello 原文）；发消息/加好友/发文件/SOS 校验期望对端节点 ID；帧计数器严格单调拒绝重放；单聊加密统一改称「自研棘轮会话（FXQE DR v1）」（非 Signal 协议兼容）；EasyTier 固定 v2.6.4 并校验 SHA-256、ZXing 3.5.3 校验 SHA-256、FFmpeg 校验同 release checksums；EasyTier 仍按用户要求启动默认开启；测试 125 项通过。</div>
+<div class="box ok"><b>b3.7.1（Beta）本轮改动：</b>链路握手加入 ML-DSA-87 签名与 transcript 绑定（服务端绑定客户端 Hello 哈希，会话密钥盐绑定双方 Hello 原文）；发消息/加好友/发文件/SOS 校验期望对端节点 ID；帧计数器严格单调拒绝重放；单聊加密统一改称「自研棘轮会话（FXQE DR v1）」（非 Signal 协议兼容）；EasyTier 固定 v2.6.4 并校验 SHA-256、ZXing 3.5.3 校验 SHA-256、FFmpeg 校验同 release checksums；EasyTier 仍按用户要求启动默认开启；测试 125 项通过（该轮计数，现为 130 项）。</div>
 <h2 id="vb370">b3.7.1（Beta 测试版）安全验证补强（KAT / fuzz / 威胁模型）</h2>
-<div class="box ok"><b>b3.7.1（Beta）本轮改动：</b>新增 RFC 7748 X448、RFC 8439 ChaCha20-Poly1305、RFC 5869 HKDF-SHA256、SHA-256 官方测试向量（KAT）；新增确定性 fuzz 冒烟（随机/逐位翻转 AEAD、畸形 <code>qdr1:</code>/<code>qe1:</code> 输入）与 <code>fuzz/</code> cargo-fuzz 目标；新增 <code>THREAT_MODEL.md</code> 威胁模型与 <code>AUDIT.md</code> 整改对照，明确不防护项与残余风险；测试 122 项通过。<b>仍未经第三方独立安全审计</b>；EasyTier 仍按用户要求启动默认开启，可在设置关闭或 <code>--no-public</code>。</div>
+<div class="box ok"><b>b3.7.1（Beta）本轮改动：</b>新增 RFC 7748 X448、RFC 8439 ChaCha20-Poly1305、RFC 5869 HKDF-SHA256、SHA-256 官方测试向量（KAT）；新增确定性 fuzz 冒烟（随机/逐位翻转 AEAD、畸形 <code>qdr1:</code>/<code>qe1:</code> 输入）与 <code>fuzz/</code> cargo-fuzz 目标；新增 <code>THREAT_MODEL.md</code> 威胁模型与 <code>AUDIT.md</code> 整改对照，明确不防护项与残余风险；测试 122 项通过（该轮计数，现为 130 项）。<b>仍未经第三方独立安全审计</b>；EasyTier 仍按用户要求启动默认开启，可在设置关闭或 <code>--no-public</code>。</div>
 <h2 id="vb360">b3.7.1（Beta 测试版）GUI 视觉与交互优化</h2>
 <div class="box ok"><b>b3.7.1（Beta）本轮改动：</b>左侧导航、顶栏与聊天工具条去除彩色 emoji，统一为线性 SVG 图标；顶栏半透明玻璃化并精简按钮层级；会话列表、消息气泡、输入区统一圆角/阴影与主色 <code>#2563EB</code>；未选会话时显示品牌欢迎卡（FX 标识、聊天引导、快捷键提示）；暗色主题同步适配；Windows 原生界面主色同步更新。</div>
 <h2 id="vb350">b3.7.1（Beta 测试版）安全整改与使用变化</h2>
