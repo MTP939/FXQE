@@ -100,7 +100,7 @@ footer b{color:var(--text)}
 <div class="wrap">
 <h2 id="features">一、这一版能做什么</h2>
 <div class="grid">
-  <div class="card"><b>b3.7.1（Beta）更新</b><span>🔐 <b>链路层认证</b>：握手 Hello 加入 ML-DSA-87 签名与 transcript 绑定，发消息/加好友/发文件/SOS 拨号校验期望对端节点 ID；帧计数器严格单调拒绝重放。<br>📝 单聊加密统一称「自研棘轮会话（FXQE DR v1）」，明确非 Signal 协议兼容；EasyTier 固定 v2.6.4 + SHA-256 校验，ZXing 3.5.3 校验，FFmpeg 同 release checksums 校验。<br>⚠️ 按用户要求 EasyTier 仍启动默认开启（可设置关闭/--no-public）；测试 <b>125 项通过</b>；b3.7.0 KAT/fuzz/威胁模型保留。</span></div>
+  <div class="card"><b>b3.7.1（Beta）更新</b><span>🚀 <b>开机自启 + 启动自动更新</b>：设置里可勾选「开机自启」（Windows 注册表 Run / Linux autostart / macOS LaunchAgents），以及「启动时自动检查更新并替换旧版文件」——发现新版本后台下载、按 SHA256SUMS 校验后直接替换旧文件（旧版留备份），和 PCL2 换版本一样，不用手动解压覆盖；也可在设置里「立即检查更新 / 重新下载当前版本 / 立即重启生效」，命令行 <code>fxqe update</code>、<code>fxqe autostart on|off</code>。<br>🔐 <b>链路层认证</b>：握手 Hello 加入 ML-DSA-87 签名与 transcript 绑定，发消息/加好友/发文件/SOS 拨号校验期望对端节点 ID；帧计数器严格单调拒绝重放。<br>📝 单聊加密统一称「自研棘轮会话（FXQE DR v1）」，明确非 Signal 协议兼容；EasyTier 固定 v2.6.4 + SHA-256 校验，ZXing 3.5.3 校验，FFmpeg 同 release checksums 校验。<br>⚠️ 按用户要求 EasyTier 仍启动默认开启（可设置关闭/--no-public）；测试 <b>125 项通过</b>；b3.7.0 KAT/fuzz/威胁模型保留。</span></div>
   <div class="card"><b>端到端加密聊天</b><span>X448 + ML-DSA-87 身份签名，单聊完整版 Double Ratchet；对方离线也能先发，双方同时在线自动同步。</span></div>
   <div class="card"><b>内置 RustDesk（FXQE 自己的 GUI）</b><span>联机前在应用内生成/输入 6 位码，联机后整屏观看；分块增量帧（32×32 RGB565）、鼠标键盘文字剪贴板，右上角 × 或 Esc 一次关闭，不弹出外部 RustDesk 窗口。</span></div>
   <div class="card"><b>共享文件夹挂载到本地</b><span>把好友共享的文件夹镜像到本地目录，Windows 自动映射盘符（如 Z:\），每 15 秒巡检自动双向同步。</span></div>
