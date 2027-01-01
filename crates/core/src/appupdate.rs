@@ -367,6 +367,15 @@ pub fn relaunch_and_exit() -> Result<(), String> {
 
 /// 启动时的后台检查：开启 auto_update 时自动下载替换；结果写日志与配置，界面只读展示
 pub fn spawn_startup_check(store: Store) {
+    // 上一次替换完成、这次已经用新文件启动：清掉“待重启”，避免反复提示重启
+    if cfg_get(&store, "update_pending_restart").as_deref() == Some("1") {
+        store.config_set("update_pending_restart", "0").ok();
+        let tag = cfg_get(&store, "update_applied_tag").unwrap_or_default();
+        store
+            .config_set("update_last_result", &format!("已在运行更新后的版本 {tag}（当前 {}）", current_tag()))
+            .ok();
+        store.log("info", "app_update_applied", &format!("running {tag}"));
+    }
     if !auto_update_enabled(&store) {
         return;
     }
