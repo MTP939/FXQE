@@ -268,14 +268,34 @@ impl Release {
 /// 拉取最新版本信息：静态清单优先，GitHub API 兜底（任一成功即返回）
 pub fn fetch_release() -> Result<Release, String> {
     let feeds = feed_urls();
+    let plat = if cfg!(windows) { "win-x64" } else if cfg!(target_os = "macos") { "macos" } else { "linux-x64" };
     let mut last = String::new();
+    let mut first_ok: Option<Release> = None;
     for f in &feeds {
         match read_feed(f).and_then(|b| parse_release(&b)) {
-            Ok(r) => return Ok(r),
+            Ok(r) => {
+                // 缓存陈旧的清单里可能还没有精简包，这时继续找下一个源，别拿到什么就立刻用
+                let slim = format!("FXQE-{}-{plat}.zip", r.tag);
+                if r.asset_url(&slim).is_some() {
+                    return Ok(r);
+                }
+                if first_ok.is_none() {
+                    first_ok = Some(r);
+                }
+            }
             Err(e) => last = format!("{f} → {e}"),
         }
     }
-    Err(format!("所有更新源都不可用：{last}"))
+    first_ok.ok_or_else(|| format!("所有更新源都不可用：{last}"))
+}
+
+/// 由发布页地址推出同一 tag 的资产下载基址（用于清单里缺精简包时按命名约定直接试）
+fn download_base(page: &str) -> Option<String> {
+    let idx = page.find("/releases/tag/")?;
+    let host_part = &page[..idx];
+    let tag = page[idx + "/releases/tag/".len()..].trim_end_matches('/');
+    if tag.is_empty() { return None; }
+    Some(format!("{host_part}/releases/download/{tag}"))
 }
 
 /// 当前平台要替换的可执行文件名 / 安装包内路径
@@ -483,14 +503,24 @@ pub fn update_now(store: &Store, force: bool) -> Result<String, String> {
     let plat = if cfg!(windows) { "win-x64" } else if cfg!(target_os = "macos") { "macos" } else { "linux-x64" };
     let slim = format!("FXQE-{}-{}.zip", rel.tag, plat);
     let full = format!("FXQE-{}-pc.zip", rel.tag);
-    let zip_name = if rel.asset_url(&slim).is_some() { slim } else { full };
+    // 候选包：先精简包（2~3MB），再整包；清单里没写精简包就按命名约定拼 URL 直接试
+    let mut zip_cands: Vec<(String, String)> = Vec::new();
+    if let Some(u) = rel.asset_url(&slim) {
+        zip_cands.push((slim.clone(), u.to_string()));
+    } else if let Some(base) = download_base(&rel.page) {
+        zip_cands.push((slim.clone(), format!("{base}/{slim}")));
+    }
+    if let Some(u) = rel.asset_url(&full) {
+        zip_cands.push((full.clone(), u.to_string()));
+    }
+    if zip_cands.is_empty() {
+        return Err(format!("新版本 {} 没有任何可用安装包", rel.tag));
+    }
     let sums_name = "SHA256SUMS.txt".to_string();
-    let zip_url = rel.asset_url(&zip_name).ok_or_else(|| format!("新版本 {} 没有 {} 资产", rel.tag, zip_name))?.to_string();
     let sums_url = rel.asset_url(&sums_name).ok_or("新版本没有 SHA256SUMS.txt，拒绝更新")?.to_string();
 
     let work = crate::default_home().join("update");
     std::fs::create_dir_all(&work).map_err(|e| format!("创建更新目录失败：{e}"))?;
-    let zip_path = work.join(&zip_name);
     let sums_path = work.join("SHA256SUMS.txt");
 
     // 1) 校验清单 + 2) 安装包：清单按「多源」逐个取，源 1 缓存陈旧（哈希对不上新包）就自动换源 2
@@ -507,27 +537,38 @@ pub fn update_now(store: &Store, force: bool) -> Result<String, String> {
             Ok(t) => t,
             Err(_) => continue,
         };
-        let exp = match sha_from_sums(&t, &zip_name) {
-            Some(e) => e,
-            None => {
-                last_err = format!("校验清单里没有 {zip_name}，拒绝更新");
-                continue;
+        let mut hit: Option<(String, String)> = None;
+        for (zname, zurl) in &zip_cands {
+            let exp = match sha_from_sums(&t, zname) {
+                Some(e) => e,
+                None => continue, // 这份清单里没这个包（可能是旧清单），换下一个候选包
+            };
+            if expect_v.iter().any(|x| x.eq_ignore_ascii_case(&exp)) {
+                continue; // 同一份清单（内容相同）不用重复下载
             }
-        };
-        if expect_v.iter().any(|x| x.eq_ignore_ascii_case(&exp)) {
-            continue; // 同一份清单（内容相同）不用重复下载
+            expect_v.push(exp.clone());
+            let zpath = work.join(zname);
+            match download_verified(&download_candidates(zurl), &zpath, Some(&exp)) {
+                Ok(u) => {
+                    hit = Some((su.clone(), u));
+                    break;
+                }
+                Err(e) => {
+                    last_err = format!("下载安装包失败：{e}");
+                    store.log("warn", "app_update_source_rejected", &format!("{zname}（清单源 {su}）校验/下载未通过，换下一个候选：{e}"));
+                }
+            }
         }
-        expect_v.push(exp.clone());
-        match download_verified(&download_candidates(&zip_url), &zip_path, Some(&exp)) {
-            Ok(u) => {
-                used = Some((su.clone(), u));
-                break;
-            }
-            Err(e) => {
-                last_err = format!("下载安装包失败：{e}");
-                store.log("warn", "app_update_source_rejected", &format!("清单源 {su} 的哈希校验未通过，换下一个源：{e}"));
-            }
+        if let Some(h) = hit {
+            used = Some(h);
+            break;
         }
+    }
+    if expect_v.is_empty() && used.is_none() {
+        let msg = last_err;
+        store.config_set("update_last_result", &msg).ok();
+        store.log("error", "app_update_download_failed", &msg);
+        return Err(msg);
     }
     let (sums_src, used) = match used {
         Some(v) => v,
@@ -539,7 +580,13 @@ pub fn update_now(store: &Store, force: bool) -> Result<String, String> {
         }
     };
     let expect = expect_v.last().cloned().unwrap_or_default();
-    let via = if used == zip_url { "直连".to_string() } else { format!("镜像 {}", mirror_of(&used)) };
+    let zip_name = std::path::Path::new(&used)
+        .file_name()
+        .and_then(|x| x.to_str())
+        .unwrap_or("update.zip")
+        .to_string();
+    let zip_path = work.join(&zip_name);
+    let via = if used.starts_with("https://github.com/") { "直连".to_string() } else { format!("镜像 {}", mirror_of(&used)) };
     store.log("info", "app_update_download", &format!("{zip_name} 来自 {via}；校验清单来自 {}", if sums_src == sums_url { "直连".into() } else { mirror_of(&sums_src) }));
     let msg = install_from_zip(store, &zip_path, Some(&expect), &rel.tag, &format!("{}（{} · {via}）", rel.tag, zip_name))?;
     let _ = std::fs::remove_file(&zip_path);
@@ -831,6 +878,13 @@ mod tests {
         assert_eq!(parse_version("v3.10"), vec![3, 10]);
         assert!(parse_version("b3.10.0") > parse_version("b3.9.9"));
         assert!(!is_newer_than_current(&current_tag()));
+    }
+
+    #[test]
+    fn download_base_from_page() {
+        let b = download_base("https://github.com/MTP939/FXQE/releases/tag/b3.7.1").unwrap();
+        assert_eq!(b, "https://github.com/MTP939/FXQE/releases/download/b3.7.1");
+        assert!(download_base("https://example.com/nothing").is_none());
     }
 
     #[test]

@@ -104,7 +104,7 @@ footer{color:var(--dim);font-size:12px;border-top:1px solid var(--line);margin-t
 </div>
 
 <h2 id="selfupdate">更新：开机自启 + 启动时自动更新（国内镜像加速）</h2>
-<div class="box ok"><b>b3.7.1 本轮补齐：</b>启动时自动检查更新并<b>直接替换旧版文件</b>（默认开启，可关）；更新走<b>国内可用镜像并自动测速选源</b>；新增<b>按平台精简更新包</b>（约 2.6 MB）与<b>本地安装包导入</b>；新增<b>开机自启</b>（默认关闭，需你显式开启）；镜像若返回的清单是旧缓存（哈希对不上新包），会自动换下一个源重试，绝不拿旧包覆盖；版本号仍为 b3.7.1，核心测试 129 项通过。</div>
+<div class="box ok"><b>b3.7.1 本轮补齐：</b>启动时自动检查更新并<b>直接替换旧版文件</b>（默认开启，可关）；更新走<b>国内可用镜像并自动测速选源</b>；新增<b>按平台精简更新包</b>（约 2.6 MB）与<b>本地安装包导入</b>；新增<b>开机自启</b>（默认关闭，需你显式开启）；镜像若返回的清单是旧缓存（哈希对不上新包），会自动换下一个源重试，绝不拿旧包覆盖；版本号仍为 b3.7.1，核心测试 130 项通过。</div>
 <ul>
 <li><b>启动时自动检查更新</b>：每次启动在后台查版本，发现更高版本自动下载 <code>FXQE-&lt;版本&gt;-&lt;平台&gt;.zip</code>（只含一个可执行文件，约 2.6 MB；没有精简包时退回 <code>pc.zip</code>），用同 release 的 <code>SHA256SUMS.txt</code> 校验通过后直接替换旧文件；旧版改名 <code>*.old-&lt;时间&gt;</code> 留作备份。下次打开就是新版。</li>
 <li><b>国内网络友好</b>：版本清单依次尝试 <b>jsDelivr CDN → gh-proxy → ghproxy → raw.githubusercontent → GitHub Pages → Releases API</b>；安装包把「直连 GitHub + 3 个镜像」逐个测速，最快的先用，连不上的跳过（单源探测 8 秒、下载低于 4 KB/s 持续 60 秒自动换源）。<code>FXQE_UPDATE_FEED</code> 可换更新源。</li>
