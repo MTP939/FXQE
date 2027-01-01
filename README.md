@@ -3,7 +3,7 @@
 > [!TIP]
 > **在线下载 / 安装 / 帮助**
 > 🌐 下载安装页：**<https://mtp939.github.io/FXQE/>** ｜ 📥 已构建版本：**<https://github.com/MTP939/FXQE/releases/latest>** ｜ 📖 在线帮助：**<https://mtp939.github.io/FXQE/help.html>**
-> 想直接下： [Windows/Linux 便携包](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-pc.zip) · [Android APK](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-arm64.apk) · [全套包](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-all.zip) · [源码包](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-src.zip)
+> 想直接下： [Windows/Linux 便携包](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-pc.zip) · [Android APK](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-arm64.apk) · [仅 Windows 精简包 2.6 MB](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-win-x64.zip) · [仅 Linux 精简包 2.6 MB](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-linux-x64.zip) · [全套包](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-all.zip) · [源码包](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-src.zip)
 
 [![Release](https://img.shields.io/badge/release-b3.7.1%20Beta-4ea1ff)](https://github.com/MTP939/FXQE/releases/tag/b3.7.1)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-33d69f)](LICENSE)
@@ -33,6 +33,7 @@ FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务
 | Windows 11/10 x64 + Linux x64 | [FXQE-b3.7.1-pc.zip](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-pc.zip) | 便携版，解压后双击 `FXQE.exe` 即用（无安装器、无控制台）；含 Linux 版 `FXQE-linux-x64` 与内置 EasyTier |
 | Android 8+ (arm64) | [FXQE-b3.7.1-arm64.apk](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-arm64.apk) | 纯原生界面，内置 EasyTier 无 TUN 模式 |
 | 全套 | [FXQE-b3.7.1-all.zip](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-all.zip) | 使用说明 + APK + PC 包 + 源码包 |
+| 自动更新精简包 | [FXQE-b3.7.1-win-x64.zip](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-win-x64.zip) · [FXQE-b3.7.1-linux-x64.zip](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-linux-x64.zip) | 只含一个可执行文件，约 2.6 MB；自动更新默认下它，也可手动解压覆盖或「用本地安装包更新」 |
 | 源码 | [FXQE-b3.7.1-src.zip](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-src.zip) | 纯净源码快照（等同于本仓库 `main` 分支） |
 | 手册 | [help.html](https://mtp939.github.io/FXQE/help.html) · [manual.md](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-manual.md) | 完整使用说明 |
 
