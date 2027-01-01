@@ -374,7 +374,7 @@ fn help() {
   fxqe doc [--out 文件]                     导出内嵌的完整 HTML 使用说明（不传 --out 时写到数据目录 使用说明.html）
   fxqe wipe --yes                          紧急销毁本地数据（身份密钥库、数据库、EasyTier 配置等）
   fxqe et online | fxqe et update [--force]   立即探测在线公共节点 / 立即更新内置 EasyTier
-  fxqe update [--check] [--force]             检查并替换新版本（--check 只看，--force 强制重装）
+  fxqe update [--check] [--force] [--file 包.zip]  检查并替换新版本（--file 用下载好的本地包离线更新）
   fxqe autostart on|off|status                开启/关闭/查看开机自启
   fxqe revoke-msg --password <密码> --to ip:port --uuid <消息ID>   撤回一条已发消息
   fxqe send-file --password <密码> --to ip:port --path <文件> [--expire-days 7]  发文件（签名+分片）
@@ -1447,6 +1447,22 @@ fn cmd_update(args: &[String]) {
     let check_only = args.iter().any(|a| a == "--check");
     let force = args.iter().any(|a| a == "--force" || a == "--now");
     println!("当前版本：{}", fxqe_core::appupdate::current_tag());
+    // 离线导入：fxqe update --file 下载好的 pc.zip（国内直连不通时最稳）
+    if let Some(f) = arg_value(args, "--file") {
+        let p = std::path::PathBuf::from(f.trim());
+        println!("从本地安装包更新：{}", p.display());
+        match fxqe_core::appupdate::update_from_file(&store, &p) {
+            Ok(msg) => {
+                println!("{msg}");
+                println!("提示：重启 FXQE 即可用上新版本。");
+            }
+            Err(e) => {
+                eprintln!("本地包更新失败：{e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     match fxqe_core::appupdate::fetch_release() {
         Ok(r) => {
             let newer = fxqe_core::appupdate::is_newer_than_current(&r.tag);

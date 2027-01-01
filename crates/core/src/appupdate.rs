@@ -1,8 +1,12 @@
 //! 应用自身更新与开机自启（PCL2 式：启动时检查、下载校验、直接替换旧文件、下次启动生效）。
 //!
-//! - 版本源：GitHub Releases（可用环境变量 `FXQE_UPDATE_FEED` 指向其它 API/JSON，便于测试与镜像）
-//! - 完整性：下载同 release 的 `SHA256SUMS.txt`，逐文件比对 SHA-256 后才替换
+//! - 版本源：**国内优先**——jsDelivr CDN / gh-proxy / ghproxy 镜像 / GitHub Pages / raw / Releases API 依次回退；
+//!   `FXQE_UPDATE_FEED` 可指定自定义源（镜像 URL 或本地 JSON 文件）
+//! - 下载：同一份资产按「直连 GitHub → gh-proxy → ghproxy → ghfast」逐个尝试，每个都校验 SHA-256，
+//!   首个校验通过的才用；低速（<4KB/s 持续 60s）自动放弃换下一个源，避免卡死在慢镜像上
+//! - 完整性：同 release 的 `SHA256SUMS.txt` 逐文件比对 SHA-256 后才替换
 //! - 替换：先把当前可执行文件改名为 `*.old-<时间戳>` 备份，再写入新文件（Windows 允许改名正在运行的 exe）
+//! - 离线兜底：`fxqe update --file <下载好的 pc.zip>` 可直接校验并安装本地包
 //! - 开机自启：Windows 注册表 Run 项 / Linux `~/.config/autostart/*.desktop` / macOS LaunchAgents
 //! - 开关：配置项 `auto_update`（启动时自动检查并更新，默认开）、`autostart`（默认关，用户显式开启）
 
@@ -16,22 +20,55 @@ pub fn current_tag() -> String {
     format!("b{}", env!("CARGO_PKG_VERSION"))
 }
 
-/// 静态版本清单（GitHub Pages 上随站点发布，免 API 限流；优先用它）
+/// 静态版本清单（GitHub Pages 上随站点发布，免 API 限流）
 pub const VERSION_URL: &str = "https://mtp939.github.io/FXQE/version.json";
-/// 兜底的 GitHub Releases API（未登录时 60 次/小时/IP）
+/// 兜底的 GitHub Releases API（未登录时 60 次/小时/IP，国内常被限流）
 pub const API_URL: &str = "https://api.github.com/repos/MTP939/FXQE/releases/latest";
 
-/// 更新源列表：`FXQE_UPDATE_FEED` 单独指定时只用它；否则先静态清单、再 API 兜底
+/// 下载加速镜像前缀：把 `https://github.com/...` 原样拼在后面即可（国内可用性比直连高）
+pub const GH_MIRRORS: [&str; 3] = [
+    "https://gh-proxy.com/",
+    "https://ghproxy.net/",
+    "https://ghfast.top/",
+];
+
+/// 版本清单的镜像清单（按「国内能不能打开」排序，越靠前越优先）
 pub fn feed_urls() -> Vec<String> {
-    if let Some(custom) = std::env::var("FXQE_UPDATE_FEED").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+    if let Some(custom) = std::env::var("FXQE_UPDATE_FEED")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    {
         return vec![custom];
     }
-    vec![VERSION_URL.to_string(), API_URL.to_string()]
+    vec![
+        // 1) jsDelivr：国内有节点，直连 GitHub Pages 打不开时通常还能用
+        "https://cdn.jsdelivr.net/gh/MTP939/FXQE@gh-pages/version.json".to_string(),
+        // 2) gh-proxy / ghproxy：GitHub 反代
+        "https://gh-proxy.com/https://raw.githubusercontent.com/MTP939/FXQE/gh-pages/version.json".to_string(),
+        "https://ghproxy.net/https://raw.githubusercontent.com/MTP939/FXQE/gh-pages/version.json".to_string(),
+        // 3) 原始地址
+        "https://raw.githubusercontent.com/MTP939/FXQE/gh-pages/version.json".to_string(),
+        VERSION_URL.to_string(),
+        // 4) API 兜底（可能被限流）
+        API_URL.to_string(),
+    ]
 }
 
 /// 兼容展示：第一个更新源
 pub fn feed_url() -> String {
     feed_urls().into_iter().next().unwrap_or_else(|| API_URL.to_string())
+}
+
+/// 给一份 GitHub 资产地址生成「直连 + 多个国内镜像」的候选下载地址
+pub fn download_candidates(url: &str) -> Vec<String> {
+    let mut out = vec![url.to_string()];
+    if url.contains("github.com/") || url.contains("githubusercontent.com/") {
+        for m in GH_MIRRORS {
+            out.push(format!("{m}{url}"));
+        }
+    }
+    out
 }
 
 fn run_curl(args: &[&str]) -> Result<String, String> {
@@ -44,6 +81,97 @@ fn run_curl(args: &[&str]) -> Result<String, String> {
         return Err(format!("网络请求失败（curl 退出码 {:?}）", out.status.code()));
     }
     Ok(String::from_utf8_lossy(&out.stdout).to_string())
+}
+
+fn run_curl_owned(args: &[String]) -> Result<(), String> {
+    let out = Command::new("curl")
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("无法运行 curl：{e}"))?;
+    if !out.status.success() {
+        return Err(format!("下载失败（curl 退出码 {:?}）", out.status.code()));
+    }
+    Ok(())
+}
+
+/// 探测单个源：拉 64KB 看看能不能连上、大概多快（失败返回 None）
+fn probe_source(url: &str) -> Option<f64> {
+    let out = Command::new("curl")
+        .args([
+            "-sL", "-o", if cfg!(windows) { "NUL" } else { "/dev/null" }, "-r", "0-65535", "--max-time", "8",
+            "--connect-timeout", "5", "-A", "FXQE-Updater",
+            "-w", "%{http_code} %{speed_download}",
+            url,
+        ])
+        .stdin(Stdio::null())
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut it = text.split_whitespace();
+    let code = it.next().unwrap_or("");
+    let speed: f64 = it.next().unwrap_or("0").parse().unwrap_or(0.0);
+    if code.starts_with('2') { Some(speed) } else { None }
+}
+
+/// 按实测速度给下载源排序：快的在前，连不上的直接剔除（只剩一个时就不探测，省时间）
+pub fn rank_sources(urls: &[String]) -> Vec<String> {
+    if urls.len() <= 1 {
+        return urls.to_vec();
+    }
+    let mut scored: Vec<(f64, String)> = Vec::new();
+    for u in urls {
+        if let Some(sp) = probe_source(u) {
+            scored.push((sp, u.clone()));
+        }
+    }
+    if scored.is_empty() {
+        return urls.to_vec();
+    }
+    scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    scored.into_iter().map(|(_, u)| u).collect()
+}
+
+/// 逐个源下载；给了 expect 就顺手校验 SHA-256，校验不过换下一个源。
+/// 单源低速（<4KB/s 持续 60s）或超时会自动放弃，避免卡在打不开的镜像上。
+fn download_verified(urls: &[String], dest: &Path, expect: Option<&str>) -> Result<String, String> {
+    let dest_s = dest.to_string_lossy().to_string();
+    let mut last = String::new();
+    let ranked = rank_sources(urls);
+    for u in ranked.iter() {
+        let _ = std::fs::remove_file(dest);
+        let args: Vec<String> = vec![
+            "-fL".into(), "-sS".into(),
+            "--connect-timeout".into(), "15".into(),
+            "--max-time".into(), "1800".into(),
+            "--speed-limit".into(), "4096".into(),
+            "--speed-time".into(), "60".into(),
+            "-A".into(), "FXQE-Updater".into(),
+            "-o".into(), dest_s.clone(),
+            u.clone(),
+        ];
+        if let Err(e) = run_curl_owned(&args) {
+            last = format!("{u} → {e}");
+            continue;
+        }
+        let size = std::fs::metadata(dest).map(|m| m.len()).unwrap_or(0);
+        if size == 0 {
+            last = format!("{u} → 下载内容为空");
+            continue;
+        }
+        match expect {
+            None => return Ok(u.clone()),
+            Some(exp) => {
+                let got = crate::crypto::sha256_file(dest).unwrap_or_default();
+                if got.eq_ignore_ascii_case(exp) {
+                    return Ok(u.clone());
+                }
+                last = format!("{u} → SHA-256 不匹配（{got}）");
+                let _ = std::fs::remove_file(dest);
+            }
+        }
+    }
+    Err(format!("所有下载源都失败：{last}"))
 }
 
 /// 把 `v1.2.3` / `b3.7.1` / `3.7.1` 解析成可比较的数字段
@@ -297,6 +425,11 @@ pub fn replace_binary(new_bin: &Path) -> Result<PathBuf, String> {
 /// 返回给人看的说明（会写进 `update_last_result`，界面据此提示“重启生效”）。
 pub fn update_now(store: &Store, force: bool) -> Result<String, String> {
     store.config_set("update_last_check", &crate::time_stamp()).ok();
+    if cfg!(target_os = "macos") {
+        let msg = "macOS 版没有预编译更新包，请拉取源码自行编译（cargo build --release -p fxqe）".to_string();
+        store.config_set("update_last_result", &msg).ok();
+        return Err(msg);
+    }
     let rel = match fetch_release() {
         Ok(r) => r,
         Err(e) => {
@@ -309,7 +442,11 @@ pub fn update_now(store: &Store, force: bool) -> Result<String, String> {
         store.config_set("update_last_result", &msg).ok();
         return Ok(msg);
     }
-    let zip_name = format!("FXQE-{}-pc.zip", rel.tag);
+    // 优先用「按平台的精简包」（只含一个可执行文件，2~3MB，国内下载更现实），没有再退回整包
+    let plat = if cfg!(windows) { "win-x64" } else if cfg!(target_os = "macos") { "macos" } else { "linux-x64" };
+    let slim = format!("FXQE-{}-{}.zip", rel.tag, plat);
+    let full = format!("FXQE-{}-pc.zip", rel.tag);
+    let zip_name = if rel.asset_url(&slim).is_some() { slim } else { full };
     let sums_name = "SHA256SUMS.txt".to_string();
     let zip_url = rel.asset_url(&zip_name).ok_or_else(|| format!("新版本 {} 没有 {} 资产", rel.tag, zip_name))?.to_string();
     let sums_url = rel.asset_url(&sums_name).ok_or("新版本没有 SHA256SUMS.txt，拒绝更新")?.to_string();
@@ -318,37 +455,151 @@ pub fn update_now(store: &Store, force: bool) -> Result<String, String> {
     std::fs::create_dir_all(&work).map_err(|e| format!("创建更新目录失败：{e}"))?;
     let zip_path = work.join(&zip_name);
     let sums_path = work.join("SHA256SUMS.txt");
-    run_curl(&["-fL", "--retry", "2", "--connect-timeout", "20", "--max-time", "1800", "-sS", "-o", &sums_path.to_string_lossy(), &sums_url])?;
-    let sums = std::fs::read_to_string(&sums_path).map_err(|e| format!("读取校验清单失败：{e}"))?;
-    let expect = sha_from_sums(&sums, &zip_name).ok_or_else(|| format!("校验清单里没有 {zip_name}，拒绝更新"))?;
-    run_curl(&["-fL", "--retry", "2", "--connect-timeout", "20", "--max-time", "1800", "-sS", "-o", &zip_path.to_string_lossy(), &zip_url])?;
-    let got = crate::crypto::sha256_file(&zip_path).ok_or("计算安装包 SHA-256 失败")?;
-    if !got.eq_ignore_ascii_case(&expect) {
-        let _ = std::fs::remove_file(&zip_path);
-        let msg = format!("安装包校验失败：期望 {expect}，实际 {got}");
+
+    // 1) 校验清单：多个镜像依次试，任何一个拿到且含本包哈希即可
+    let mut sums_text = String::new();
+    let mut sums_src = String::new();
+    for u in download_candidates(&sums_url) {
+        if download_verified(&[u.clone()], &sums_path, None).is_ok() {
+            if let Ok(t) = std::fs::read_to_string(&sums_path) {
+                if sha_from_sums(&t, &zip_name).is_some() {
+                    sums_text = t;
+                    sums_src = u;
+                    break;
+                }
+            }
+        }
+    }
+    if sums_text.is_empty() {
+        let msg = "拿不到 SHA256SUMS.txt（网络或镜像不通），已放弃更新".to_string();
         store.config_set("update_last_result", &msg).ok();
-        store.log("error", "app_update_verify_failed", &msg);
         return Err(msg);
     }
-    // 解包出当前平台的可执行文件
+    let expect = sha_from_sums(&sums_text, &zip_name).ok_or_else(|| format!("校验清单里没有 {zip_name}，拒绝更新"))?;
+
+    // 2) 安装包：直连 + 国内镜像逐个试，边下边校验
+    let used = match download_verified(&download_candidates(&zip_url), &zip_path, Some(&expect)) {
+        Ok(u) => u,
+        Err(e) => {
+            let msg = format!("下载安装包失败：{e}");
+            store.config_set("update_last_result", &msg).ok();
+            store.log("error", "app_update_download_failed", &msg);
+            return Err(msg);
+        }
+    };
+    let via = if used == zip_url { "直连".to_string() } else { format!("镜像 {}", mirror_of(&used)) };
+    store.log("info", "app_update_download", &format!("{zip_name} 来自 {via}；校验清单来自 {}", if sums_src == sums_url { "直连".into() } else { mirror_of(&sums_src) }));
+    let msg = install_from_zip(store, &zip_path, Some(&expect), &rel.tag, &format!("{}（{} · {via}）", rel.tag, zip_name))?;
+    let _ = std::fs::remove_file(&zip_path);
+    Ok(msg)
+}
+
+/// 从镜像地址里取出镜像前缀（仅用于日志提示）
+fn mirror_of(url: &str) -> String {
+    for m in GH_MIRRORS {
+        if url.starts_with(m) {
+            return m.trim_end_matches('/').to_string();
+        }
+    }
+    "直连".to_string()
+}
+
+/// 解包 + 替换 + 记账（更新与「本地导入 zip」共用）
+fn install_from_zip(store: &Store, zip_path: &Path, expect: Option<&str>, tag: &str, what: &str) -> Result<String, String> {
+    if let Some(exp) = expect {
+        let got = crate::crypto::sha256_file(zip_path).ok_or("计算安装包 SHA-256 失败")?;
+        if !got.eq_ignore_ascii_case(exp) {
+            let msg = format!("安装包校验失败：期望 {exp}，实际 {got}");
+            store.config_set("update_last_result", &msg).ok();
+            store.log("error", "app_update_verify_failed", &msg);
+            return Err(msg);
+        }
+    }
+    let work = zip_path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| crate::default_home().join("update"));
     let ex_dir = work.join("ex");
     let _ = std::fs::remove_dir_all(&ex_dir);
     std::fs::create_dir_all(&ex_dir).ok();
-    let bin = unzip_one(&zip_path, host_binary_name(), &ex_dir)?;
+    let bin = unzip_one(zip_path, host_binary_name(), &ex_dir)?;
     let size = std::fs::metadata(&bin).map(|m| m.len()).unwrap_or(0);
     if size < 1_000_000 {
-        return Err(format!("新版本可执行文件异常（仅 {size} 字节），拒绝替换"));
+        let _ = std::fs::remove_dir_all(&ex_dir);
+        return Err(format!("安装包里的可执行文件异常（仅 {size} 字节），拒绝替换"));
     }
     let backup = replace_binary(&bin)?;
-    let msg = format!("已更新到 {}（旧版本备份为 {}），重启后生效", rel.tag, backup.file_name().and_then(|x| x.to_str()).unwrap_or("old"));
-    store.config_set("update_applied_tag", &rel.tag).ok();
+    let msg = format!(
+        "已更新到 {what}（旧版本备份为 {}），重启后生效",
+        backup.file_name().and_then(|x| x.to_str()).unwrap_or("old")
+    );
+    let applied = if tag.is_empty() { current_tag() } else { tag.to_string() };
+    store.config_set("update_applied_tag", &applied).ok();
     store.config_set("update_pending_restart", "1").ok();
     store.config_set("update_last_result", &msg).ok();
-    store.log("warn", "app_updated", &format!("{} -> {} backup={}", current_tag(), rel.tag, backup.display()));
-    // 更新完成后清理下载的安装包，只留校验清单备查
-    let _ = std::fs::remove_file(&zip_path);
+    store.log("warn", "app_updated", &format!("-> {what} backup={}", backup.display()));
     let _ = std::fs::remove_dir_all(&ex_dir);
     Ok(msg)
+}
+
+/// 用本地下载好的安装包更新（离线/国内网络下最稳的方式）：`fxqe update --file 包.zip`
+/// 校验顺序：同版本远程 `SHA256SUMS.txt`（走镜像）→ 同目录/更新目录里的本地清单 → 都没有则只做结构校验并如实提示
+pub fn update_from_file(store: &Store, zip_path: &Path) -> Result<String, String> {
+    if cfg!(target_os = "macos") {
+        return Err("macOS 版没有预编译更新包，请拉取源码自行编译".to_string());
+    }
+    if !zip_path.exists() {
+        return Err(format!("找不到文件：{}", zip_path.display()));
+    }
+    let name = zip_path.file_name().and_then(|x| x.to_str()).unwrap_or("").to_string();
+    let got = crate::crypto::sha256_file(zip_path).ok_or("计算本地包 SHA-256 失败")?;
+    let mut expect: Option<String> = None;
+    let mut why = String::new();
+
+    // 1) 远程清单（这份最可信，也避免用上次遗留的旧清单误判）
+    if let Ok(rel) = fetch_release() {
+        if let Some(url) = rel.asset_url("SHA256SUMS.txt").map(|s| s.to_string()) {
+            let work = crate::default_home().join("update");
+            std::fs::create_dir_all(&work).ok();
+            let sums_path = work.join("SHA256SUMS.txt");
+            if download_verified(&download_candidates(&url), &sums_path, None).is_ok() {
+                if let Ok(t) = std::fs::read_to_string(&sums_path) {
+                    if let Some(h) = sha_from_sums(&t, &name) {
+                        expect = Some(h);
+                        why = format!("远程清单 {}", rel.tag);
+                    }
+                }
+            }
+        }
+    }
+    // 2) 本地清单兜底
+    if expect.is_none() {
+        for cand in [
+            zip_path.with_file_name("SHA256SUMS.txt"),
+            crate::default_home().join("update").join("SHA256SUMS.txt"),
+            crate::default_home().join("SHA256SUMS.txt"),
+        ] {
+            if let Ok(t) = std::fs::read_to_string(&cand) {
+                if let Some(h) = sha_from_sums(&t, &name) {
+                    expect = Some(h);
+                    why = format!("本地清单 {}", cand.display());
+                    break;
+                }
+            }
+        }
+    }
+    if expect.is_none() {
+        store.log("warn", "app_update_local_no_sums", &format!("{name} sha256={got}（没有可用校验清单）"));
+    }
+    if let Some(exp) = expect.as_deref() {
+        if !got.eq_ignore_ascii_case(exp) {
+            let msg = format!("本地包与校验清单不符（{why}）：期望 {exp}，实际 {got}，已拒绝安装");
+            store.config_set("update_last_result", &msg).ok();
+            store.log("error", "app_update_verify_failed", &msg);
+            return Err(msg);
+        }
+    }
+    let tag = name.trim_start_matches("FXQE-").split("-pc.zip").next().unwrap_or("").to_string();
+    let what = if tag.is_empty() { name.clone() } else { format!("{tag}（本地包）") };
+    let msg = install_from_zip(store, zip_path, None, &tag, &what)?;
+    Ok(format!("{msg}\n本地包 SHA-256：{got}"))
 }
 
 /// 用新的可执行文件重启自己（PCL2 式“重启生效”），调用后当前进程退出
@@ -528,6 +779,29 @@ mod tests {
         assert_eq!(parse_version("v3.10"), vec![3, 10]);
         assert!(parse_version("b3.10.0") > parse_version("b3.9.9"));
         assert!(!is_newer_than_current(&current_tag()));
+    }
+
+    #[test]
+    fn mirror_candidates_cover_cn_mirrors() {
+        let c = download_candidates("https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-pc.zip");
+        assert!(c.len() >= 4, "应当有直连 + 多个镜像：{c:?}");
+        assert_eq!(c[0], "https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-pc.zip");
+        assert!(c.iter().any(|u| u.contains("gh-proxy.com")));
+        assert!(c.iter().any(|u| u.contains("ghproxy.net")));
+        // 非 GitHub 地址不该被塞镜像前缀
+        let local = download_candidates("file:///tmp/x.zip");
+        assert_eq!(local.len(), 1);
+    }
+
+    #[test]
+    fn feed_list_prefers_cn_cdns() {
+        if std::env::var("FXQE_UPDATE_FEED").map(|s| !s.trim().is_empty()).unwrap_or(false) {
+            return; // 测试环境自定义了源就跳过
+        }
+        let f = feed_urls();
+        assert!(f[0].contains("cdn.jsdelivr.net"), "首个源应是 jsDelivr：{f:?}");
+        assert!(f.iter().any(|u| u.contains("gh-proxy.com")));
+        assert_eq!(f.last().map(|s| s.as_str()), Some(API_URL));
     }
 
     #[test]

@@ -888,7 +888,7 @@
     </div>
     <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
       <label style="margin:0">关于 FXQE · 当前版本 <span id="aboutVer">b3.7.1（Beta 测试版）</span></label>
-      <div class="hint" style="margin:4px 0">启动时可自动检查更新：发现新版本会在后台下载、按 <code>SHA256SUMS.txt</code> 校验后直接替换旧文件（和 PCL2 一样，旧版留一份备份），下次打开就是新版。不用手动解压覆盖。</div>
+      <div class="hint" style="margin:4px 0">启动时可自动检查更新：发现新版本会在后台下载、按 <code>SHA256SUMS.txt</code> 校验后直接替换旧文件（和 PCL2 一样，旧版留一份备份），下次打开就是新版。不用手动解压覆盖。<br>国内网络会自动走 <b>jsDelivr / gh-proxy / ghproxy 镜像</b>，直连 GitHub 打不开也能更新；实在不行就把 Release 里的 <code>pc.zip</code> 下载下来，点「用本地安装包更新」。</div>
       <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="setAutoUpdate" style="width:18px;height:18px" onchange="toggleAutoUpdate(this.checked)"> 启动时自动检查更新并替换旧版文件（推荐）</label>
       <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="setAutostart" style="width:18px;height:18px" onchange="toggleAutostart(this.checked)"> 开机自启（登录系统后自动打开 FXQE）</label>
       <div class="hint" id="appUpdHint" style="margin-top:8px">状态加载中…</div>
@@ -896,6 +896,8 @@
         <button class="btn" type="button" onclick="checkAppUpdate(false)">立即检查更新</button>
         <button class="btn" type="button" onclick="checkAppUpdate(true)">重新下载当前版本</button>
         <button class="btn ghost" type="button" onclick="restartApp()">立即重启生效</button>
+        <button class="btn ghost" type="button" onclick="$('appUpdFile').click()">用本地安装包更新</button>
+        <input type="file" id="appUpdFile" accept=".zip,application/zip" style="display:none" onchange="pickLocalPkg(this)">
         <button class="btn ghost" type="button" onclick="openLatestRelease()">发布页</button>
         <button class="btn ghost" type="button" onclick="openHelpDoc()">在线帮助</button>
       </div>
@@ -2810,6 +2812,21 @@ async function checkAppUpdate(force){
     if(!appUpdPoll) appUpdPoll = setInterval(()=>{ loadAppUpdate(); }, 2000);
     setTimeout(()=>{ if(appUpdPoll){ clearInterval(appUpdPoll); appUpdPoll=null; } loadAppUpdate(); }, 20000);
   } else toast((r&&r.error)||'检查更新失败');
+}
+async function pickLocalPkg(input){
+  const f = input && input.files && input.files[0];
+  if(!f) return;
+  if(!/\.zip$/i.test(f.name)){ toast('请选择 Release 里的 FXQE-<版本>-pc.zip'); input.value=''; return; }
+  if(!confirm('用本地安装包更新？\n\n文件：' + f.name + '（' + Math.round(f.size/1024/1024) + ' MB）\n会用包里的可执行文件替换当前版本，旧版留一份备份，重启后生效。')){ input.value=''; return; }
+  toast('正在上传并校验安装包…');
+  try{
+    const buf = await f.arrayBuffer();
+    const r = await fetch('/api/app/update/local', {method:'POST', headers:{'Content-Type':'application/zip','X-FXQE-Token':fxqeToken(),'X-FXQE-Confirm':'1','X-FXQE-Filename':encodeURIComponent(f.name)}, body: buf});
+    const j = await r.json();
+    if(j && j.ok){ toast('已替换为新版本，点「立即重启生效」'); loadAppUpdate(); }
+    else toast((j && j.error) || '本地包更新失败');
+  }catch(e){ toast('本地包更新失败：' + e.message); }
+  input.value='';
 }
 async function restartApp(){
   if(!confirm('重启 FXQE\n\n会先关掉当前窗口再重新打开，用于让刚换上的新版本生效。继续吗？')) return;

@@ -2624,6 +2624,29 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 "update_pending_restart": store.config_get("update_pending_restart").as_deref() == Some("1"),
             }));
         }
+        // 从本地下载好的安装包更新（国内直连 GitHub 不通时最稳；body 就是 zip 原始字节）
+        ("POST", "/api/app/update/local") => {
+            if body.len() < 1_000_000 {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "上传内容太小，不像是安装包"}));
+                return;
+            }
+            let dir = home.join("update");
+            let _ = std::fs::create_dir_all(&dir);
+            let name = headers
+                .get("x-fxqe-filename")
+                .map(|v| url_decode(v))
+                .unwrap_or_default();
+            let fname = if name.ends_with(".zip") { name } else { "FXQE-local-pc.zip".to_string() };
+            let path = dir.join(fname.replace(['/', '\\'], "_"));
+            if std::fs::write(&path, &body).is_err() {
+                json_ok(stream, serde_json::json!({"ok": false, "error": "保存上传的安装包失败"}));
+                return;
+            }
+            match crate::appupdate::update_from_file(&store, &path) {
+                Ok(msg) => json_ok(stream, serde_json::json!({"ok": true, "note": msg})),
+                Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": e})),
+            }
+        }
         // ---- 应用自身更新 / 开机自启（PCL2 式直接替换旧文件，可开关）----
         ("GET", "/api/app/update") => json_ok(stream, crate::appupdate::status(&store)),
         ("POST", "/api/app/update") => {

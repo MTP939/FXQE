@@ -100,7 +100,7 @@ footer b{color:var(--text)}
 <div class="wrap">
 <h2 id="features">一、这一版能做什么</h2>
 <div class="grid">
-  <div class="card"><b>b3.7.1（Beta）更新</b><span>🚀 <b>开机自启 + 启动自动更新</b>：设置里可勾选「开机自启」（Windows 注册表 Run / Linux autostart / macOS LaunchAgents），以及「启动时自动检查更新并替换旧版文件」——发现新版本后台下载、按 SHA256SUMS 校验后直接替换旧文件（旧版留备份），和 PCL2 换版本一样，不用手动解压覆盖；也可在设置里「立即检查更新 / 重新下载当前版本 / 立即重启生效」，命令行 <code>fxqe update</code>、<code>fxqe autostart on|off</code>。<br>🔐 <b>链路层认证</b>：握手 Hello 加入 ML-DSA-87 签名与 transcript 绑定，发消息/加好友/发文件/SOS 拨号校验期望对端节点 ID；帧计数器严格单调拒绝重放。<br>📝 单聊加密统一称「自研棘轮会话（FXQE DR v1）」，明确非 Signal 协议兼容；EasyTier 固定 v2.6.4 + SHA-256 校验，ZXing 3.5.3 校验，FFmpeg 同 release checksums 校验。<br>⚠️ 按用户要求 EasyTier 仍启动默认开启（可设置关闭/--no-public）；测试 <b>125 项通过</b>；b3.7.0 KAT/fuzz/威胁模型保留。</span></div>
+  <div class="card"><b>b3.7.1（Beta）更新</b><span>🚀 <b>开机自启 + 启动自动更新</b>：设置里可勾选「开机自启」（Windows 注册表 Run / Linux autostart / macOS LaunchAgents），以及「启动时自动检查更新并替换旧版文件」——发现新版本后台下载、按 SHA256SUMS 校验后直接替换旧文件（旧版留备份），和 PCL2 换版本一样，不用手动解压覆盖；也可在设置里「立即检查更新 / 重新下载当前版本 / 立即重启生效」，命令行 <code>fxqe update</code>、<code>fxqe autostart on|off</code>；<b>国内加速</b>：清单走 jsDelivr/gh-proxy/ghproxy 自动回退，安装包在「直连+镜像」里测速选最快，更新只下 2.7 MB 精简包；下不动可「用本地安装包更新」。<br>🔐 <b>链路层认证</b>：握手 Hello 加入 ML-DSA-87 签名与 transcript 绑定，发消息/加好友/发文件/SOS 拨号校验期望对端节点 ID；帧计数器严格单调拒绝重放。<br>📝 单聊加密统一称「自研棘轮会话（FXQE DR v1）」，明确非 Signal 协议兼容；EasyTier 固定 v2.6.4 + SHA-256 校验，ZXing 3.5.3 校验，FFmpeg 同 release checksums 校验。<br>⚠️ 按用户要求 EasyTier 仍启动默认开启（可设置关闭/--no-public）；测试 <b>129 项通过</b>；b3.7.0 KAT/fuzz/威胁模型保留。</span></div>
   <div class="card"><b>端到端加密聊天</b><span>X448 + ML-DSA-87 身份签名，单聊完整版 Double Ratchet；对方离线也能先发，双方同时在线自动同步。</span></div>
   <div class="card"><b>内置 RustDesk（FXQE 自己的 GUI）</b><span>联机前在应用内生成/输入 6 位码，联机后整屏观看；分块增量帧（32×32 RGB565）、鼠标键盘文字剪贴板，右上角 × 或 Esc 一次关闭，不弹出外部 RustDesk 窗口。</span></div>
   <div class="card"><b>共享文件夹挂载到本地</b><span>把好友共享的文件夹镜像到本地目录，Windows 自动映射盘符（如 Z:\），每 15 秒巡检自动双向同步。</span></div>
@@ -116,19 +116,25 @@ footer b{color:var(--text)}
   <tr>
     <td class="name">FXQE-b3.7.1-pc.zip<span class="badge">推荐</span></td>
     <td>Windows 便携版（FXQE.exe，无需安装、双击即用）+ Linux 版（FXQE-linux-x64）+ 内置 EasyTier</td>
-    <td>约 47.1 MB</td>
+    <td>约 47 MB</td>
     <td><a class="btn" href="https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-pc.zip">下载</a></td>
+  </tr>
+  <tr>
+    <td class="name">FXQE-b3.7.1-win-x64.zip / -linux-x64.zip</td>
+    <td>自动更新用的精简包（只含一个可执行文件，手动更新或「用本地安装包更新」时选它，比整包小很多）</td>
+    <td>约 2.6 MB / 2.6 MB</td>
+    <td><a href="https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-win-x64.zip">Win</a> · <a href="https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-linux-x64.zip">Linux</a></td>
   </tr>
   <tr>
     <td class="name">FXQE-b3.7.1-arm64.apk</td>
     <td>Android 8.0+（arm64-v8a）纯原生界面，内置 EasyTier 无 TUN 模式</td>
-    <td>约 10.4 MB</td>
+    <td>约 10.5 MB</td>
     <td><a class="btn green" href="https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-arm64.apk">下载</a></td>
   </tr>
   <tr>
     <td class="name">FXQE-b3.7.1-all.zip</td>
     <td>全套：使用说明 + APK + PC 便携包 + 源码包</td>
-    <td>约 60.5 MB</td>
+    <td>约 66.2 MB</td>
     <td><a class="btn" href="https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-all.zip">下载</a></td>
   </tr>
   <tr>
@@ -145,16 +151,18 @@ footer b{color:var(--text)}
   </tr>
   </tbody>
 </table>
-<div class="note">如果你在 GitHub Release 页面找不到资产或下载失败，回到本页点按钮即可；全部文件也都在 <a href="https://github.com/MTP939/FXQE/releases/tag/b3.7.1">Release b3.7.1</a>。</div>
+<div class="note"><b>国内下载慢/打不开 GitHub</b>：可在链接前加反代镜像再打开，例如 <code>https://gh-proxy.com/</code> + 原下载链接（如 <code>https://gh-proxy.com/https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-pc.zip</code>），或 <code>https://ghproxy.net/</code> + 原链接。软件内的自动更新已经内置这套镜像回退，不用手动加。若在 GitHub Release 页面找不到资产或下载失败，回到本页点按钮即可；全部文件也都在 <a href="https://github.com/MTP939/FXQE/releases/tag/b3.7.1">Release b3.7.1</a>。</div>
 <details class="note" style="margin-top:10px">
-  <summary style="cursor:pointer"><b>SHA-256 校验值（2026-12-30 更新，下载后可核对文件完整性）</b></summary>
+  <summary style="cursor:pointer"><b>SHA-256 校验值（2027-01-01 更新，下载后可核对文件完整性）</b></summary>
   <div style="margin-top:8px;font-size:12px;line-height:1.9;word-break:break-all;font-family:ui-monospace,Consolas,monospace">
-    <div><b>pc.zip</b><br>4be9ef8d27eb678aa3133eed91583f4a880d30efedc219aeb780af654cfbba60</div>
-    <div><b>arm64.apk</b><br>0e992f3014e67c9aa0f9d53ecdb76b52dab26b0addd682ef8de133ba67dcb9eb</div>
-    <div><b>all.zip</b><br>8c1494175898324eb988e8cfe2bc69330aeb2533b6ed63a2ada37cf1cc949503</div>
-    <div><b>src.zip</b><br>6ebe2f37a79dde390ffc8d35e108cc4a959646d2775e71bb220636fd39f6e763</div>
-    <div><b>manual.md</b><br>ffdb51a8e0cc81b687c535afff486f6b5bf38d3df11cac152bbe22aabed7ceaa</div>
-    <div><b>manual.html</b><br>8c41b48adf806e5cc077d6df2c62988eed4c2e64010274ff311c853a211f88ce</div>
+    <div><b>pc.zip</b><br>0a5f1f43c7d867aba3e9ac497f6a9213d26ab2177340da3ea02ed9e58e48d904</div>
+    <div><b>win-x64.zip</b><br>b3342c83890cb3e713c8d9eef05161efc73c3690c27a3cca7b0900c3582e0e64</div>
+    <div><b>linux-x64.zip</b><br>2767d133d8fa2367f92c279086e6bb55eb1b4cffa460740e6d5b95727317b753</div>
+    <div><b>arm64.apk</b><br>03eed01a13193a8e560fa72608af8e8134f82bc0a2a1a7c63739b28072870111</div>
+    <div><b>all.zip</b><br>be430794645be947aff8361e68f9544c550c27d895b9b5f09918ada99b3a99e4</div>
+    <div><b>src.zip</b><br>f01544b0ab33732a2c7aeda812a30addaec4786e8173d1fde30acd51ec6c2268</div>
+    <div><b>manual.html</b><br>6ac75258e6d96790121b417bbc54d1d30f6be79d2e67127b74afcde5b612a1d0</div>
+    <div><b>manual.md</b><br>0f422a0950c52bb23ac19b4747ffd09b1629d82c4b5f1da44b02d8887539f283</div>
   </div>
   <div style="margin-top:6px">Windows 核对：<code>certutil -hashfile 文件名 SHA256</code>；Linux：<code>sha256sum 文件名</code> · <a href="./SHA256SUMS.txt" download>⬇ 下载校验值文件 SHA256SUMS.txt</a></div>
 </details>

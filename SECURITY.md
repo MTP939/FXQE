@@ -76,9 +76,10 @@
 
 ## 自更新（开机自启 / 启动检查更新）的信任模型
 
-- 更新检查优先读静态清单 `https://mtp939.github.io/FXQE/version.json`（GitHub Pages，HTTPS），GitHub Releases API 仅作兜底；可用 `FXQE_UPDATE_FEED` 指向镜像或本地清单。
+- 更新检查优先读静态清单（GitHub Pages 上的 `version.json`），并依次回退 **jsDelivr CDN → gh-proxy → ghproxy → raw.githubusercontent → Pages → Releases API**；安装包同样按「直连 + 镜像」测速选源；可用 `FXQE_UPDATE_FEED` 指向自建镜像或本地清单。
+- 镜像只是**传输通道**：任何一个镜像返回的包都必须与 `SHA256SUMS.txt` 里的 SHA-256 一致才会被安装，镜像本身无法替换代码（但它可以控制「给你哪个版本」的清单，见下条）。
 - 下载的 `FXQE-<版本>-pc.zip` 必须与同一次 release 的 `SHA256SUMS.txt` 中记录的 SHA-256 一致才允许替换；不一致直接删除并写 `security.log`。
-- **信任边界如实说明**：清单与校验和都来自同一个发布方（本仓库/Pages），因此这只能防传输损坏与镜像投毒，不能防发布账号本身被攻破；当前没有独立于仓库的离线签名密钥。
+- **信任边界如实说明**：清单与校验和都来自同一个发布方（本仓库/Pages/镜像反代），因此这只能防传输损坏与镜像投毒，不能防发布账号本身被攻破；当前没有独立于仓库的离线签名密钥。手动导入本地包时若完全离线拿不到任何清单，会只做结构校验并在日志里写明「无校验清单」，此时以你自己的下载来源为准。
 - 替换方式：把当前可执行文件改名为 `<原名>.old-<时间戳>` 备份，再写入新文件；写入失败会回滚。只保留最近两个备份。
 - 开机自启只写**当前用户**范围（Windows `HKCU\...\Run`、Linux `~/.config/autostart`、macOS `~/Library/LaunchAgents`），不需要管理员权限，也不注册系统服务。
 

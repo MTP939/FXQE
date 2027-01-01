@@ -39,7 +39,7 @@
 ## 验证命令
 
 ```bash
-cargo test -p fxqe-core            # 122 项通过
+cargo test -p fxqe-core            # 129 项通过（含更新/版本比较等用例）
 cargo test -p fxqe-core kats       # 官方 KAT 4 项
 cargo test -p fxqe-core fuzz_smoke # 确定性 fuzz 冒烟 3 项
 ```

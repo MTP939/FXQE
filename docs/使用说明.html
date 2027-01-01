@@ -103,15 +103,15 @@ footer{color:var(--dim);font-size:12px;border-top:1px solid var(--line);margin-t
   <div class="card"><b>界面</b><span>Windows 默认 Win32 原生 QQ 风格窗口（纯 Win32 API 手绘，不依赖 Edge/Chrome/WebView2）；Android WebView 同款界面；也可只用浏览器，或纯后台</span></div>
 </div>
 
-<h2 id="selfupdate">更新：开机自启 + 启动时自动更新（PCL2 式）</h2>
-<div class="box ok"><b>b3.7.1 本轮补齐：</b>启动时自动检查更新并<b>直接替换旧版文件</b>（默认开启，可关）；新增<b>开机自启</b>（默认关闭，需你显式开启）；版本号仍为 b3.7.1，核心测试 127 项通过。</div>
+<h2 id="selfupdate">更新：开机自启 + 启动时自动更新（国内镜像加速）</h2>
+<div class="box ok"><b>b3.7.1 本轮补齐：</b>启动时自动检查更新并<b>直接替换旧版文件</b>（默认开启，可关）；更新走<b>国内可用镜像并自动测速选源</b>；新增<b>按平台精简更新包</b>（约 2.7 MB）与<b>本地安装包导入</b>；新增<b>开机自启</b>（默认关闭，需你显式开启）；版本号仍为 b3.7.1，核心测试 129 项通过。</div>
 <ul>
-<li><b>启动时自动检查更新</b>：每次启动在后台查询 GitHub Releases，发现更高版本自动下载 <code>FXQE-&lt;版本&gt;-pc.zip</code>，用同 release 的 <code>SHA256SUMS.txt</code> 校验 SHA-256，通过后直接替换旧的可执行文件；旧版改名为 <code>*.old-&lt;时间&gt;</code> 留作备份。下次打开就是新版，不需要手动解压覆盖。</li>
-<li><b>开关</b>：设置 →「关于 FXQE」里的「启动时自动检查更新并替换旧版文件」。临时不想查可加启动参数 <code>--no-update</code>。</li>
-<li><b>手动更新</b>：设置里「立即检查更新」「重新下载当前版本」（同版本重装一遍，用于修复）；命令行 <code>fxqe update</code>（<code>--check</code> 只看，<code>--force</code> 强制重装）。</li>
-<li><b>立即重启生效</b>：网页界面设置里有「立即重启生效」；Windows 原生窗口在「更多 → 检查更新」里会问是否马上重启。</li>
-<li><b>开机自启</b>：设置 →「关于 FXQE」勾选「开机自启」，或命令行 <code>fxqe autostart on|off|status</code>。Windows 写当前用户注册表 <code>Run</code> 项（不用管理员）；Linux 写 <code>~/.config/autostart/fxqe.desktop</code>；macOS 写 <code>~/Library/LaunchAgents/top.fxqe.app.plist</code>；Android 由系统「自启动」权限管理，界面会如实提示。</li>
-<li><b>更新源</b>：默认 GitHub Releases API；可用 <code>FXQE_UPDATE_FEED</code> 指向镜像或本地 JSON 文件（离线/内网环境）。</li>
+<li><b>启动时自动检查更新</b>：每次启动在后台查版本，发现更高版本自动下载 <code>FXQE-&lt;版本&gt;-&lt;平台&gt;.zip</code>（只含一个可执行文件，约 2.7 MB；没有精简包时退回 <code>pc.zip</code>），用同 release 的 <code>SHA256SUMS.txt</code> 校验通过后直接替换旧文件；旧版改名 <code>*.old-&lt;时间&gt;</code> 留作备份。下次打开就是新版。</li>
+<li><b>国内网络友好</b>：版本清单依次尝试 <b>jsDelivr CDN → gh-proxy → ghproxy → raw.githubusercontent → GitHub Pages → Releases API</b>；安装包把「直连 GitHub + 3 个镜像」逐个测速，最快的先用，连不上的跳过（单源探测 8 秒、下载低于 4 KB/s 持续 60 秒自动换源）。<code>FXQE_UPDATE_FEED</code> 可换更新源。</li>
+<li><b>本地安装包导入</b>：Release 里下载 <code>FXQE-&lt;版本&gt;-linux-x64.zip</code> / <code>-win-x64.zip</code>（或 <code>pc.zip</code>）后，设置里点「用本地安装包更新」，或命令行 <code>fxqe update --file 包.zip</code>；会按远程清单校验 SHA-256，不通过拒绝安装。</li>
+<li><b>开关与手动入口</b>：设置 →「关于 FXQE」里的「启动时自动检查更新」「立即检查更新」「重新下载当前版本」「立即重启生效」；启动参数 <code>--no-update</code> 可临时跳过；命令行 <code>fxqe update [--check] [--force] [--file 包.zip]</code>。</li>
+<li><b>开机自启</b>：设置里勾选「开机自启」，或 <code>fxqe autostart on|off|status</code>。Windows 写当前用户注册表 <code>Run</code> 项（不用管理员）；Linux 写 <code>~/.config/autostart/fxqe.desktop</code>；macOS 写 <code>~/Library/LaunchAgents/top.fxqe.app.plist</code>；Android 由系统「自启动」权限管理；macOS 无预编译更新包，需自行编译。</li>
+<li><b>依赖</b>：更新用系统 <code>curl</code>（Windows 10 1803+ 自带）；没有 curl 时明确报错，可改用本地安装包导入。</li>
 </ul>
 <h2 id="vb371-emu">b3.7.1（Beta 测试版）模拟器实测修复</h2>
 <ul>
@@ -505,7 +505,7 @@ FXQE.exe run --name B --home D:\fxqe\b --port 8802 --listen 12402</code></pre>
 <tr><td><code>fxqe emoji import --path 文件 [--group 名]</code> / <code>emoji list</code> / <code>emoji gc</code></td><td>表情包</td></tr>
 <tr><td><code>fxqe retry</code> / <code>fxqe rank --addr a --addr b</code></td><td>重试待发队列 / 节点测速排序</td></tr>
 <tr><td><code>fxqe logs export</code> / <code>fxqe stats</code> / <code>fxqe conflicts [--limit 20]</code></td><td>诊断 CSV / 统计 / 冲突记录</td></tr>
-<tr><td><code>fxqe update [--check] [--force]</code> / <code>fxqe autostart on|off|status</code></td><td>检查并替换新版本（旧版留备份）/ 开机自启开关</td></tr>
+<tr><td><code>fxqe update [--check] [--force] [--file 包.zip]</code> / <code>fxqe autostart on|off|status</code></td><td>检查并替换新版本（旧版留备份；--file 用本地包离线更新）/ 开机自启开关</td></tr>
 <tr><td><code>fxqe et setup|config|probe|online|update|up</code></td><td>EasyTier 配置向导 / 生成配置 / 探测 / 在线清单 / 更新 / 启动</td></tr>
 <tr><td><code>fxqe rendezvous [--port 12490]</code></td><td>启动 UDP 汇聚服务器（PUB/LOOKUP 地址发现 + 打洞）</td></tr>
 <tr><td><code>fxqe punch --server h:p --to peer_id --me 我的id</code> / <code>fxqe listen-punch --server h:p --me 我的id</code></td><td>UDP 打洞 / 等待打洞（只做地址发现，认证仍靠加密握手）</td></tr>
@@ -529,7 +529,7 @@ FXQE.exe run --name B --home D:\fxqe\b --port 8802 --listen 12402</code></pre>
 <tr><td><code>POST /api/group/send {"group","text"}</code></td><td>发群消息（群密钥加密 + 中继批量转发）</td></tr>
 <tr><td><code>GET /api/nodes</code> / <code>/api/nodes/probe</code> / <code>/api/probe</code> / <code>/api/discover</code></td><td>节点清单 / 节点测速 / 公共节点实测 / 局域网发现</td></tr>
 <tr><td><code>GET|POST /api/settings</code></td><td>读写设置（如 <code>rendezvous_server</code>，保存后自动起发布线程）</td></tr>
-<tr><td><code>GET /api/app/update</code> / <code>POST /api/app/update</code></td><td>查看版本与更新状态 / <code>{"action":"check"|"apply"|"restart"|"auto_update"|"autostart","enabled":true}</code></td></tr>
+<tr><td><code>GET /api/app/update</code> / <code>POST /api/app/update</code> / <code>POST /api/app/update/local</code></td><td>查看版本与更新状态 / <code>{"action":"check"|"apply"|"restart"|"auto_update"|"autostart","enabled":true}</code> / 上传本地安装包（body 为 zip 原始字节）</td></tr>
 <tr><td><code>GET /api/events</code> / <code>POST /api/sync</code> / <code>GET /api/file</code></td><td>事件日志 / 触发同步 / 取文件</td></tr>
 <tr><td><code>/api/remote/invite</code> / <code>/api/remote/sessions</code> / <code>/api/remote/end</code></td><td>远程协助邀请 / 会话列表 / 断开</td></tr>
 </table></div>
