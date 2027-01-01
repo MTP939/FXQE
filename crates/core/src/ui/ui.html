@@ -888,10 +888,16 @@
     </div>
     <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
       <label style="margin:0">关于 FXQE · 当前版本 <span id="aboutVer">b3.7.1（Beta 测试版）</span></label>
-      <div class="hint" style="margin:4px 0">查看最新版本、更新日志与下载地址（GitHub Release）。</div>
-      <div class="row" style="gap:8px">
-        <button class="btn" type="button" onclick="openLatestRelease()">🌐 检查更新 / 最新版本</button>
-        <button class="btn ghost" type="button" onclick="openHelpDoc()">📖 在线帮助</button>
+      <div class="hint" style="margin:4px 0">启动时可自动检查更新：发现新版本会在后台下载、按 <code>SHA256SUMS.txt</code> 校验后直接替换旧文件（和 PCL2 一样，旧版留一份备份），下次打开就是新版。不用手动解压覆盖。</div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="setAutoUpdate" style="width:18px;height:18px" onchange="toggleAutoUpdate(this.checked)"> 启动时自动检查更新并替换旧版文件（推荐）</label>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="setAutostart" style="width:18px;height:18px" onchange="toggleAutostart(this.checked)"> 开机自启（登录系统后自动打开 FXQE）</label>
+      <div class="hint" id="appUpdHint" style="margin-top:8px">状态加载中…</div>
+      <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap">
+        <button class="btn" type="button" onclick="checkAppUpdate(false)">立即检查更新</button>
+        <button class="btn" type="button" onclick="checkAppUpdate(true)">重新下载当前版本</button>
+        <button class="btn ghost" type="button" onclick="restartApp()">立即重启生效</button>
+        <button class="btn ghost" type="button" onclick="openLatestRelease()">发布页</button>
+        <button class="btn ghost" type="button" onclick="openHelpDoc()">在线帮助</button>
       </div>
     </div>
     <div class="field"><label>被控端输入注入命令（remote_input_cmd，留空=内置 Win/Linux）</label><input id="setRemote"></div>
@@ -1297,6 +1303,7 @@ async function boot(){
   const mc=await api('/api/matrix'); if(mc&&mc.ok) state.matrixCfg=mc;
   const cb=$('chatBody'); if(cb) cb.addEventListener('scroll',()=>{ if(cb.scrollHeight-cb.scrollTop-cb.clientHeight<120){ const b=$('newMsgBtn'); if(b) b.classList.remove('on'); window.__pendingNew=0; } });
   switchTab('chats');
+  loadAppUpdate();
   setInterval(refreshSilent, 4000);
   setInterval(()=>{ checkCalendarDue(false); }, 30000);
   setTimeout(()=>{ checkCalendarDue(true); }, 1200);
@@ -2750,6 +2757,7 @@ async function openSettings(){
   }
   $('mSettings').classList.add('on');
   loadFfmpegStatus();
+  loadAppUpdate();
   try{
     const lan = await api('/api/lan');
     if(lan && lan.ok){
@@ -2761,6 +2769,53 @@ async function openSettings(){
       state.lan = lan;
     }
   }catch(e){}
+}
+let appUpdPoll = null;
+async function loadAppUpdate(){
+  try{
+    const r = await api('/api/app/update');
+    if(!r || !r.ok) return;
+    state.appUpd = r;
+    if($('aboutVer')) $('aboutVer').textContent = r.version + '（Beta 测试版）';
+    if($('setAutoUpdate')) $('setAutoUpdate').checked = !!r.auto_update;
+    if($('setAutostart')) $('setAutostart').checked = !!r.autostart;
+    const h = $('appUpdHint'); if(h){
+      let t = '当前 ' + r.version + ' · 平台 ' + (r.platform||'') + ' · 运行文件 ' + ((r.exe||'').split(/[\\/]/).pop() || '—');
+      if(r.pending_restart) t += ' · <b style="color:var(--accent)">新版本 ' + (r.updated_tag||'') + ' 已就位，重启后生效</b>';
+      if(r.last_check) t += ' · 上次检查 ' + r.last_check;
+      if(r.last_result) t += ' · ' + esc(r.last_result);
+      h.innerHTML = t;
+    }
+    if(r.pending_restart && !state.appUpdNotified){
+      state.appUpdNotified = true;
+      toast('新版本 ' + (r.updated_tag||'') + ' 已替换好，点「立即重启生效」即可用上新版');
+    }
+  }catch(e){}
+}
+async function toggleAutoUpdate(on){
+  const r = await api('/api/app/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'auto_update', enabled:on})});
+  if(r && r.ok){ toast(r.note || (on?'已开启启动时自动更新':'已关闭启动时自动更新')); }
+  else { toast((r&&r.error)||'设置失败'); if($('setAutoUpdate')) $('setAutoUpdate').checked = !on; }
+}
+async function toggleAutostart(on){
+  const r = await api('/api/app/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'autostart', enabled:on})});
+  if(r && r.ok){ toast(r.note || (on?'已开启开机自启':'已取消开机自启')); }
+  else { toast((r&&r.error)||'设置失败'); if($('setAutostart')) $('setAutostart').checked = !on; }
+  loadAppUpdate();
+}
+async function checkAppUpdate(force){
+  const r = await api('/api/app/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action: force?'apply':'check'})});
+  if(r && r.ok){
+    toast(r.note || '已在后台检查更新');
+    if(!appUpdPoll) appUpdPoll = setInterval(()=>{ loadAppUpdate(); }, 2000);
+    setTimeout(()=>{ if(appUpdPoll){ clearInterval(appUpdPoll); appUpdPoll=null; } loadAppUpdate(); }, 20000);
+  } else toast((r&&r.error)||'检查更新失败');
+}
+async function restartApp(){
+  if(!confirm('重启 FXQE\n\n会先关掉当前窗口再重新打开，用于让刚换上的新版本生效。继续吗？')) return;
+  const r = await api('/api/app/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'restart'})});
+  if(r && r.ok) toast('正在重启…稍等一下会自动打开');
+  else toast((r&&r.error)||'重启失败，请手动关掉再双击打开');
 }
 let ffPollTimer = null;
 async function loadFfmpegStatus(){

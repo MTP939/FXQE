@@ -25,6 +25,7 @@ pub mod mount;
 pub mod state;
 pub mod store;
 pub mod sync;
+pub mod appupdate;
 
 // ---- 模块分组与兼容路径（旧路径 `crate::xxx` 继续可用）----
 pub mod crypto;

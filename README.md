@@ -14,7 +14,9 @@
 >
 > 版本 **b3.7.1（Beta 测试版）** · 许可证 **AGPL-3.0**（见 `LICENSE`）· 第三方组件见 `NOTICE.md`
 
-> **b3.7.1（Beta）更新摘要**：① **链路层认证**：握手 `Hello` 增加 ML-DSA-87 签名与 transcript 绑定（服务端绑定客户端 Hello 哈希），会话密钥盐包含双方 nonce 与 Hello 原文哈希；发消息/加好友/发文件/SOS 等路径拨号时校验期望 `peer_id`；② **帧计数器严格单调**：拒绝同会话重放/乱序；③ **命名如实**：单聊会话统一称「自研棘轮会话（FXQE DR v1）」，不再自称 Signal/Double Ratchet 兼容实现；④ **下载固定版本 + SHA-256**：EasyTier 固定 v2.6.4 并校验资产哈希，ZXing 3.5.3 校验 SHA-256，FFmpeg 下载同 release `checksums.sha256` 校验；⑤ 按用户要求 **EasyTier 启动默认开启保持不变**；测试 125 项通过。
+> **b3.7.1（Beta）更新摘要（本轮补齐）**：① **开机自启**：设置里可勾选「开机自启」（Windows 当前用户注册表 `Run` 项 / Linux `~/.config/autostart/fxqe.desktop` / macOS `~/Library/LaunchAgents`），也可用 `fxqe autostart on|off|status`；② **启动时自动更新（PCL2 式）**：启动即后台查新版本，下载 `pc.zip` 后用同 release 的 `SHA256SUMS.txt` 校验，通过后**直接替换旧的可执行文件**（旧版改名 `*.old-<时间>` 留备份），下次打开就是新版；设置里可关，`--no-update` 可临时跳过；界面有「立即检查更新 / 重新下载当前版本 / 立即重启生效」，命令行 `fxqe update [--check] [--force]`；③ **更新源免限流**：优先读静态清单 <https://mtp939.github.io/FXQE/version.json>，GitHub API 仅作兜底，`FXQE_UPDATE_FEED` 可指向镜像。
+>
+> **b3.7.1（Beta）前序摘要**：① **链路层认证**：握手 `Hello` 增加 ML-DSA-87 签名与 transcript 绑定（服务端绑定客户端 Hello 哈希），会话密钥盐包含双方 nonce 与 Hello 原文哈希；发消息/加好友/发文件/SOS 等路径拨号时校验期望 `peer_id`；② **帧计数器严格单调**：拒绝同会话重放/乱序；③ **命名如实**：单聊会话统一称「自研棘轮会话（FXQE DR v1）」，不再自称 Signal/Double Ratchet 兼容实现；④ **下载固定版本 + SHA-256**：EasyTier 固定 v2.6.4 并校验资产哈希，ZXing 3.5.3 校验 SHA-256，FFmpeg 下载同 release `checksums.sha256` 校验；⑤ 按用户要求 **EasyTier 启动默认开启保持不变**；测试 125 项通过。
 
 FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务器，身份是本机生成的密钥对（32 位网络 ID），好友之间直接加密通信；跨公网加好友依靠汇聚服务器或虚拟局域网地址自动推导，双方同时在线即可互发消息、传文件、语音/视频/看屏/摄像头、远控和一起玩游戏联机。
 

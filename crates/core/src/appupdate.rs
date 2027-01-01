@@ -1,0 +1,531 @@
+//! 应用自身更新与开机自启（PCL2 式：启动时检查、下载校验、直接替换旧文件、下次启动生效）。
+//!
+//! - 版本源：GitHub Releases（可用环境变量 `FXQE_UPDATE_FEED` 指向其它 API/JSON，便于测试与镜像）
+//! - 完整性：下载同 release 的 `SHA256SUMS.txt`，逐文件比对 SHA-256 后才替换
+//! - 替换：先把当前可执行文件改名为 `*.old-<时间戳>` 备份，再写入新文件（Windows 允许改名正在运行的 exe）
+//! - 开机自启：Windows 注册表 Run 项 / Linux `~/.config/autostart/*.desktop` / macOS LaunchAgents
+//! - 开关：配置项 `auto_update`（启动时自动检查并更新，默认开）、`autostart`（默认关，用户显式开启）
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use crate::store::Store;
+
+/// 当前版本标签（与 GitHub Release tag 一致，例如 `b3.7.1`）
+pub fn current_tag() -> String {
+    format!("b{}", env!("CARGO_PKG_VERSION"))
+}
+
+/// 静态版本清单（GitHub Pages 上随站点发布，免 API 限流；优先用它）
+pub const VERSION_URL: &str = "https://mtp939.github.io/FXQE/version.json";
+/// 兜底的 GitHub Releases API（未登录时 60 次/小时/IP）
+pub const API_URL: &str = "https://api.github.com/repos/MTP939/FXQE/releases/latest";
+
+/// 更新源列表：`FXQE_UPDATE_FEED` 单独指定时只用它；否则先静态清单、再 API 兜底
+pub fn feed_urls() -> Vec<String> {
+    if let Some(custom) = std::env::var("FXQE_UPDATE_FEED").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+        return vec![custom];
+    }
+    vec![VERSION_URL.to_string(), API_URL.to_string()]
+}
+
+/// 兼容展示：第一个更新源
+pub fn feed_url() -> String {
+    feed_urls().into_iter().next().unwrap_or_else(|| API_URL.to_string())
+}
+
+fn run_curl(args: &[&str]) -> Result<String, String> {
+    let out = Command::new("curl")
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("无法运行 curl：{e}"))?;
+    if !out.status.success() {
+        return Err(format!("网络请求失败（curl 退出码 {:?}）", out.status.code()));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).to_string())
+}
+
+/// 把 `v1.2.3` / `b3.7.1` / `3.7.1` 解析成可比较的数字段
+pub fn parse_version(tag: &str) -> Vec<u64> {
+    let t = tag.trim().trim_start_matches(['b', 'B', 'v', 'V']);
+    t.split('.')
+        .map(|p| p.chars().take_while(|c| c.is_ascii_digit()).collect::<String>())
+        .map(|p| p.parse::<u64>().unwrap_or(0))
+        .collect()
+}
+
+/// `remote` 是否比当前版本新（逐段比较，缺省段按 0 处理）
+pub fn is_newer_than_current(remote: &str) -> bool {
+    let a = parse_version(remote);
+    let b = parse_version(&current_tag());
+    let n = a.len().max(b.len());
+    for i in 0..n {
+        let x = a.get(i).copied().unwrap_or(0);
+        let y = b.get(i).copied().unwrap_or(0);
+        if x != y {
+            return x > y;
+        }
+    }
+    false
+}
+
+fn read_feed(feed: &str) -> Result<String, String> {
+    if feed.starts_with("file://") || feed.ends_with(".json") && !feed.starts_with("http") {
+        let p = feed.trim_start_matches("file://");
+        return std::fs::read_to_string(p).map_err(|e| format!("读取更新源失败：{e}"));
+    }
+    run_curl(&[
+        "-sL", "--max-time", "20",
+        "-H", "User-Agent: FXQE-Updater",
+        "-H", "Accept: application/vnd.github+json",
+        feed,
+    ])
+}
+
+fn parse_release(body: &str) -> Result<Release, String> {
+    let v: serde_json::Value =
+        serde_json::from_str(body).map_err(|e| format!("更新源返回内容不是合法 JSON：{e}"))?;
+    let tag = v
+        .get("tag_name")
+        .or_else(|| v.get("tag"))
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if tag.is_empty() {
+        let hint = v.get("message").and_then(|x| x.as_str()).unwrap_or("");
+        return Err(if hint.is_empty() {
+            "更新源没有返回版本号（可能被限流或仓库改名），稍后再试".to_string()
+        } else {
+            format!("更新源没有返回版本号：{hint}")
+        });
+    }
+    let page = v
+        .get("html_url")
+        .or_else(|| v.get("page"))
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
+    let mut assets = Vec::new();
+    if let Some(list) = v.get("assets").and_then(|x| x.as_array()) {
+        for a in list {
+            let name = a.get("name").and_then(|x| x.as_str()).unwrap_or("");
+            let url = a
+                .get("browser_download_url")
+                .or_else(|| a.get("url"))
+                .and_then(|x| x.as_str())
+                .unwrap_or("");
+            if !name.is_empty() && !url.is_empty() {
+                assets.push((name.to_string(), url.to_string()));
+            }
+        }
+    }
+    Ok(Release { tag, page, assets })
+}
+
+#[derive(Clone, Debug)]
+pub struct Release {
+    pub tag: String,
+    pub page: String,
+    pub assets: Vec<(String, String)>,
+}
+
+impl Release {
+    pub fn asset_url(&self, name: &str) -> Option<&str> {
+        self.assets.iter().find(|(n, _)| n == name).map(|(_, u)| u.as_str())
+    }
+}
+
+/// 拉取最新版本信息：静态清单优先，GitHub API 兜底（任一成功即返回）
+pub fn fetch_release() -> Result<Release, String> {
+    let feeds = feed_urls();
+    let mut last = String::new();
+    for f in &feeds {
+        match read_feed(f).and_then(|b| parse_release(&b)) {
+            Ok(r) => return Ok(r),
+            Err(e) => last = format!("{f} → {e}"),
+        }
+    }
+    Err(format!("所有更新源都不可用：{last}"))
+}
+
+/// 当前平台要替换的可执行文件名 / 安装包内路径
+pub fn host_binary_name() -> &'static str {
+    if cfg!(windows) {
+        "FXQE.exe"
+    } else {
+        "FXQE-linux-x64"
+    }
+}
+
+fn cfg_get(store: &Store, key: &str) -> Option<String> {
+    store.config_get(key).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+fn cfg_bool(store: &Store, key: &str, default: bool) -> bool {
+    match cfg_get(store, key).as_deref() {
+        Some("1") | Some("true") | Some("on") => true,
+        Some("0") | Some("false") | Some("off") => false,
+        _ => default,
+    }
+}
+
+/// 启动时自动检查更新（默认开启，可在设置/CLI 关闭）
+pub fn auto_update_enabled(store: &Store) -> bool {
+    cfg_bool(store, "auto_update", true)
+}
+
+pub fn set_auto_update(store: &Store, on: bool) -> Result<(), String> {
+    store.config_set("auto_update", if on { "1" } else { "0" }).map_err(|e| e.to_string())?;
+    store.log("info", "auto_update_setting", &format!("enabled={on}"));
+    Ok(())
+}
+
+/// 状态快照（给界面显示）
+pub fn status(store: &Store) -> serde_json::Value {
+    serde_json::json!({
+        "ok": true,
+        "version": current_tag(),
+        "pkg_version": env!("CARGO_PKG_VERSION"),
+        "auto_update": auto_update_enabled(store),
+        "autostart": autostart_enabled(),
+        "pending_restart": cfg_get(store, "update_pending_restart").as_deref() == Some("1"),
+        "updated_tag": cfg_get(store, "update_applied_tag").unwrap_or_default(),
+        "last_check": cfg_get(store, "update_last_check").unwrap_or_default(),
+        "last_result": cfg_get(store, "update_last_result").unwrap_or_default(),
+        "platform": std::env::consts::OS,
+        "binary": host_binary_name(),
+        "exe": std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+        "feed": feed_url(),
+    })
+}
+
+/// 解析 SHA256SUMS.txt 里某个文件的哈希
+fn sha_from_sums(text: &str, name: &str) -> Option<String> {
+    text.lines().find_map(|l| {
+        let mut it = l.split_whitespace();
+        let sha = it.next()?;
+        let file = it.next()?.trim_start_matches('*');
+        if file.rsplit('/').next().unwrap_or(file) == name { Some(sha.to_string()) } else { None }
+    })
+}
+
+fn unzip_one(zip: &Path, want: &str, dest_dir: &Path) -> Result<PathBuf, String> {
+    let z = zip.to_string_lossy().to_string();
+    let d = dest_dir.to_string_lossy().to_string();
+    let _ = std::fs::create_dir_all(dest_dir);
+    // 依次尝试 unzip / tar(bsdtar) / powershell，与 EasyTier 更新同一套兜底
+    let tries: Vec<(&str, Vec<String>)> = if cfg!(windows) {
+        vec![
+            ("tar", vec!["-xf".into(), z.clone(), "-C".into(), d.clone()]),
+            ("powershell", vec!["-NoProfile".into(), "-Command".into(),
+                format!("Expand-Archive -Force -Path '{z}' -DestinationPath '{d}'")]),
+        ]
+    } else {
+        vec![
+            ("unzip", vec!["-o".into(), "-q".into(), z.clone(), "-d".into(), d.clone()]),
+            ("tar", vec!["-xf".into(), z.clone(), "-C".into(), d.clone()]),
+        ]
+    };
+    for (prog, args) in tries {
+        let st = Command::new(prog).args(&args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+        if st.map(|s| s.success()).unwrap_or(false) {
+            if let Some(f) = find_named(dest_dir, want, 4) {
+                return Ok(f);
+            }
+        }
+    }
+    Err(format!("安装包里没找到 {want}"))
+}
+
+fn find_named(dir: &Path, want: &str, depth: usize) -> Option<PathBuf> {
+    if depth == 0 { return None; }
+    let entries = std::fs::read_dir(dir).ok()?;
+    let mut subdirs = Vec::new();
+    for e in entries.flatten() {
+        let p = e.path();
+        if p.is_file() {
+            if p.file_name().and_then(|x| x.to_str()).map(|x| x.eq_ignore_ascii_case(want)).unwrap_or(false) {
+                return Some(p);
+            }
+        } else if p.is_dir() {
+            subdirs.push(p);
+        }
+    }
+    subdirs.into_iter().find_map(|d| find_named(&d, want, depth - 1))
+}
+
+/// 把当前可执行文件改名为备份，再把新文件写回原路径（Windows 允许给正在运行的 exe 改名）
+pub fn replace_binary(new_bin: &Path) -> Result<PathBuf, String> {
+    let cur = std::env::current_exe().map_err(|e| format!("拿不到当前程序路径：{e}"))?;
+    let dir = cur.parent().ok_or("程序路径异常")?;
+    let ts = crate::now();
+    let backup = dir.join(format!(
+        "{}.old-{ts}",
+        cur.file_name().and_then(|x| x.to_str()).unwrap_or("fxqe")
+    ));
+    // 1) 备份旧文件；改名失败（只读目录/权限）就直接尝试覆盖写
+    let renamed = std::fs::rename(&cur, &backup).is_ok();
+    // 2) 写入新文件
+    let copied = std::fs::copy(new_bin, &cur).is_ok();
+    if !copied {
+        // 回滚：把备份改回去，避免用户手里没有可执行的程序
+        if renamed { let _ = std::fs::rename(&backup, &cur); }
+        return Err("写入新版本失败（目录可能只读或文件被占用）".into());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&cur, std::fs::Permissions::from_mode(0o755));
+    }
+    // 3) 清理更早的备份（保留最近 2 个，避免目录里堆一串）
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        let mut olds: Vec<PathBuf> = rd.flatten().map(|e| e.path())
+            .filter(|p| p.file_name().and_then(|x| x.to_str()).map(|x| x.contains(".old-")).unwrap_or(false))
+            .collect();
+        olds.sort();
+        while olds.len() > 2 {
+            let p = olds.remove(0);
+            let _ = std::fs::remove_file(p);
+        }
+    }
+    Ok(backup)
+}
+
+/// 检查 + 下载 + 校验 + 替换。`force=false` 时若已是最新就直接返回。
+/// 返回给人看的说明（会写进 `update_last_result`，界面据此提示“重启生效”）。
+pub fn update_now(store: &Store, force: bool) -> Result<String, String> {
+    store.config_set("update_last_check", &crate::time_stamp()).ok();
+    let rel = match fetch_release() {
+        Ok(r) => r,
+        Err(e) => {
+            store.config_set("update_last_result", &format!("检查失败：{e}")).ok();
+            return Err(e);
+        }
+    };
+    if !is_newer_than_current(&rel.tag) && !force {
+        let msg = format!("已是最新版本 {}", current_tag());
+        store.config_set("update_last_result", &msg).ok();
+        return Ok(msg);
+    }
+    let zip_name = format!("FXQE-{}-pc.zip", rel.tag);
+    let sums_name = "SHA256SUMS.txt".to_string();
+    let zip_url = rel.asset_url(&zip_name).ok_or_else(|| format!("新版本 {} 没有 {} 资产", rel.tag, zip_name))?.to_string();
+    let sums_url = rel.asset_url(&sums_name).ok_or("新版本没有 SHA256SUMS.txt，拒绝更新")?.to_string();
+
+    let work = crate::default_home().join("update");
+    std::fs::create_dir_all(&work).map_err(|e| format!("创建更新目录失败：{e}"))?;
+    let zip_path = work.join(&zip_name);
+    let sums_path = work.join("SHA256SUMS.txt");
+    run_curl(&["-fL", "--retry", "2", "--connect-timeout", "20", "--max-time", "1800", "-sS", "-o", &sums_path.to_string_lossy(), &sums_url])?;
+    let sums = std::fs::read_to_string(&sums_path).map_err(|e| format!("读取校验清单失败：{e}"))?;
+    let expect = sha_from_sums(&sums, &zip_name).ok_or_else(|| format!("校验清单里没有 {zip_name}，拒绝更新"))?;
+    run_curl(&["-fL", "--retry", "2", "--connect-timeout", "20", "--max-time", "1800", "-sS", "-o", &zip_path.to_string_lossy(), &zip_url])?;
+    let got = crate::crypto::sha256_file(&zip_path).ok_or("计算安装包 SHA-256 失败")?;
+    if !got.eq_ignore_ascii_case(&expect) {
+        let _ = std::fs::remove_file(&zip_path);
+        let msg = format!("安装包校验失败：期望 {expect}，实际 {got}");
+        store.config_set("update_last_result", &msg).ok();
+        store.log("error", "app_update_verify_failed", &msg);
+        return Err(msg);
+    }
+    // 解包出当前平台的可执行文件
+    let ex_dir = work.join("ex");
+    let _ = std::fs::remove_dir_all(&ex_dir);
+    std::fs::create_dir_all(&ex_dir).ok();
+    let bin = unzip_one(&zip_path, host_binary_name(), &ex_dir)?;
+    let size = std::fs::metadata(&bin).map(|m| m.len()).unwrap_or(0);
+    if size < 1_000_000 {
+        return Err(format!("新版本可执行文件异常（仅 {size} 字节），拒绝替换"));
+    }
+    let backup = replace_binary(&bin)?;
+    let msg = format!("已更新到 {}（旧版本备份为 {}），重启后生效", rel.tag, backup.file_name().and_then(|x| x.to_str()).unwrap_or("old"));
+    store.config_set("update_applied_tag", &rel.tag).ok();
+    store.config_set("update_pending_restart", "1").ok();
+    store.config_set("update_last_result", &msg).ok();
+    store.log("warn", "app_updated", &format!("{} -> {} backup={}", current_tag(), rel.tag, backup.display()));
+    // 更新完成后清理下载的安装包，只留校验清单备查
+    let _ = std::fs::remove_file(&zip_path);
+    let _ = std::fs::remove_dir_all(&ex_dir);
+    Ok(msg)
+}
+
+/// 用新的可执行文件重启自己（PCL2 式“重启生效”），调用后当前进程退出
+pub fn relaunch_and_exit() -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    Command::new(&exe)
+        .args(&args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("重启失败：{e}"))?;
+    std::process::exit(0);
+}
+
+/// 启动时的后台检查：开启 auto_update 时自动下载替换；结果写日志与配置，界面只读展示
+pub fn spawn_startup_check(store: Store) {
+    if !auto_update_enabled(&store) {
+        return;
+    }
+    std::thread::Builder::new()
+        .name("fxqe-app-update".into())
+        .spawn(move || {
+            match update_now(&store, false) {
+                Ok(msg) => println!("[更新] {msg}"),
+                Err(e) => println!("[更新] 跳过：{e}"),
+            }
+        })
+        .ok();
+}
+
+// ---------------------------------------------------------------- 开机自启
+
+fn autostart_dir() -> Option<PathBuf> {
+    #[cfg(target_os = "linux")]
+    {
+        let base = std::env::var("XDG_CONFIG_HOME").ok().filter(|s| !s.trim().is_empty())
+            .map(PathBuf::from)
+            .or_else(|| std::env::var("HOME").ok().map(|h| PathBuf::from(h).join(".config")))?;
+        return Some(base.join("autostart"));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return std::env::var("HOME").ok().map(|h| PathBuf::from(h).join("Library/LaunchAgents"));
+    }
+    #[allow(unreachable_code)]
+    None
+}
+
+fn run_quiet(prog: &str, args: &[&str]) -> bool {
+    Command::new(prog)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+/// 是否已设置开机自启
+pub fn autostart_enabled() -> bool {
+    #[cfg(windows)]
+    {
+        let out = Command::new("reg")
+            .args(["query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "FXQE"])
+            .stdin(Stdio::null())
+            .output();
+        return out.map(|o| o.status.success()).unwrap_or(false);
+    }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        if let Some(d) = autostart_dir() {
+            if cfg!(target_os = "linux") {
+                return d.join("fxqe.desktop").exists();
+            }
+            return d.join("top.fxqe.app.plist").exists();
+        }
+        return false;
+    }
+    #[allow(unreachable_code)]
+    false
+}
+
+/// 开启/关闭开机自启；返回给人看的说明
+pub fn set_autostart(on: bool) -> Result<String, String> {
+    if cfg!(target_os = "android") {
+        return Err("Android 端由系统“自启动/后台运行”权限管理，请在手机设置里给 FXQE 允许自启动".into());
+    }
+    let exe = std::env::current_exe().map_err(|e| format!("拿不到程序路径：{e}"))?;
+
+    #[cfg(windows)]
+    {
+        let exe_s = exe.to_string_lossy().to_string();
+        if on {
+            let ok = run_quiet(
+                "reg",
+                &[
+                    "add",
+                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                    "/v", "FXQE",
+                    "/t", "REG_SZ",
+                    "/d", &format!("\"{exe_s}\""),
+                    "/f",
+                ],
+            );
+            if !ok {
+                return Err("写入注册表失败（可能被安全软件拦截）".into());
+            }
+            return Ok("已加入开机自启（登录 Windows 后自动打开 FXQE）".to_string());
+        }
+        let _ = run_quiet(
+            "reg",
+            &["delete", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "FXQE", "/f"],
+        );
+        return Ok("已取消开机自启".to_string());
+    }
+
+    #[cfg(not(windows))]
+    {
+        let dir = autostart_dir().ok_or("找不到当前用户的自启动目录")?;
+        std::fs::create_dir_all(&dir).map_err(|e| format!("创建自启动目录失败：{e}"))?;
+        if cfg!(target_os = "macos") {
+            let p = dir.join("top.fxqe.app.plist");
+            if on {
+                let plist = format!(
+                    r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>top.fxqe.app</string>
+  <key>ProgramArguments</key><array><string>{}</string><string>run</string><string>--no-open</string></array>
+  <key>RunAtLoad</key><true/>
+</dict></plist>
+"#,
+                    exe.to_string_lossy()
+                );
+                std::fs::write(&p, plist).map_err(|e| format!("写入 LaunchAgents 失败：{e}"))?;
+                return Ok("已加入登录启动项（~/Library/LaunchAgents）".to_string());
+            }
+            let _ = std::fs::remove_file(p);
+            return Ok("已取消开机自启".to_string());
+        }
+        let p = dir.join("fxqe.desktop");
+        if on {
+            let desk = format!(
+                "[Desktop Entry]\nType=Application\nName=FXQE\nComment=FXQE 去中心化聊天（开机自启）\nExec=\"{}\" run --no-open\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
+                exe.to_string_lossy()
+            );
+            std::fs::write(&p, desk).map_err(|e| format!("写入自启动项失败：{e}"))?;
+            return Ok(format!("已加入登录自启（{}）", p.display()));
+        }
+        let _ = std::fs::remove_file(p);
+        return Ok("已取消开机自启".to_string());
+    }
+
+    #[allow(unreachable_code)]
+    Err("当前平台不支持开机自启".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_compare() {
+        assert_eq!(parse_version("b3.7.1"), vec![3, 7, 1]);
+        assert_eq!(parse_version("v3.10"), vec![3, 10]);
+        assert!(parse_version("b3.10.0") > parse_version("b3.9.9"));
+        assert!(!is_newer_than_current(&current_tag()));
+    }
+
+    #[test]
+    fn sha_parse_from_sums() {
+        let t = "aaa111  FXQE-b3.7.1-pc.zip\nbbb222 *FXQE-b3.7.1-arm64.apk\n";
+        assert_eq!(sha_from_sums(t, "FXQE-b3.7.1-pc.zip").as_deref(), Some("aaa111"));
+        assert_eq!(sha_from_sums(t, "FXQE-b3.7.1-arm64.apk").as_deref(), Some("bbb222"));
+        assert!(sha_from_sums(t, "nope.zip").is_none());
+    }
+}

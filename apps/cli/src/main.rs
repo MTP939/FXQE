@@ -87,6 +87,8 @@ fn main() {
         "init" => cmd_init(&args),
         "id" => cmd_id(&args),
         "et" => cmd_et(&args),
+        "update" => cmd_update(&args),
+        "autostart" => cmd_autostart(&args),
         "rendezvous" => {
             let port = arg_value(&args, "--port").unwrap_or_else(|| "12490".into());
             let host = arg_value(&args, "--bind").unwrap_or_else(|| format!("0.0.0.0:{port}"));
@@ -372,6 +374,8 @@ fn help() {
   fxqe doc [--out 文件]                     导出内嵌的完整 HTML 使用说明（不传 --out 时写到数据目录 使用说明.html）
   fxqe wipe --yes                          紧急销毁本地数据（身份密钥库、数据库、EasyTier 配置等）
   fxqe et online | fxqe et update [--force]   立即探测在线公共节点 / 立即更新内置 EasyTier
+  fxqe update [--check] [--force]             检查并替换新版本（--check 只看，--force 强制重装）
+  fxqe autostart on|off|status                开启/关闭/查看开机自启
   fxqe revoke-msg --password <密码> --to ip:port --uuid <消息ID>   撤回一条已发消息
   fxqe send-file --password <密码> --to ip:port --path <文件> [--expire-days 7]  发文件（签名+分片）
   fxqe ss [--out 图.bmp]（同 screenshot）    内置抓屏保存 BMP；fxqe rc = remote 短别名
@@ -983,6 +987,14 @@ fn cmd_run(args: &[String]) {
         }
     }
 
+    // ---- 1.6) 自身更新：启动时自动检查并替换旧版文件（PCL2 式，下次启动生效）----
+    // 默认开启，设置里可关；--no-update 用于临时跳过（排障/离线）
+    if !args.iter().any(|a| a == "--no-update") {
+        if let Ok(st) = Store::open(&db_path()) {
+            fxqe_core::appupdate::spawn_startup_check(st);
+        }
+    }
+
     // ---- 1.7) 首次启动向导：设置本机虚拟局域网（EasyTier）----
     #[cfg(windows)]
     if gui_mode {
@@ -1421,6 +1433,71 @@ fn et_setup_wizard(home: &std::path::Path, force: bool) {
                 cfg.peers.len());
         }
         Err(e) => println!("保存 EasyTier 配置失败：{e}"),
+    }
+}
+
+/// fxqe update [--check] [--force]：检查并替换新版本（--check 只看不装，--force 同版本也重装修复）
+fn cmd_update(args: &[String]) {
+    let home = home();
+    std::fs::create_dir_all(&home).ok();
+    let Ok(store) = Store::open(&db_path()) else {
+        eprintln!("错误：打不开数据库 {}（先运行一次 fxqe run 初始化）", db_path().display());
+        std::process::exit(1);
+    };
+    let check_only = args.iter().any(|a| a == "--check");
+    let force = args.iter().any(|a| a == "--force" || a == "--now");
+    println!("当前版本：{}", fxqe_core::appupdate::current_tag());
+    match fxqe_core::appupdate::fetch_release() {
+        Ok(r) => {
+            let newer = fxqe_core::appupdate::is_newer_than_current(&r.tag);
+            println!("最新版本：{}（{}）", r.tag, if newer { "可更新" } else { "已是最新" });
+            if !r.page.is_empty() { println!("发布页：{}", r.page); }
+            if check_only {
+                return;
+            }
+            if !newer && !force {
+                println!("无需更新。想强制重装当前版本可加 --force。");
+                return;
+            }
+        }
+        Err(e) => {
+            println!("检查更新失败：{e}");
+            if check_only { return; }
+            if !force {
+                println!("网络不可用时也可以继续用当前版本。");
+                return;
+            }
+        }
+    }
+    println!("开始下载并校验…");
+    match fxqe_core::appupdate::update_now(&store, force) {
+        Ok(msg) => {
+            println!("{msg}");
+            println!("提示：关掉 FXQE 再双击打开即可用上新版本（也可点界面上的“立即重启”）。");
+        }
+        Err(e) => {
+            eprintln!("更新失败：{e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+/// fxqe autostart [status|on|off]：开机自启开关（Windows 注册表 Run / Linux autostart / macOS LaunchAgents）
+fn cmd_autostart(args: &[String]) {
+    let act = args.get(2).map(|s| s.as_str()).unwrap_or("status");
+    match act {
+        "on" | "enable" | "1" => match fxqe_core::appupdate::set_autostart(true) {
+            Ok(m) => println!("{m}"),
+            Err(e) => { eprintln!("设置失败：{e}"); std::process::exit(1); }
+        },
+        "off" | "disable" | "0" => match fxqe_core::appupdate::set_autostart(false) {
+            Ok(m) => println!("{m}"),
+            Err(e) => { eprintln!("设置失败：{e}"); std::process::exit(1); }
+        },
+        _ => {
+            println!("开机自启：{}", if fxqe_core::appupdate::autostart_enabled() { "已开启" } else { "未开启" });
+            println!("用法：fxqe autostart on|off|status");
+        }
     }
 }
 

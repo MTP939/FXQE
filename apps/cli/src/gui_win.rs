@@ -341,6 +341,8 @@ const ID_NCAL: usize = 271;
 const ID_NMINI: usize = 272;
 const ID_NMTX: usize = 273;
 const ID_NTHREAD: usize = 274;
+const ID_APPUPD: usize = 275;
+const ID_AUTOSTART: usize = 276;
 const WM_PAINT: u32 = 0x000F;
 const WM_ERASEBKGND: u32 = 0x0014;
 const WS_EX_TOPMOST: u32 = 0x0000_0008;
@@ -866,6 +868,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                         None => msgbox(st, "保存失败：连不上本机界面服务"),
                     }
                 }
+                ID_APPUPD => check_app_update(st),
+                ID_AUTOSTART => toggle_autostart(st),
                 ID_ADD_F => show_prompt(st, 1, "加好友：填「对方ID 空格 地址ip:端口」，只填地址 ip:端口，或整段粘贴对方二维码 fxqe://add/..."),
                 ID_ADD_G => show_prompt(st, 2, "加群：粘贴群二维码 fxqe://group/... ，或「群ID 空格 群主地址ip:端口」"),
                 ID_P_OK => submit_prompt(st),
@@ -1724,6 +1728,9 @@ unsafe fn show_qq_menu(st: *mut State, kind: u8) {
         append_menu(menu, "完整功能面板（网页版 · 全部面板可视化）", ID_WEBUI);
         AppendMenuW(menu, 0x800, 0, std::ptr::null());
         append_menu(menu, "同步好友 / 群列表", ID_SYNC);
+        AppendMenuW(menu, 0x800, 0, std::ptr::null());
+        append_menu(menu, "检查更新（自动替换旧版文件）", ID_APPUPD);
+        append_menu(menu, "开机自启（开 / 关）", ID_AUTOSTART);
         append_menu(menu, "帮助", ID_HELP);
     }
     let mut pt = POINT { x: 0, y: 0 };
@@ -2022,6 +2029,61 @@ unsafe fn switch_tab(st: *mut State, t: u8) {
     sref(st).list_scroll = 0;
     refresh(st);
     InvalidateRect(sref(st).hwnd, std::ptr::null(), 0);
+}
+
+/// 检查更新：发现新版本时后台下载、校验并替换旧文件；已替换好则提示重启生效
+unsafe fn check_app_update(st: *mut State) {
+    let port = sref(st).port;
+    let cur = http(port, "GET", "/api/app/update", None);
+    let ver = cur.as_ref().map(|v| jget(v, "version").to_string()).unwrap_or_default();
+    let auto = cur.as_ref().and_then(|v| v.get("auto_update").and_then(|x| x.as_bool())).unwrap_or(true);
+    let pend = cur.as_ref().and_then(|v| v.get("pending_restart").and_then(|x| x.as_bool())).unwrap_or(false);
+    let last = cur.as_ref().map(|v| jget(v, "last_result").to_string()).unwrap_or_default();
+    if pend {
+        let r = MessageBoxW(
+            sref(st).hwnd,
+            w(&format!("新版本已经替换好，重启 FXQE 就会生效。\n\n当前运行：{ver}\n{last}\n\n现在重启吗？")).as_ptr(),
+            w("FXQE 更新").as_ptr(),
+            0x0000_0001, /* MB_OKCANCEL */
+        );
+        if r == 1 {
+            let _ = http(port, "POST", "/api/app/update", Some("{\"action\":\"restart\"}"));
+        }
+        return;
+    }
+    let r = MessageBoxW(
+        sref(st).hwnd,
+        w(&format!(
+            "当前版本：{ver}\n启动时自动检查更新：{}\n\n点「确定」立刻检查并更新：发现新版本会在后台下载、按 SHA256SUMS 校验后直接替换旧文件（旧版自动留一份备份），重启后生效。\n点「取消」不动。",
+            if auto { "已开启" } else { "已关闭（可在下方提示里用设置面板打开）" }
+        ))
+        .as_ptr(),
+        w("FXQE 检查更新").as_ptr(),
+        0x0000_0001,
+    );
+    if r != 1 { return; }
+    match http(port, "POST", "/api/app/update", Some("{\"action\":\"apply\"}")) {
+        Some(v) if v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) => {
+            msgbox(st, "已开始后台下载并校验。\n\n完成后自动替换旧版文件，下次打开就是新版；也可以在「更多 → 检查更新」里选择立即重启。");
+        }
+        Some(v) => msgbox(st, &format!("更新请求失败：{}", jget(&v, "error"))),
+        None => msgbox(st, "更新请求失败：连不上本机界面服务"),
+    }
+}
+
+/// 开机自启开关（写当前用户注册表 Run 项，不需要管理员权限）
+unsafe fn toggle_autostart(st: *mut State) {
+    let port = sref(st).port;
+    let cur = http(port, "GET", "/api/app/update", None);
+    let on = cur.as_ref().and_then(|v| v.get("autostart").and_then(|x| x.as_bool())).unwrap_or(false);
+    let body = format!("{{\"action\":\"autostart\",\"enabled\":{}}}", if on { "false" } else { "true" });
+    match http(port, "POST", "/api/app/update", Some(&body)) {
+        Some(v) if v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) => {
+            msgbox(st, &jget(&v, "note").to_string());
+        }
+        Some(v) => msgbox(st, &format!("设置失败：{}", jget(&v, "error"))),
+        None => msgbox(st, "设置失败：连不上本机界面服务"),
+    }
 }
 
 unsafe fn msgbox(st: *mut State, text: &str) {

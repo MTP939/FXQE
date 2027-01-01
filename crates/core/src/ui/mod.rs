@@ -2617,7 +2617,57 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 "recv_file_preview_default": store.config_get("recv_file_preview_default").map(|x| x == "1" || x == "true").unwrap_or(false),
                 // 安全整改：被控端默认关闭，必须用户显式在设置里打开才接受远控请求
                 "remote_accept_enabled": store.config_get("remote_accept_enabled").map(|x| x == "1" || x == "true").unwrap_or(false),
+                // 启动行为：自动检查更新（默认开）/ 开机自启（默认关，用户显式开启）
+                "auto_update": crate::appupdate::auto_update_enabled(&store),
+                "autostart": crate::appupdate::autostart_enabled(),
+                "app_version": crate::appupdate::current_tag(),
+                "update_pending_restart": store.config_get("update_pending_restart").as_deref() == Some("1"),
             }));
+        }
+        // ---- 应用自身更新 / 开机自启（PCL2 式直接替换旧文件，可开关）----
+        ("GET", "/api/app/update") => json_ok(stream, crate::appupdate::status(&store)),
+        ("POST", "/api/app/update") => {
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+            let act = jstr(Some(&v), "action");
+            let on = v
+                .get("enabled")
+                .map(|x| x.as_bool().unwrap_or_else(|| x.as_str() == Some("1") || x.as_str() == Some("true")))
+                .unwrap_or(false);
+            match act.as_str() {
+                "restart" => {
+                    store.log("warn", "app_restart", "界面请求重启");
+                    json_ok(stream, serde_json::json!({"ok": true, "note": "正在重启"}));
+                    std::thread::spawn(|| {
+                        std::thread::sleep(std::time::Duration::from_millis(600));
+                        let _ = crate::appupdate::relaunch_and_exit();
+                    });
+                }
+                "autostart" => match crate::appupdate::set_autostart(on) {
+                    Ok(msg) => {
+                        store.config_set("autostart", if on { "1" } else { "0" }).ok();
+                        json_ok(stream, serde_json::json!({"ok": true, "autostart": on, "note": msg}))
+                    }
+                    Err(e) => json_ok(stream, serde_json::json!({"ok": false, "autostart": crate::appupdate::autostart_enabled(), "error": e})),
+                },
+                "auto_update" => match crate::appupdate::set_auto_update(&store, on) {
+                    Ok(_) => json_ok(stream, serde_json::json!({"ok": true, "auto_update": on, "note": if on { "启动时会自动检查并更新" } else { "已关闭启动时自动更新" }})),
+                    Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": e})),
+                },
+                "apply" => {
+                    let dbp = home.join("fxqe.db");
+                    std::thread::spawn(move || {
+                        if let Ok(st) = Store::open(&dbp) { let _ = crate::appupdate::update_now(&st, true); }
+                    });
+                    json_ok(stream, serde_json::json!({"ok": true, "note": "正在后台下载并校验，完成后提示重启"}))
+                }
+                _ => {
+                    let dbp = home.join("fxqe.db");
+                    std::thread::spawn(move || {
+                        if let Ok(st) = Store::open(&dbp) { let _ = crate::appupdate::update_now(&st, false); }
+                    });
+                    json_ok(stream, serde_json::json!({"ok": true, "note": "正在后台检查更新"}))
+                }
+            }
         }
         ("POST", "/api/settings") => {
             let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
@@ -2633,6 +2683,20 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 store.config_set("large_file_mb", &mb.min(1024 * 64).to_string()).ok();
                 saved_extra.insert("large_file_mb".into(), serde_json::json!(mb));
                 store.log("info", "settings_saved", &format!("large_file_mb={mb}"));
+            }
+            if let Some(x) = v.get("auto_update") {
+                let on = x.as_bool().unwrap_or_else(|| x.as_str() == Some("1") || x.as_str() == Some("true"));
+                let _ = crate::appupdate::set_auto_update(&store, on);
+                saved_extra.insert("auto_update".into(), serde_json::json!(on));
+            }
+            if let Some(x) = v.get("autostart") {
+                let on = x.as_bool().unwrap_or_else(|| x.as_str() == Some("1") || x.as_str() == Some("true"));
+                match crate::appupdate::set_autostart(on) {
+                    Ok(msg) => { store.config_set("autostart", if on { "1" } else { "0" }).ok();
+                        saved_extra.insert("autostart".into(), serde_json::json!(on));
+                        saved_extra.insert("autostart_note".into(), serde_json::json!(msg)); }
+                    Err(e) => { saved_extra.insert("autostart_error".into(), serde_json::json!(e)); }
+                }
             }
             if let Some(x) = v.get("recv_file_preview_default") {
                 let on = x.as_bool().unwrap_or_else(|| x.as_str() == Some("1") || x.as_str() == Some("true"));
