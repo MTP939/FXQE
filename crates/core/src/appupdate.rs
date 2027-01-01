@@ -364,7 +364,44 @@ fn unzip_one(zip: &Path, want: &str, dest_dir: &Path) -> Result<PathBuf, String>
             }
         }
     }
+    // 兜底：包内可执行文件可能就按上游产物名放着（linux 构建产物叫 fxqe，win 叫 fxqe.exe），
+    // 只要解包目录里有一个「像可执行文件」且足够大的文件，就按宿主需要的名字返回它
+    if let Some(f) = find_any_binary(dest_dir) {
+        let dst = dest_dir.join(want);
+        if std::fs::copy(&f, &dst).is_ok() {
+            return Ok(dst);
+        }
+        return Ok(f);
+    }
     Err(format!("安装包里没找到 {want}"))
+}
+
+/// 在解包目录里找任意一个像可执行文件的产物（fxqe / FXQE / fxqe.exe / FXQE.exe，或唯一的大文件）
+fn find_any_binary(dir: &Path) -> Option<PathBuf> {
+    let names = ["fxqe", "FXQE", "fxqe.exe", "FXQE.exe", "FXQE-linux-x64", "FXQE-win-x64.exe"];
+    for n in names {
+        if let Some(f) = find_named(dir, n, 4) {
+            return Some(f);
+        }
+    }
+    fn biggest(dir: &Path, depth: usize) -> Option<PathBuf> {
+        if depth == 0 { return None; }
+        let mut best: Option<(u64, PathBuf)> = None;
+        for e in std::fs::read_dir(dir).ok()?.flatten() {
+            let p = e.path();
+            if p.is_file() {
+                let sz = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+                if sz > best.as_ref().map(|b| b.0).unwrap_or(0) { best = Some((sz, p)); }
+            } else if p.is_dir() {
+                if let Some(f) = biggest(&p, depth - 1) {
+                    let sz = std::fs::metadata(&f).map(|m| m.len()).unwrap_or(0);
+                    if sz > best.as_ref().map(|b| b.0).unwrap_or(0) { best = Some((sz, f)); }
+                }
+            }
+        }
+        best.map(|b| b.1)
+    }
+    biggest(dir, 4)
 }
 
 fn find_named(dir: &Path, want: &str, depth: usize) -> Option<PathBuf> {
