@@ -14,7 +14,7 @@
 >
 > 版本 **b3.7.1（Beta 测试版）** · 许可证 **AGPL-3.0**（见 `LICENSE`）· 第三方组件见 `NOTICE.md`
 
-> **b3.7.1（Beta）更新摘要（本轮补齐）**：① **国内可用的自动更新**：启动时后台检查版本（清单依次尝试 **jsDelivr → gh-proxy → ghproxy → raw.githubusercontent → Pages → Releases API**，安装包再去「直连 + 3 个镜像」里**测速选最快**，单源探测 8 秒、低速 60 秒自动换源）；② **只下精简更新包**：`FXQE-<版本>-win-x64.zip` / `-linux-x64.zip` 约 **2.7 MB**（不再是 49 MB 整包），按 `SHA256SUMS.txt` 校验后**直接替换旧的可执行文件**（旧版改名 `*.old-<时间>` 留备份）；③ **本地包兜底**：设置里「用本地安装包更新」或 `fxqe update --file 包.zip`，离线也能装；④ **开机自启**：设置里勾选或 `fxqe autostart on|off|status`（Windows `HKCU\...\Run` / Linux `~/.config/autostart` / macOS LaunchAgents）；⑤ 核心测试 **129 项通过**，`FXQE_UPDATE_FEED` 可自定义更新源。
+> **b3.7.1（Beta）更新摘要（本轮补齐）**：① **国内可用的自动更新**：启动时后台检查版本（清单依次尝试 **jsDelivr → gh-proxy → ghproxy → raw.githubusercontent → Pages → Releases API**，安装包再去「直连 + 3 个镜像」里**测速选最快**，单源探测 8 秒、低速 60 秒自动换源）；② **只下精简更新包**：`FXQE-<版本>-win-x64.zip` / `-linux-x64.zip` 约 **2.6 MB**（不再是 49 MB 整包），按 `SHA256SUMS.txt` 校验后**直接替换旧的可执行文件**（旧版改名 `*.old-<时间>` 留备份）；③ **本地包兜底**：设置里「用本地安装包更新」或 `fxqe update --file 包.zip`，离线也能装；④ **开机自启**：设置里勾选或 `fxqe autostart on|off|status`（Windows `HKCU\...\Run` / Linux `~/.config/autostart` / macOS LaunchAgents）；⑤ 清单与校验和**按多源交叉回退**（某个 CDN 缓存了旧清单导致哈希对不上，会自动换下一个源再试，不会把旧包擦到新包上）；⑥ 核心测试 **129 项通过**，`FXQE_UPDATE_FEED` 可自定义更新源。
 >
 > **b3.7.1（Beta）前序摘要**：① **链路层认证**：握手 `Hello` 增加 ML-DSA-87 签名与 transcript 绑定（服务端绑定客户端 Hello 哈希），会话密钥盐包含双方 nonce 与 Hello 原文哈希；发消息/加好友/发文件/SOS 等路径拨号时校验期望 `peer_id`；② **帧计数器严格单调**：拒绝同会话重放/乱序；③ **命名如实**：单聊会话统一称「自研棘轮会话（FXQE DR v1）」，不再自称 Signal/Double Ratchet 兼容实现；④ **下载固定版本 + SHA-256**：EasyTier 固定 v2.6.4 并校验资产哈希，ZXing 3.5.3 校验 SHA-256，FFmpeg 下载同 release `checksums.sha256` 校验；⑤ 按用户要求 **EasyTier 启动默认开启保持不变**（该轮测试 125 项，现为 129 项）。
 

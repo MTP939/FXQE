@@ -456,37 +456,52 @@ pub fn update_now(store: &Store, force: bool) -> Result<String, String> {
     let zip_path = work.join(&zip_name);
     let sums_path = work.join("SHA256SUMS.txt");
 
-    // 1) 校验清单：多个镜像依次试，任何一个拿到且含本包哈希即可
-    let mut sums_text = String::new();
-    let mut sums_src = String::new();
-    for u in download_candidates(&sums_url) {
-        if download_verified(&[u.clone()], &sums_path, None).is_ok() {
-            if let Ok(t) = std::fs::read_to_string(&sums_path) {
-                if sha_from_sums(&t, &zip_name).is_some() {
-                    sums_text = t;
-                    sums_src = u;
-                    break;
-                }
+    // 1) 校验清单 + 2) 安装包：清单按「多源」逐个取，源 1 缓存陈旧（哈希对不上新包）就自动换源 2
+    //    （CDN 会把 @gh-pages 分支缓存很久，版本号不变时最容易撞上这个问题）
+    let mut expect_v: Vec<String> = Vec::new();
+    let mut used: Option<(String, String)> = None; // (清单来源, 包来源)
+    let mut last_err = String::from("拿不到 SHA256SUMS.txt（网络或镜像不通）");
+    let sums_candidates = rank_sources(&download_candidates(&sums_url));
+    for su in &sums_candidates {
+        if download_verified(&[su.clone()], &sums_path, None).is_err() {
+            continue;
+        }
+        let t = match std::fs::read_to_string(&sums_path) {
+            Ok(t) => t,
+            Err(_) => continue,
+        };
+        let exp = match sha_from_sums(&t, &zip_name) {
+            Some(e) => e,
+            None => {
+                last_err = format!("校验清单里没有 {zip_name}，拒绝更新");
+                continue;
+            }
+        };
+        if expect_v.iter().any(|x| x.eq_ignore_ascii_case(&exp)) {
+            continue; // 同一份清单（内容相同）不用重复下载
+        }
+        expect_v.push(exp.clone());
+        match download_verified(&download_candidates(&zip_url), &zip_path, Some(&exp)) {
+            Ok(u) => {
+                used = Some((su.clone(), u));
+                break;
+            }
+            Err(e) => {
+                last_err = format!("下载安装包失败：{e}");
+                store.log("warn", "app_update_source_rejected", &format!("清单源 {su} 的哈希校验未通过，换下一个源：{e}"));
             }
         }
     }
-    if sums_text.is_empty() {
-        let msg = "拿不到 SHA256SUMS.txt（网络或镜像不通），已放弃更新".to_string();
-        store.config_set("update_last_result", &msg).ok();
-        return Err(msg);
-    }
-    let expect = sha_from_sums(&sums_text, &zip_name).ok_or_else(|| format!("校验清单里没有 {zip_name}，拒绝更新"))?;
-
-    // 2) 安装包：直连 + 国内镜像逐个试，边下边校验
-    let used = match download_verified(&download_candidates(&zip_url), &zip_path, Some(&expect)) {
-        Ok(u) => u,
-        Err(e) => {
-            let msg = format!("下载安装包失败：{e}");
+    let (sums_src, used) = match used {
+        Some(v) => v,
+        None => {
+            let msg = last_err;
             store.config_set("update_last_result", &msg).ok();
             store.log("error", "app_update_download_failed", &msg);
             return Err(msg);
         }
     };
+    let expect = expect_v.last().cloned().unwrap_or_default();
     let via = if used == zip_url { "直连".to_string() } else { format!("镜像 {}", mirror_of(&used)) };
     store.log("info", "app_update_download", &format!("{zip_name} 来自 {via}；校验清单来自 {}", if sums_src == sums_url { "直连".into() } else { mirror_of(&sums_src) }));
     let msg = install_from_zip(store, &zip_path, Some(&expect), &rel.tag, &format!("{}（{} · {via}）", rel.tag, zip_name))?;
