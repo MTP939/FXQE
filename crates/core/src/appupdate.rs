@@ -42,11 +42,11 @@ pub fn feed_urls() -> Vec<String> {
         return vec![custom];
     }
     vec![
-        // 1) jsDelivr：国内有节点，直连 GitHub Pages 打不开时通常还能用
-        "https://cdn.jsdelivr.net/gh/MTP939/FXQE@gh-pages/version.json".to_string(),
-        // 2) gh-proxy / ghproxy：GitHub 反代
+        // 1) gh-proxy / ghproxy 反代 raw：国内可通、缓存只几分钟，优先于 jsDelivr
         "https://gh-proxy.com/https://raw.githubusercontent.com/MTP939/FXQE/gh-pages/version.json".to_string(),
         "https://ghproxy.net/https://raw.githubusercontent.com/MTP939/FXQE/gh-pages/version.json".to_string(),
+        // 2) jsDelivr：国内有节点，但发版后缓存最长 12 小时，放后面兜底
+        "https://cdn.jsdelivr.net/gh/MTP939/FXQE@gh-pages/version.json".to_string(),
         // 3) 原始地址
         "https://raw.githubusercontent.com/MTP939/FXQE/gh-pages/version.json".to_string(),
         VERSION_URL.to_string(),
@@ -360,28 +360,53 @@ impl Release {
     }
 }
 
-/// 拉取最新版本信息：静态清单优先，GitHub API 兜底（任一成功即返回）
+/// 标签版本比较：b3.7.10 > b3.7.9；解析不出的按字符串比
+fn tag_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    fn nums(t: &str) -> Option<Vec<u64>> {
+        let d: String = t.chars().skip_while(|c| !c.is_ascii_digit()).take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+        if d.is_empty() { return None; }
+        Some(d.split('.').filter(|x| !x.is_empty()).filter_map(|x| x.parse().ok()).collect())
+    }
+    match (nums(a), nums(b)) {
+        (Some(x), Some(y)) => x.cmp(&y),
+        _ => a.cmp(b),
+    }
+}
+
+/// 拉取最新版本信息：多源并查、取版本号最高的可用清单
+///
+/// 不再「第一个源成功就用」——镜像源（尤其 jsDelivr）在发版后可能仍返回旧清单，
+/// 那会让客户端误判「已是最新」而永远收不到新版本。这里把每个能给出
+/// 当前平台精简包的清单都收集起来，优先挑比当前版本新的最高者。
 pub fn fetch_release() -> Result<Release, String> {
     let feeds = feed_urls();
     let plat = if cfg!(windows) { "win-x64" } else if cfg!(target_os = "macos") { "macos" } else { "linux-x64" };
+    let cur = current_tag();
     let mut last = String::new();
-    let mut first_ok: Option<Release> = None;
+    let mut best: Option<Release> = None;      // 版本最高的完整清单
+    let mut best_new: Option<Release> = None;  // 其中比当前版本新的
     for f in &feeds {
         match read_feed(f).and_then(|b| parse_release(&b)) {
             Ok(r) => {
-                // 缓存陈旧的清单里可能还没有精简包，这时继续找下一个源，别拿到什么就立刻用
+                // 清单里还没有当前平台的精简包（多为缓存陈旧），跳过该源
                 let slim = format!("FXQE-{}-{plat}.zip", r.tag);
-                if r.asset_url(&slim).is_some() {
-                    return Ok(r);
+                if r.asset_url(&slim).is_none() {
+                    continue;
                 }
-                if first_ok.is_none() {
-                    first_ok = Some(r);
+                let newer = tag_cmp(&r.tag, &cur) == std::cmp::Ordering::Greater;
+                if best.as_ref().map(|b| tag_cmp(&r.tag, &b.tag) == std::cmp::Ordering::Greater).unwrap_or(true) {
+                    best = Some(r.clone());
+                }
+                if newer
+                    && best_new.as_ref().map(|b| tag_cmp(&r.tag, &b.tag) == std::cmp::Ordering::Greater).unwrap_or(true)
+                {
+                    best_new = Some(r);
                 }
             }
             Err(e) => last = format!("{f} → {e}"),
         }
     }
-    first_ok.ok_or_else(|| format!("所有更新源都不可用：{last}"))
+    best_new.or(best).ok_or_else(|| format!("所有更新源都不可用：{last}"))
 }
 
 /// 由发布页地址推出同一 tag 的资产下载基址（用于清单里缺精简包时按命名约定直接试）
@@ -1151,9 +1176,21 @@ mod tests {
             return; // 测试环境自定义了源就跳过
         }
         let f = feed_urls();
-        assert!(f[0].contains("cdn.jsdelivr.net"), "首个源应是 jsDelivr：{f:?}");
-        assert!(f.iter().any(|u| u.contains("gh-proxy.com")));
+        // 首发版后 jsDelivr 缓存最长 12 小时，因此把「反代 raw」排在最前，jsDelivr 兜底
+        assert!(f[0].contains("gh-proxy.com"), "首个源应是 gh-proxy 反代 raw：{f:?}");
+        assert!(f.iter().any(|u| u.contains("cdn.jsdelivr.net")), "jsDelivr 仍在候选里：{f:?}");
+        assert!(f.iter().any(|u| u.contains("ghproxy.net")));
         assert_eq!(f.last().map(|s| s.as_str()), Some(API_URL));
+    }
+
+    #[test]
+    fn tag_cmp_orders_build_numbers() {
+        use std::cmp::Ordering::*;
+        assert_eq!(tag_cmp("b3.7.2", "b3.7.1"), Greater);
+        assert_eq!(tag_cmp("b3.7.10", "b3.7.9"), Greater);
+        assert_eq!(tag_cmp("b3.7.2", "b3.7.2"), Equal);
+        assert_eq!(tag_cmp("v3.7.100", "3.7.99"), Greater);
+        assert_eq!(tag_cmp("b3.7.1", "b3.7.2"), Less);
     }
 
     #[test]
