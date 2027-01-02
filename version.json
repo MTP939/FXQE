@@ -19,8 +19,8 @@
     },
     {
       "name": "FXQE-b3.7.2-pc.zip",
-      "size": 119027544,
-      "sha256": "f4e61b9c9d7f03973813dc3dec5811566533634c120da7caf8f158147c0c8dea",
+      "size": 119027888,
+      "sha256": "8c0ca2e0c1915cf5fb6671b5b252e975dc8c9ac4c6253d21a18f2eca8ba1469e",
       "url": "https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-pc.zip"
     },
     {
@@ -31,8 +31,8 @@
     },
     {
       "name": "FXQE-b3.7.2-all.zip",
-      "size": 143056930,
-      "sha256": "7705c532691bf49d462e877a4dfde3fc7fbec3a2d58d1c6dd4e3d6cb1c61fe72",
+      "size": 143058057,
+      "sha256": "cf3ad021f790b05de0fee6b7e774b38ebfe006026e931c64614610345a1e09b7",
       "url": "https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-all.zip"
     },
     {
@@ -43,8 +43,8 @@
     },
     {
       "name": "FXQE-b3.7.2-manual.html",
-      "size": 133393,
-      "sha256": "a6079e2f63f359ec9320ef269bf58759473dedda46ec405990819f725937e4c5",
+      "size": 134176,
+      "sha256": "f5bf728e36bf07437bf5ce79c8d33fcaa5a6fe7befe669f0ebcacbf49077cb85",
       "url": "https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-manual.html"
     },
     {
@@ -56,7 +56,7 @@
     {
       "name": "SHA256SUMS.txt",
       "size": 705,
-      "sha256": "22084f636880f75a482e52959ad543555176745fb4fc65a965b31508f2831563",
+      "sha256": "88598e03a8357246e5762205906c476b3ae80381ea0cec2c05bc0218e191d33d",
       "url": "https://github.com/MTP939/FXQE/releases/download/b3.7.2/SHA256SUMS.txt"
     }
   ]
