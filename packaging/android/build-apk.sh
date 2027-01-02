@@ -75,7 +75,7 @@ fi
   --manifest apps/android/AndroidManifest.xml \
   "${RES_ARG[@]}" \
   --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 21 --version-name b3.7.1
+  --version-code 22 --version-name b3.7.2
 
 echo "[5/6] 合包 + 对齐"
 cp "$OUT/base.apk" "$OUT/unsigned.apk"
@@ -96,6 +96,6 @@ fi
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias fxqe \
   --ks-pass pass:fxqedebug --key-pass pass:fxqedebug \
   --v1-signing-enabled true --v2-signing-enabled true \
-  --out "$OUT/FXQE-b3.7.1-arm64.apk" "$OUT/aligned.apk"
+  --out "$OUT/FXQE-b3.7.2-arm64.apk" "$OUT/aligned.apk"
 
-echo "完成: $OUT/FXQE-b3.7.1-arm64.apk"
+echo "完成: $OUT/FXQE-b3.7.2-arm64.apk"

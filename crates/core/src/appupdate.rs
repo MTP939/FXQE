@@ -444,6 +444,50 @@ pub fn status(store: &Store) -> serde_json::Value {
     })
 }
 
+/// 发布清单签名公钥（Ed25519，32 字节 HEX）。由 `crates/core/assets/update_pubkey.hex` 编译期注入。
+/// 自行编译源码时该文件可以是空的：为空的含义是"没有配置发布密钥"，此时只提示、不做强制校验。
+pub const UPDATE_PUBKEY_HEX: &str = include_str!("../assets/update_pubkey.hex");
+
+fn feed_pubkey() -> String {
+    UPDATE_PUBKEY_HEX.lines().next().unwrap_or("").trim().to_string()
+}
+
+/// 验证 `SHA256SUMS.txt` 的 detached Ed25519 签名（`SHA256SUMS.txt.sig`，64 字节原始签名）
+pub fn verify_sums_signature(msg: &[u8], sig: &[u8], pub_hex: &str) -> bool {
+    let Ok(pk) = hex::decode(pub_hex.trim()) else { return false };
+    if pk.len() != 32 || sig.len() != 64 { return false; }
+    ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, pk).verify(msg, sig).is_ok()
+}
+
+/// 清单是否可信：优先用发布私钥签名验证；没有配置公钥（自行编译）或显式设置 FXQE_UPDATE_INSECURE=1 时为兼容放行。
+/// 这样即使镜像站把 `SHA256SUMS.txt` 整份换掉（连同里面哈希），也无法通过签名验证。
+fn sums_signature_ok(sums_url: &str, text: &str) -> bool {
+    if std::env::var("FXQE_UPDATE_INSECURE").map(|v| v == "1").unwrap_or(false) {
+        return true;
+    }
+    let pubkey = feed_pubkey();
+    if pubkey.is_empty() {
+        return true; // 自行编译版本：没有发布密钥可验，保持可用
+    }
+    let sig_url = format!("{sums_url}.sig");
+    let tmp = std::env::temp_dir().join(format!("fxqe-sums-{}.sig", std::process::id()));
+    for u in download_candidates(&sig_url) {
+        if download_verified(&[u], &tmp, None).is_err() {
+            continue;
+        }
+        let sig = match std::fs::read(&tmp) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let _ = std::fs::remove_file(&tmp);
+        if verify_sums_signature(text.as_bytes(), &sig, &pubkey) {
+            return true;
+        }
+    }
+    let _ = std::fs::remove_file(&tmp);
+    false
+}
+
 /// 解析 SHA256SUMS.txt 里某个文件的哈希
 fn sha_from_sums(text: &str, name: &str) -> Option<String> {
     text.lines().find_map(|l| {
@@ -467,18 +511,7 @@ fn unzip_one(zip: &Path, want: &str, dest_dir: &Path) -> Result<PathBuf, String>
         }
     }
     // 精确名没命中时，退回「包里任意可执行文件」
-    if let Err(e) = zip_entry_bytes(zip, None) {
-        eprintln!("[解包] 包内没有可用条目（{e}），改用系统工具");
-    }
-    if let Ok((name, bytes)) = zip_entry_bytes(zip, None) {
-        if name.to_lowercase().ends_with(".exe") || !cfg!(windows) {
-            let _ = std::fs::create_dir_all(dest_dir);
-            let dst = dest_dir.join(want);
-            if std::fs::write(&dst, &bytes).is_ok() && std::fs::metadata(&dst).map(|m| m.len() > 1_000_000).unwrap_or(false) {
-                return Ok(dst);
-            }
-        }
-    }
+
     let z = zip.to_string_lossy().to_string();
     let d = dest_dir.to_string_lossy().to_string();
     let _ = std::fs::create_dir_all(dest_dir);
@@ -503,16 +536,11 @@ fn unzip_one(zip: &Path, want: &str, dest_dir: &Path) -> Result<PathBuf, String>
             }
         }
     }
-    // 兜底：包内可执行文件可能就按上游产物名放着（linux 构建产物叫 fxqe，win 叫 fxqe.exe），
-    // 只要解包目录里有一个「像可执行文件」且足够大的文件，就按宿主需要的名字返回它
-    if let Some(f) = find_any_binary(dest_dir) {
-        let dst = dest_dir.join(want);
-        if std::fs::copy(&f, &dst).is_ok() {
-            return Ok(dst);
-        }
-        return Ok(f);
-    }
-    Err(format!("安装包里没找到 {want}"))
+    // 安全底线：只认精确文件名（FXQE.exe / FXQE-linux-x64，或目录里的同名文件）。
+    // 不再"取包里最大的那个文件当程序"——本地导入的包一旦被改名/替换成塞了恶意 EXE 的压缩包，
+    // 这种兜底会让它在下次重启时被直接跑起来。
+    Err(format!("安装包里没有找到 {want}"))
+
 }
 
 
@@ -586,34 +614,6 @@ pub(crate) fn zip_entry_bytes(zip: &Path, want: Option<&str>) -> Result<(String,
         i = if csize == 0 { body_start } else { body_end };
     }
     best.ok_or_else(|| "解包没找到可执行文件".to_string())
-}
-
-/// 在解包目录里找任意一个像可执行文件的产物（fxqe / FXQE / fxqe.exe / FXQE.exe，或唯一的大文件）
-fn find_any_binary(dir: &Path) -> Option<PathBuf> {
-    let names = ["fxqe", "FXQE", "fxqe.exe", "FXQE.exe", "FXQE-linux-x64", "FXQE-win-x64.exe"];
-    for n in names {
-        if let Some(f) = find_named(dir, n, 4) {
-            return Some(f);
-        }
-    }
-    fn biggest(dir: &Path, depth: usize) -> Option<PathBuf> {
-        if depth == 0 { return None; }
-        let mut best: Option<(u64, PathBuf)> = None;
-        for e in std::fs::read_dir(dir).ok()?.flatten() {
-            let p = e.path();
-            if p.is_file() {
-                let sz = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
-                if sz > best.as_ref().map(|b| b.0).unwrap_or(0) { best = Some((sz, p)); }
-            } else if p.is_dir() {
-                if let Some(f) = biggest(&p, depth - 1) {
-                    let sz = std::fs::metadata(&f).map(|m| m.len()).unwrap_or(0);
-                    if sz > best.as_ref().map(|b| b.0).unwrap_or(0) { best = Some((sz, f)); }
-                }
-            }
-        }
-        best.map(|b| b.1)
-    }
-    biggest(dir, 4)
 }
 
 fn find_named(dir: &Path, want: &str, depth: usize) -> Option<PathBuf> {
@@ -729,6 +729,11 @@ pub fn update_now(store: &Store, force: bool) -> Result<String, String> {
             Ok(t) => t,
             Err(_) => continue,
         };
+        if !sums_signature_ok(su, &t) {
+            store.log("error", "app_update_sums_sig_bad", &format!("清单来源 {su} 的签名校验失败，已拒绝（可能是镜像替换或篡改）"));
+            last_err = format!("校验清单签名不通过（来源 {su}），为防止被替换已拒绝更新");
+            continue;
+        }
         let mut hit: Option<(String, String)> = None;
         for (zname, zurl) in &zip_cands {
             let exp = match sha_from_sums(&t, zname) {
@@ -832,7 +837,7 @@ fn install_from_zip(store: &Store, zip_path: &Path, expect: Option<&str>, tag: &
 
 /// 用本地下载好的安装包更新（离线/国内网络下最稳的方式）：`fxqe update --file 包.zip`
 /// 校验顺序：同版本远程 `SHA256SUMS.txt`（走镜像）→ 同目录/更新目录里的本地清单 → 都没有则只做结构校验并如实提示
-pub fn update_from_file(store: &Store, zip_path: &Path) -> Result<String, String> {
+pub fn update_from_file(store: &Store, zip_path: &Path, allow_unsafe: bool) -> Result<String, String> {
     if cfg!(target_os = "macos") {
         return Err("macOS 版没有预编译更新包，请拉取源码自行编译".to_string());
     }
@@ -850,12 +855,18 @@ pub fn update_from_file(store: &Store, zip_path: &Path) -> Result<String, String
             let work = crate::default_home().join("update");
             std::fs::create_dir_all(&work).ok();
             let sums_path = work.join("SHA256SUMS.txt");
-            if download_verified(&download_candidates(&url), &sums_path, None).is_ok() {
-                if let Ok(t) = std::fs::read_to_string(&sums_path) {
-                    if let Some(h) = sha_from_sums(&t, &name) {
-                        expect = Some(h);
-                        why = format!("远程清单 {}", rel.tag);
-                    }
+            let sums_urls = download_candidates(&url);
+            let mut sums_text: Option<String> = None;
+            for u in &sums_urls {
+                if download_verified(&[u.clone()], &sums_path, None).is_err() { continue; }
+                let t = match std::fs::read_to_string(&sums_path) { Ok(t) => t, Err(_) => continue };
+                if sums_signature_ok(u, &t) { sums_text = Some(t); break; }
+                store.log("error", "app_update_sums_sig_bad", &format!("本地导入取清单 {u} 签名不通过，换下一个源"));
+            }
+            if let Some(t) = sums_text {
+                if let Some(h) = sha_from_sums(&t, &name) {
+                    expect = Some(h);
+                    why = format!("远程清单 {}", rel.tag);
                 }
             }
         }
@@ -868,6 +879,24 @@ pub fn update_from_file(store: &Store, zip_path: &Path) -> Result<String, String
             crate::default_home().join("SHA256SUMS.txt"),
         ] {
             if let Ok(t) = std::fs::read_to_string(&cand) {
+                // 本地清单同样要验签：否则「把 zip 和同目录 SHA256SUMS.txt 一起换掉」就能绕过比对。
+                // 只有随包附带的 .sig 能被内置公钥验过才算可信；自行编译（公钥为空）时保持可用。
+                let pk = feed_pubkey();
+                if !pk.is_empty() {
+                    let sig_path = std::path::PathBuf::from(format!("{}.sig", cand.to_string_lossy()));
+                    let sig_ok = std::fs::read(&sig_path)
+                        .ok()
+                        .or_else(|| {
+                            // 也接受文本形式的十六进制签名
+                            std::fs::read_to_string(&sig_path).ok().and_then(|s| hex::decode(s.trim()).ok())
+                        })
+                        .map(|sig| verify_sums_signature(t.as_bytes(), &sig, &pk))
+                        .unwrap_or(false);
+                    if !sig_ok {
+                        store.log("error", "app_update_local_sums_sig_bad", &format!("本地清单 {} 缺少或签名不通过，跳过", cand.display()));
+                        continue;
+                    }
+                }
                 if let Some(h) = sha_from_sums(&t, &name) {
                     expect = Some(h);
                     why = format!("本地清单 {}", cand.display());
@@ -877,7 +906,18 @@ pub fn update_from_file(store: &Store, zip_path: &Path) -> Result<String, String
         }
     }
     if expect.is_none() {
-        store.log("warn", "app_update_local_no_sums", &format!("{name} sha256={got}（没有可用校验清单）"));
+        // 安全底线：没有可信校验清单时，不再"照着提示继续装"。
+        // 因为安装包里只认精确文件名，但如果包本身被换成别的东西（例如内含同名恶意 EXE），
+        // 只有哈希比对才能发现；宁可不装，也不执行来路不明的可执行文件。
+        let msg = format!(
+            "没有可信的校验清单，已拒绝安装：{name}（SHA-256 {got}）。\n             请从官方 Release 下载随包的 SHA256SUMS.txt 一起放进同一个文件夹（程序会用内置公钥验签），\n             或直接联网执行 fxqe update。确实清楚风险时，可加 --force-unsafe 强制安装。"
+        );
+        if !allow_unsafe {
+            store.config_set("update_last_result", &msg).ok();
+            store.log("error", "app_update_local_no_sums", &format!("{name} sha256={got}（无校验清单，已拒绝）"));
+            return Err(msg);
+        }
+        store.log("warn", "app_update_local_no_sums", &format!("{name} sha256={got}（用户加 --force-unsafe 强制安装）"));
     }
     if let Some(exp) = expect.as_deref() {
         if !got.eq_ignore_ascii_case(exp) {
@@ -889,7 +929,7 @@ pub fn update_from_file(store: &Store, zip_path: &Path) -> Result<String, String
     }
     let tag = name.trim_start_matches("FXQE-").split("-pc.zip").next().unwrap_or("").to_string();
     let what = if tag.is_empty() { name.clone() } else { format!("{tag}（本地包）") };
-    let msg = install_from_zip(store, zip_path, None, &tag, &what)?;
+    let msg = install_from_zip(store, zip_path, expect.as_deref(), &tag, &what)?;
     Ok(format!("{msg}\n本地包 SHA-256：{got}"))
 }
 
@@ -1279,5 +1319,21 @@ mod zipread {
         std::fs::write(&z, make_zip(&[("qt/ffmpeg", b"X")])).unwrap();
         assert!(zip_entry_bytes(&z, Some("nope.exe")).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn signed_sums_verifies_and_tamper_fails() {
+        // 这条防线：清单(piece)必须带发布私钥签名，镜像站把 SHA256SUMS.txt 整份换掉也验不过。
+        // 签名/公钥都由 openssl 预生成（私钥不在仓库里），这里只验「通过 / 被改 / 换公钥 / 截断」四种情况。
+        const PUB: &str = "0e86a683c9e81965d8b2fde8132faaa2ff2646b9d2a592cba232ee8f152724bb";
+        const SIG: &str = "52ff806a2f4121f350f04bfe17d7ca69050c161a9097e45360d2a9fa4027ad92f03a11d86d04423740c7aadd8e98d3470b817dab5e428af7ce524b234e088100";
+        let good = b"aaaa  FXQE-b3.7.2-pc.zip\n";
+        let sig = hex::decode(SIG).unwrap();
+        assert!(verify_sums_signature(good, &sig, PUB));
+        let mut bad = good.to_vec();
+        bad[0] = b'b';
+        assert!(!verify_sums_signature(&bad, &sig, PUB), "清单被改一个字必须验不过");
+        let other = "1111111111111111111111111111111111111111111111111111111111111111";
+        assert!(!verify_sums_signature(good, &sig, other));
+        assert!(!verify_sums_signature(good, &sig[..63], PUB), "截断签名必须验不过");
     }
 }

@@ -232,13 +232,23 @@ pub fn send_file_named_ex(addr: &str, id: &Identity, store: &Store, conv: &str, 
     let data = std::fs::read(p).map_err(|e| format!("读取文件失败: {e}"))?;
     let expire_at = if expire_days > 0 { crate::now() + expire_days * 86400 } else { 0 };
     let shown: Option<String> = display_name.map(|n| n.trim().chars().take(120).collect::<String>()).filter(|n| !n.is_empty());
+    let mut s: Session = if crate::easytier::is_peer_id(conv) { link::dial_peer(addr, id, conv)? } else { link::dial(addr, id)? };
+    // 会话 ID：只有明确给了节点 ID 才当成会话；否则（CLI 没给 / 占位符）用握手时对方自报的节点 ID，
+    // 免得把 "file" 这种占位符写进 FileMeta 和本地库，导致收到的文件跑到一个叫 "file" 的假会话里。
+    let conv_fix: String = if crate::easytier::is_peer_id(conv) {
+        conv.to_string()
+    } else if crate::easytier::is_peer_id(&s.peer.peer_id) {
+        s.peer.peer_id.clone()
+    } else {
+        conv.to_string()
+    };
+    let conv: &str = conv_fix.as_str();
     let mut meta = FileMeta::new_named(id, conv, p, expire_at, shown.as_deref())?;
     meta.preview_only = preview;
 
     if meta.name.is_empty() {
         meta.name = "unnamed.bin".into();
     }
-    let mut s: Session = if crate::easytier::is_peer_id(conv) { link::dial_peer(addr, id, conv)? } else { link::dial(addr, id)? };
     s.set_timeout(60);
     s.send_value(&frame("file_meta", serde_json::to_value(&meta).map_err(|e| e.to_string())?))?;
     let have: Vec<u64> = match s.recv_value(30) {
@@ -439,8 +449,16 @@ impl Incoming {
 
 /// 接收端把文件消息记进状态机
 pub fn record_received(store: &Store, meta: &FileMeta, path: &Path, verified: bool) {
+    // 会话归属：老版本/CLI 发来的 FileMeta.conv 可能是「发送方视角的对方节点 ID」或占位符，
+    // 直接照抄会把文件记进一个不存在的会话（历史上出现过一个叫 "file" 的假会话）。
+    // 规则：conv 不是节点 ID（群/其它显式会话）就照抄；是节点 ID 就归到发送者名下。
+    let conv: String = if crate::easytier::is_peer_id(&meta.conv) || meta.conv.trim().is_empty() {
+        meta.sender.clone()
+    } else {
+        meta.conv.clone()
+    };
     let body = crate::proto::MessageBody {
-        conv: meta.conv.clone(),
+        conv: conv.clone(),
         text: meta.name.clone(),
         kind: "file".into(),
         ..Default::default()
@@ -449,7 +467,7 @@ pub fn record_received(store: &Store, meta: &FileMeta, path: &Path, verified: bo
     let state = if verified { MsgState::Delivered } else { MsgState::Failed };
     let _ = store.insert_message(
         &uuid,
-        &meta.conv,
+        &conv,
         &meta.sender,
         &meta.sender_public,
         crate::now(),
@@ -458,7 +476,7 @@ pub fn record_received(store: &Store, meta: &FileMeta, path: &Path, verified: bo
         &meta.signature,
         state.as_str(),
     );
-    store.add_receipt(&meta.conv, &meta.sender, &uuid, if verified { "delivered" } else { "hash_mismatch" });
+    store.add_receipt(&conv, &meta.sender, &uuid, if verified { "delivered" } else { "hash_mismatch" });
     store.log(
         if verified { "info" } else { "error" },
         if verified { "file_recv" } else { "file_hash_mismatch" },

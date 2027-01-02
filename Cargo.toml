@@ -4,7 +4,7 @@ members = ["crates/core", "apps/cli", "apps/android/rust"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "3.7.1"
+version = "3.7.2"
 edition = "2021"
 
 [profile.release]

@@ -2642,7 +2642,7 @@ fn handle(stream: &mut TcpStream, id: &Identity, home: &std::path::Path) {
                 json_ok(stream, serde_json::json!({"ok": false, "error": "保存上传的安装包失败"}));
                 return;
             }
-            match crate::appupdate::update_from_file(&store, &path) {
+            match crate::appupdate::update_from_file(&store, &path, false) {
                 Ok(msg) => json_ok(stream, serde_json::json!({"ok": true, "note": msg})),
                 Err(e) => json_ok(stream, serde_json::json!({"ok": false, "error": e})),
             }

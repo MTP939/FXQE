@@ -552,7 +552,7 @@ fn cmd_send_file(args: &[String]) {
     let days: i64 = arg_value(args, "--expire-days")
         .and_then(|v| v.parse().ok())
         .unwrap_or(0);
-    match fxqe_core::file::send_file(&to, &id, &store, "file", &path, days) {
+    match fxqe_core::file::send_file(&to, &id, &store, "", &path, days) {
         Ok((uuid, state)) => {
             println!("文件已发出  uuid={uuid}  状态={state}");
         }
@@ -1451,7 +1451,9 @@ fn cmd_update(args: &[String]) {
     if let Some(f) = arg_value(args, "--file") {
         let p = std::path::PathBuf::from(f.trim());
         println!("从本地安装包更新：{}", p.display());
-        match fxqe_core::appupdate::update_from_file(&store, &p) {
+        let unsafe_ok = args.iter().any(|a| a == "--force-unsafe");
+        if unsafe_ok { println!("注意：--force-unsafe 表示不做哈希校验强制安装，仅在你确认包来源可信时使用。"); }
+        match fxqe_core::appupdate::update_from_file(&store, &p, unsafe_ok) {
             Ok(msg) => {
                 println!("{msg}");
                 println!("提示：重启 FXQE 即可用上新版本。");
