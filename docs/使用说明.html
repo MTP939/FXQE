@@ -104,7 +104,8 @@ footer{color:var(--dim);font-size:12px;border-top:1px solid var(--line);margin-t
 </div>
 
 <h2 id="selfupdate">更新：开机自启 + 启动时自动更新（国内镜像加速）</h2>
-<div class="box ok"><b>b3.7.2 本轮补齐：</b>启动时自动检查更新并<b>直接替换旧版文件</b>（默认开启，可关）；更新走<b>国内可用镜像并自动测速选源</b>；新增<b>按平台精简更新包</b>（约 2.7 MB）与<b>本地安装包导入</b>；新增<b>开机自启</b>（默认关闭，需你显式开启）；镜像若返回的清单是旧缓存（哈希对不上新包），会自动换下一个源重试，绝不拿旧包覆盖；版本号仍为 b3.7.2，核心测试 130 项通过。</div>
+<div class="box ok"><b>b3.7.2 安全检查点（2026-01-02）：</b>① 更新清单 <code>SHA256SUMS.txt</code> 现在附 <b>Ed25519 签名</b> <code>SHA256SUMS.txt.sig</code>，程序内置发布公钥并逐源验签——镜像站把清单连同哈希一起换掉也验不过，全部源不过则<b>拒绝更新</b>；② 本地包导入只认精确条目名 <code>FXQE.exe</code> / <code>FXQE-linux-x64</code>，不再「取包里最大的可执行文件」，<b>改名塞入的恶意 exe 不会被拉起</b>；③ 本地包没有可信（已验签）清单时<b>直接拒绝安装</b>，确知风险才用 <code>--force-unsafe</code>；④ 修复 <code>fxqe send-file</code> 把会话写成 <code>"file"</code> 导致对方收到的文件只落盘不进聊天的问题。</div>
+<div class="box ok"><b>b3.7.2 本轮补齐：</b>启动时自动检查更新并<b>直接替换旧版文件</b>（默认开启，可关）；更新走<b>国内可用镜像并自动测速选源</b>；新增<b>按平台精简更新包</b>（约 2.7 MB）与<b>本地安装包导入</b>；新增<b>开机自启</b>（默认关闭，需你显式开启）；镜像若返回的清单是旧缓存（哈希对不上新包），会自动换下一个源重试，绝不拿旧包覆盖；版本号仍为 b3.7.2，核心测试 133 项通过。</div>
 <div class="box ok"><b>b3.7.2 Wine 实测补充（2026-01-02）：</b>在 Wine 下实跑通过首次启动、口令与组网向导、主界面、开机自启开关（写 <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>）与 <code>update --check</code>/<code>--force</code>。据此修掉两处真实缺陷：① 系统没有 <code>curl</code> 时更新会直接失败，现改为自动回退 <code>wget</code> / PowerShell <code>Invoke-WebRequest</code> / <code>certutil</code>；② 解包原先依赖系统 <code>tar</code>/<code>powershell</code>，现改为<b>内置纯 Rust ZIP 解包</b>（支持 store/deflate），不调用任何外部解压工具。另修 <code>fxqe autostart status</code> 输出多余「用法」的问题。Wine 6 缺 <code>bcryptprimitives.dll</code>（Wine 8 起自带），在 Wine 里跑需自备兼容层；真实 Windows 11 不受影响。</div>
 <ul>
 <li><b>启动时自动检查更新</b>：每次启动在后台查版本，发现更高版本自动下载 <code>FXQE-&lt;版本&gt;-&lt;平台&gt;.zip</code>（只含一个可执行文件，约 2.7 MB；没有精简包时退回 <code>pc.zip</code>），用同 release 的 <code>SHA256SUMS.txt</code> 校验通过后直接替换旧文件；旧版改名 <code>*.old-&lt;时间&gt;</code> 留作备份。下次打开就是新版。</li>
