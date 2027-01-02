@@ -169,7 +169,15 @@ fn run_curl_owned(args: &[String]) -> Result<(), String> {
 /// 探测单个源：拉 64KB 看看能不能连上、大概多快（失败返回 None）
 fn probe_source(url: &str) -> Option<f64> {
     if !curl_available() {
-        return Some(0.0); // 没有 curl 就不测速，保持声明顺序，交给下载阶段回退
+        // 没有 curl（PE / 精简系统 / Wine）：用进程内 HTTP 客户端探测，字节/毫秒
+        let t = std::time::Instant::now();
+        return match crate::net::https::get(url, None, Some(65536), "FXQE-Updater") {
+            Ok((g, _)) => {
+                let ms = t.elapsed().as_millis().max(1) as f64;
+                Some(g.bytes as f64 / ms)
+            }
+            Err(_) => None,
+        };
     }
     let out = Command::new("curl")
         .args([
@@ -224,13 +232,18 @@ fn download_verified(urls: &[String], dest: &Path, expect: Option<&str>) -> Resu
             "-o".into(), dest_s.clone(),
             u.clone(),
         ];
-        let got_it = if curl_available() {
-            match run_curl_owned(&args) {
-                Ok(()) => Ok(()),
-                Err(e) => Err(e),
+        // 内置 HTTP（rustls + 内置根证书）优先：PE / 精简系统 / Wine 里没有 curl 也能更新
+        let got_it = match crate::net::https::download(u, dest, "FXQE-Updater") {
+            Ok(g) if g.bytes > 0 => Ok(()),
+            Ok(_) => Err("下载内容为空".to_string()),
+            Err(e_builtin) => {
+                if curl_available() {
+                    run_curl_owned(&args)
+                } else {
+                    alt_download(u, dest)
+                }
+                .map_err(|e| format!("{e_builtin}；外部工具也失败：{e}"))
             }
-        } else {
-            alt_download(u, dest)
         };
         if let Err(e) = got_it {
             last = format!("{u} → {e}");
@@ -285,6 +298,13 @@ fn read_feed(feed: &str) -> Result<String, String> {
         let p = feed.trim_start_matches("file://");
         return std::fs::read_to_string(p).map_err(|e| format!("读取更新源失败：{e}"));
     }
+    // 内置 HTTP 优先（不需要 curl），失败再退回外部工具
+    let mut builtin_err = String::new();
+    match crate::net::https::get_text(feed, "FXQE-Updater") {
+        Ok(t) if !t.trim().is_empty() => return Ok(t),
+        Ok(_) => builtin_err = "内置 HTTP 返回空内容".into(),
+        Err(e) => builtin_err = format!("内置 HTTP：{e}"),
+    }
     if curl_available() {
         if let Ok(t) = run_curl(&[
             "-sL", "--max-time", "20",
@@ -302,7 +322,7 @@ fn read_feed(feed: &str) -> Result<String, String> {
     if let Some(dir) = tmp.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    alt_download(feed, &tmp).map_err(|e| format!("下载更新源失败（{e}）"))?;
+    alt_download(feed, &tmp).map_err(|e| format!("下载更新源失败（{builtin_err}；{e}）"))?;
     std::fs::read_to_string(&tmp).map_err(|e| format!("读取更新源失败：{e}"))
 }
 

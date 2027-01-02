@@ -20,3 +20,8 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 webpki-roots = "1"
 # 纯 Rust 解压（自动更新解包用，不依赖系统 tar/unzip/powershell）
 miniz_oxide = "0.8"
+
+# Linux/macOS：额外信任系统证书库（企业代理 / 自建 CA 内网也能更新）。
+# Windows 侧不开这个：它经 schannel crate 读系统存储，交叉编译需要 dlltool，构建环境未装。
+[target.'cfg(not(windows))'.dependencies]
+rustls-native-certs = "0.8"

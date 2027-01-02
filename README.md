@@ -35,6 +35,15 @@ FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务
 
 ---
 
+## b3.7.3（Beta）内置 HTTPS 更新 + 零外部依赖（2027-01-02）
+
+- **不再依赖 curl / wget / PowerShell / certutil**：更新检查、清单下载、安装包下载全部走进程内 HTTPS（rustls + 编译进程序的根证书），Windows PE、精简系统、Wine、以及被卸载了 curl 的机器都能正常更新。
+- **来源仍走国内镜像**：gh-proxy 反代 raw 优先 → ghproxy → jsDelivr 兜底 → raw → Pages → GitHub API，多源取最高版本，避免镜像缓存陈旧导致误判「已是最新」。
+- **Linux/macOS 额外信任系统证书库**：企业代理、校园网关、杀毒软件做 TLS 检查时也能更新（Windows 侧只信 Mozilla 根，见下方限制）。
+- **签名清单仍是硬门槛**：`SHA256SUMS.txt` + `SHA256SUMS.txt.sig`（Ed25519），任一源验签不过就换源，全部不过拒绝更新。
+- 新增 `crates/core/src/net/https.rs`：自写的最小 HTTP/1.1 客户端（GET、跟随 3xx、chunked/Content-Length、流式写文件），附 4 项单测（普通下载、302、chunked、相对 Location）。
+- 测试：`fxqe-core` **138 项通过**（新增 4 项网络层单测）。
+
 ## 下载与安装
 
 > 图形化下载页：**https://mtp939.github.io/FXQE/** · 在线帮助手册：**https://mtp939.github.io/FXQE/help.html**
