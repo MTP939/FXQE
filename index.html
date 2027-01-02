@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="./favicon.svg">
 <title>FXQE 下载与安装 · 开源去中心化聊天与联机工具</title>
-<meta name="description" content="FXQE b3.7.2（Beta 测试版）官方下载页：Windows 便携版、Linux 版、Android APK 与源码包。开源、端到端加密、内置 EasyTier 虚拟局域网、QQ 风格界面。">
+<meta name="description" content="FXQE b3.7.3（Beta 测试版）官方下载页：Windows 便携版、Linux 版、Android APK 与源码包。开源、端到端加密、内置 EasyTier 虚拟局域网、QQ 风格界面。">
 <style>
 :root{--bg:#0f1216;--panel:#171c23;--panel2:#1e252e;--text:#e6edf3;--dim:#9aa7b4;--line:#2a3440;--acc:#4ea1ff;--acc2:#33d69f;--warn:#ffb454;--code:#0b0f13}
 *{box-sizing:border-box}
@@ -73,16 +73,16 @@ footer b{color:var(--text)}
 
 <section class="hero">
   <div>
-    <div class="ver">最新版 b3.7.2（Beta 测试版） · 开源免费 · AGPL-3.0</div>
+    <div class="ver">最新版 b3.7.3（Beta 测试版） · 开源免费 · AGPL-3.0</div>
     <h1>FXQE · 开源<span>去中心化</span>聊天与联机工具</h1>
     <p class="lead">纯 Rust 核心 · 端到端加密 · 内置 EasyTier 虚拟局域网 · QQ 风格界面。<br>不依赖中心账号服务器，Windows / Linux / Android 三端同一水平线。</p>
     <div class="btns">
-      <a class="btn primary" href="https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-pc.zip">⬇ 下载 Windows / Linux 便携包</a>
-      <a class="btn green" href="https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-arm64.apk">⬇ 下载 Android APK</a>
+      <a class="btn primary" href="https://github.com/MTP939/FXQE/releases/download/b3.7.3/FXQE-b3.7.3-pc.zip">⬇ 下载 Windows / Linux 便携包</a>
+      <a class="btn green" href="https://github.com/MTP939/FXQE/releases/download/b3.7.3/FXQE-b3.7.3-arm64.apk">⬇ 下载 Android APK</a>
     </div>
     <div class="btns" style="margin-top:4px">
       <a class="btn" href="./help.html">📖 使用帮助（完整版手册）</a>
-      <a class="btn" href="https://github.com/MTP939/FXQE/releases/tag/b3.7.2">🧾 查看 Release 更新说明</a>
+      <a class="btn" href="https://github.com/MTP939/FXQE/releases/tag/b3.7.3">🧾 查看 Release 更新说明</a>
     </div>
     <div class="meta">安装包托管在 GitHub Releases（10 万次下载内免费）；国内访问慢时可直接点上面的“全套压缩包”或使用镜像。</div>
   </div>
@@ -100,7 +100,7 @@ footer b{color:var(--text)}
 <div class="wrap">
 <h2 id="features">一、这一版能做什么</h2>
 <div class="grid">
-  <div class="card"><b>b3.7.2（Beta）更新</b><span>🚀 <b>开机自启 + 启动自动更新</b>：设置里可勾选「开机自启」（Windows 注册表 Run / Linux autostart / macOS LaunchAgents），以及「启动时自动检查更新并替换旧版文件」——发现新版本后台下载、按 SHA256SUMS 校验后直接替换旧文件（旧版留备份），和 PCL2 换版本一样，不用手动解压覆盖；也可在设置里「立即检查更新 / 重新下载当前版本 / 立即重启生效」，命令行 <code>fxqe update</code>、<code>fxqe autostart on|off</code>；<b>国内加速</b>：清单走 jsDelivr/gh-proxy/ghproxy 自动回退，安装包在「直连+镜像」里测速选最快，更新只下约 2.9 MB 精简包；下不动可「用本地安装包更新」。<br>🔐 <b>链路层认证</b>：握手 Hello 加入 ML-DSA-87 签名与 transcript 绑定，发消息/加好友/发文件/SOS 拨号校验期望对端节点 ID；帧计数器严格单调拒绝重放。<br>📝 单聊加密统一称「自研棘轮会话（FXQE DR v1）」，明确非 Signal 协议兼容；EasyTier 固定 v2.6.4 + SHA-256 校验，ZXing 3.5.3 校验，FFmpeg 同 release checksums 校验。<br>⚠️ 按用户要求 EasyTier 仍启动默认开启（可设置关闭/--no-public）；测试 <b>130 项通过</b>；b3.7.0 KAT/fuzz/威胁模型保留。<br>📦 <b>依赖全内置（2026-01-02）</b>：Windows 包内直接带 <code>ffmpeg\</code>（FFmpeg 7.1 essentials + ffplay，语音/视频通话）、<code>easytier\</code>（含 wintun/WinDivert/Packet）、<code>rustdesk\</code>；解压即用，不用联网装任何组件，Windows PE 里也能装更新与安装组件；Linux 包内不含 ffmpeg/rustdesk 二进制（依赖发行版库），装一条 apt/dnf 命令即可（详见使用说明「离线可用」一节）。<br>🧪 <b>Wine 实测（2026-01-02）</b>：Windows 端在 Wine 里跑通首次启动向导、口令验证、主界面、开机自启写入注册表 Run、<code>update --check/--force</code>（拉精简包→校验→替换→留 <code>.old-</code> 备份）。据此修掉两处真实缺陷：系统没有 <code>curl</code> 时更新会直接失败（改为自动回退 <code>wget</code>/PowerShell/<code>certutil</code>）；解包原先依赖系统 <code>tar</code>/<code>powershell</code>（改为<b>内置纯 Rust ZIP 解包</b>，不调用外部工具）。</span></div>
+  <div class="card"><b>b3.7.3（Beta）更新</b><span>🚀 <b>开机自启 + 启动自动更新</b>：设置里可勾选「开机自启」（Windows 注册表 Run / Linux autostart / macOS LaunchAgents），以及「启动时自动检查更新并替换旧版文件」——发现新版本后台下载、按 SHA256SUMS 校验后直接替换旧文件（旧版留备份），和 PCL2 换版本一样，不用手动解压覆盖；也可在设置里「立即检查更新 / 重新下载当前版本 / 立即重启生效」，命令行 <code>fxqe update</code>、<code>fxqe autostart on|off</code>；<b>国内加速</b>：清单走 jsDelivr/gh-proxy/ghproxy 自动回退，安装包在「直连+镜像」里测速选最快，更新只下约 2.9 MB 精简包；下不动可「用本地安装包更新」。<br>🔐 <b>链路层认证</b>：握手 Hello 加入 ML-DSA-87 签名与 transcript 绑定，发消息/加好友/发文件/SOS 拨号校验期望对端节点 ID；帧计数器严格单调拒绝重放。<br>📝 单聊加密统一称「自研棘轮会话（FXQE DR v1）」，明确非 Signal 协议兼容；EasyTier 固定 v2.6.4 + SHA-256 校验，ZXing 3.5.3 校验，FFmpeg 同 release checksums 校验。<br>⚠️ 按用户要求 EasyTier 仍启动默认开启（可设置关闭/--no-public）；测试 <b>130 项通过</b>；b3.7.0 KAT/fuzz/威胁模型保留。<br>📦 <b>依赖全内置（2026-01-02）</b>：Windows 包内直接带 <code>ffmpeg\</code>（FFmpeg 7.1 essentials + ffplay，语音/视频通话）、<code>easytier\</code>（含 wintun/WinDivert/Packet）、<code>rustdesk\</code>；解压即用，不用联网装任何组件，Windows PE 里也能装更新与安装组件；Linux 包内不含 ffmpeg/rustdesk 二进制（依赖发行版库），装一条 apt/dnf 命令即可（详见使用说明「离线可用」一节）。<br>🧪 <b>Wine 实测（2026-01-02）</b>：Windows 端在 Wine 里跑通首次启动向导、口令验证、主界面、开机自启写入注册表 Run、<code>update --check/--force</code>（拉精简包→校验→替换→留 <code>.old-</code> 备份）。据此修掉两处真实缺陷：系统没有 <code>curl</code> 时更新会直接失败（改为自动回退 <code>wget</code>/PowerShell/<code>certutil</code>）；解包原先依赖系统 <code>tar</code>/<code>powershell</code>（改为<b>内置纯 Rust ZIP 解包</b>，不调用外部工具）。</span></div>
   <div class="card"><b>端到端加密聊天</b><span>X448 + ML-DSA-87 身份签名，单聊完整版 Double Ratchet；对方离线也能先发，双方同时在线自动同步。</span></div>
   <div class="card"><b>内置 RustDesk（FXQE 自己的 GUI）</b><span>联机前在应用内生成/输入 6 位码，联机后整屏观看；分块增量帧（32×32 RGB565）、鼠标键盘文字剪贴板，右上角 × 或 Esc 一次关闭，不弹出外部 RustDesk 窗口。</span></div>
   <div class="card"><b>共享文件夹挂载到本地</b><span>把好友共享的文件夹镜像到本地目录，Windows 自动映射盘符（如 Z:\），每 15 秒巡检自动双向同步。</span></div>
@@ -114,55 +114,55 @@ footer b{color:var(--text)}
   <thead><tr><th>文件</th><th>平台 / 内容</th><th>大小</th><th>下载</th></tr></thead>
   <tbody>
   <tr>
-    <td class="name">FXQE-b3.7.2-pc.zip<span class="badge">推荐</span></td>
+    <td class="name">FXQE-b3.7.3-pc.zip<span class="badge">推荐</span></td>
     <td>Windows 便携版（FXQE.exe，无需安装、双击即用）+ Linux 版（FXQE-linux-x64）+ 内置 EasyTier</td>
     <td>约 119 MB（含内置 FFmpeg/EasyTier/RustDesk）</td>
-    <td><a class="btn" href="https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-pc.zip">下载</a></td>
+    <td><a class="btn" href="https://github.com/MTP939/FXQE/releases/download/b3.7.3/FXQE-b3.7.3-pc.zip">下载</a></td>
   </tr>
   <tr>
-    <td class="name">FXQE-b3.7.2-win-x64.zip / -linux-x64.zip</td>
+    <td class="name">FXQE-b3.7.3-win-x64.zip / -linux-x64.zip</td>
     <td>自动更新用的精简包（只含一个可执行文件，手动更新或「用本地安装包更新」时选它，比整包小很多）</td>
     <td>约 2.9 MB / 2.7 MB</td>
-    <td><a href="https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-win-x64.zip">Win</a> · <a href="https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-linux-x64.zip">Linux</a></td>
+    <td><a href="https://github.com/MTP939/FXQE/releases/download/b3.7.3/FXQE-b3.7.3-win-x64.zip">Win</a> · <a href="https://github.com/MTP939/FXQE/releases/download/b3.7.3/FXQE-b3.7.3-linux-x64.zip">Linux</a></td>
   </tr>
   <tr>
-    <td class="name">FXQE-b3.7.2-arm64.apk</td>
+    <td class="name">FXQE-b3.7.3-arm64.apk</td>
     <td>Android 8.0+（arm64-v8a）纯原生界面，内置 EasyTier 无 TUN 模式</td>
     <td>约 10.5 MB</td>
-    <td><a class="btn green" href="https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-arm64.apk">下载</a></td>
+    <td><a class="btn green" href="https://github.com/MTP939/FXQE/releases/download/b3.7.3/FXQE-b3.7.3-arm64.apk">下载</a></td>
   </tr>
   <tr>
-    <td class="name">FXQE-b3.7.2-all.zip</td>
+    <td class="name">FXQE-b3.7.3-all.zip</td>
     <td>全套：使用说明 + APK + PC 便携包 + 源码包</td>
     <td>约 136 MB</td>
-    <td><a class="btn" href="https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-all.zip">下载</a></td>
+    <td><a class="btn" href="https://github.com/MTP939/FXQE/releases/download/b3.7.3/FXQE-b3.7.3-all.zip">下载</a></td>
   </tr>
   <tr>
-    <td class="name">FXQE-b3.7.2-src.zip</td>
+    <td class="name">FXQE-b3.7.3-src.zip</td>
     <td>纯净源码包（Rust 源码、三端工程、构建脚本、文档；不含编译产物与密钥）</td>
     <td>约 6.4 MB</td>
-    <td><a class="btn" href="https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-src.zip">下载</a></td>
+    <td><a class="btn" href="https://github.com/MTP939/FXQE/releases/download/b3.7.3/FXQE-b3.7.3-src.zip">下载</a></td>
   </tr>
   <tr>
-    <td class="name">FXQE-b3.7.2-manual.html / .md</td>
+    <td class="name">FXQE-b3.7.3-manual.html / .md</td>
     <td>使用说明（HTML 完整版 / Markdown 文字版）</td>
     <td>—</td>
-    <td><a href="./help.html">在线查看</a> · <a href="https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-manual.md">MD</a></td>
+    <td><a href="./help.html">在线查看</a> · <a href="https://github.com/MTP939/FXQE/releases/download/b3.7.3/FXQE-b3.7.3-manual.md">MD</a></td>
   </tr>
   </tbody>
 </table>
-<div class="note"><b>国内下载慢/打不开 GitHub</b>：可在链接前加反代镜像再打开，例如 <code>https://gh-proxy.com/</code> + 原下载链接（如 <code>https://gh-proxy.com/https://github.com/MTP939/FXQE/releases/download/b3.7.2/FXQE-b3.7.2-pc.zip</code>），或 <code>https://ghproxy.net/</code> + 原链接。软件内的自动更新已经内置这套镜像回退，不用手动加。若在 GitHub Release 页面找不到资产或下载失败，回到本页点按钮即可；全部文件也都在 <a href="https://github.com/MTP939/FXQE/releases/tag/b3.7.2">Release b3.7.2</a>。</div>
+<div class="note"><b>国内下载慢/打不开 GitHub</b>：可在链接前加反代镜像再打开，例如 <code>https://gh-proxy.com/</code> + 原下载链接（如 <code>https://gh-proxy.com/https://github.com/MTP939/FXQE/releases/download/b3.7.3/FXQE-b3.7.3-pc.zip</code>），或 <code>https://ghproxy.net/</code> + 原链接。软件内的自动更新已经内置这套镜像回退，不用手动加。若在 GitHub Release 页面找不到资产或下载失败，回到本页点按钮即可；全部文件也都在 <a href="https://github.com/MTP939/FXQE/releases/tag/b3.7.3">Release b3.7.3</a>。</div>
 <details class="note" style="margin-top:10px">
   <summary style="cursor:pointer"><b>SHA-256 校验值（2027-01-02 更新，下载后可核对文件完整性）</b></summary>
   <div style="margin-top:8px;font-size:12px;line-height:1.9;word-break:break-all;font-family:ui-monospace,Consolas,monospace">
-    <div><b>pc.zip</b><br>19247798908c34c0a0aeb087ecbf4893f5a450ffd35506d35a617208fc647b1e</div>
-    <div><b>win-x64.zip</b><br>22850202ba30bc2b9a9378f630324d076ac63b103b234516c6bd7e66748f24cc</div>
-    <div><b>linux-x64.zip</b><br>4a0700afbde94906ad522fa918e814626b0edf4fe5ae797cf120fc016ae06b38</div>
-    <div><b>arm64.apk</b><br>5978c786c263a7801e08d9259a0fea7b05d887b8e4e3e640d7cd373440660e8f</div>
-    <div><b>all.zip</b><br>89ff6db91f7a9766e1789f7d4321112817b2f53f5eb5379a1792ed3d624ab36d</div>
-    <div><b>src.zip</b><br>81dea08b9fc7cfbd7640904c325f00f79917824100cf0baad8e3bcd9c13d1b70</div>
-    <div><b>manual.html</b><br>f5bf728e36bf07437bf5ce79c8d33fcaa5a6fe7befe669f0ebcacbf49077cb85</div>
-    <div><b>manual.md</b><br>e6dd2ab59509a3dfa3575979a6e3ae5ad0fb852e977df737bf51d10fcf92361b</div>
+    <div><b>pc.zip</b><br>ad0c8fdc639da988cbe467a383c911cdb49eaabe1188895794e23d48bed2c34a</div>
+    <div><b>win-x64.zip</b><br>c84a94bfbc74d308d0d5f7d2ee373634a9c19661cb96cf43e7e5fe0377d13cde</div>
+    <div><b>linux-x64.zip</b><br>ee1473a1ba3b5981cd4bd481a52b2051672c6744623e9a7c7cf06a3af4fb90aa</div>
+    <div><b>arm64.apk</b><br>56675ae19cd6e3d2196aa471ae69e10bd3e6da16a34628e98ff3a519b6a5f646</div>
+    <div><b>all.zip</b><br>261c09cb0a928b7964ae62bce55f5e206272125f9c3011511ce5126839954870</div>
+    <div><b>src.zip</b><br>3a7ea6cd744eb3db8572955e6d8cfff8f0971641a9de91a7642d3c7a034e39a2</div>
+    <div><b>manual.html</b><br>8820baad57d8ff20431f3dcb3728b43c212fb3b0f215147f3da25040a01de57b</div>
+    <div><b>manual.md</b><br>e80aea882d793df9db8e002dc8b521106cabf16916fa6cadfe298918e681c580</div>
   </div>
   <div style="margin-top:6px">Windows 核对：<code>certutil -hashfile 文件名 SHA256</code>；Linux：<code>sha256sum 文件名</code> · <a href="./SHA256SUMS.txt" download>⬇ 下载校验值文件 SHA256SUMS.txt</a></div>
 </details>
@@ -172,7 +172,7 @@ footer b{color:var(--text)}
   <div>
     <h3>Windows 11 / 10（64 位）</h3>
     <ol class="steps">
-      <li>下载 <b>FXQE-b3.7.2-pc.zip</b>，右键“全部解压缩”到任意文件夹（建议英文路径，如 <code>D:\FXQE</code>）。</li>
+      <li>下载 <b>FXQE-b3.7.3-pc.zip</b>，右键“全部解压缩”到任意文件夹（建议英文路径，如 <code>D:\FXQE</code>）。</li>
       <li>保持 <code>FXQE.exe</code>、<code>easytier\</code>、<code>easytier-linux\</code>、<code>Start-FXQE.cmd</code> 在同一目录。</li>
       <li>双击 <code>FXQE.exe</code>：设置启动口令（至少 6 位）。</li>
       <li>首次启动按向导设置 EasyTier 虚拟网参数（之后启动默认自动开启，可在设置里关闭）。</li>
@@ -183,7 +183,7 @@ footer b{color:var(--text)}
   <div>
     <h3>Android（arm64）</h3>
     <ol class="steps">
-      <li>下载 <b>FXQE-b3.7.2-arm64.apk</b>。</li>
+      <li>下载 <b>FXQE-b3.7.3-arm64.apk</b>。</li>
       <li>点开安装；系统提示“未知来源应用”时选择允许本次安装。</li>
       <li>启动后设置启动口令与 EasyTier 参数（启动不再显示 5 秒信息卡，「更多 → 帮助」里的开发者信息卡保留）。</li>
       <li>远控被控端：在“更多 → 远控”里点“开启安卓被控”并允许录屏；键鼠控制还需开启无障碍服务。</li>
