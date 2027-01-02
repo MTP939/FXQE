@@ -504,7 +504,7 @@ pub fn update_easytier(dest_dir: &Path, force: bool) -> Result<String, String> {
     std::fs::create_dir_all(&tmp_dir).map_err(|e| e.to_string())?;
     let zip_path = tmp_dir.join(&asset);
     let zp = zip_path.to_string_lossy().to_string();
-    run_cmd("curl", &["-fL", "-m", "300", "-o", &zp, &url])?;
+    crate::appupdate::download_any(&url, &zip_path).map_err(|e| format!("下载 EasyTier 失败：{e}"))?;
     let meta = std::fs::metadata(&zip_path).map_err(|e| format!("下载的文件不存在：{e}"))?;
     if meta.len() < 100_000 {
         return Err("下载的文件太小，可能下载失败".into());

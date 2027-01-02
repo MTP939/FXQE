@@ -196,12 +196,13 @@ fn install_ffmpeg_blocking(dir: &std::path::Path) -> Result<String, String> {
     let base = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest";
     let url = format!("{base}/{name}");
     let dl = dir.join(file);
-    let st = Command::new("curl").args(["-fL", "--retry", "2", "--connect-timeout", "20", "-sS", "-o", &dl.to_string_lossy(), &url]).status().map_err(|e| format!("无法运行 curl：{e}"))?;
-    if !st.success() { return Err("下载失败（请检查网络后重试）".into()); }
+    set_install(true, "正在下载 FFmpeg（自动回退国内镜像）…");
+    // 直连 + 国内镜像自动回退；系统没有 curl 时用 wget/PowerShell/certutil 兜底
+    let src = crate::appupdate::download_any(&url, &dl).map_err(|e| format!("下载失败（{e}）"))?;
+    let _ = src;
     // 获取官方 checksums.sha256 并核对文件名对应 SHA-256；取不到/不匹配则拒绝安装
     let sums_path = dir.join("checksums.sha256");
-    let st_sums = Command::new("curl").args(["-fL", "--retry", "2", "--connect-timeout", "20", "-sS", "-o", &sums_path.to_string_lossy(), &format!("{base}/checksums.sha256")]).status();
-    if !st_sums.map(|s| s.success()).unwrap_or(false) {
+    if crate::appupdate::download_any(&format!("{base}/checksums.sha256"), &sums_path).is_err() {
         let _ = std::fs::remove_file(&dl);
         return Err("下载 FFmpeg 校验清单失败，已中止安装".into());
     }
@@ -220,6 +221,13 @@ fn install_ffmpeg_blocking(dir: &std::path::Path) -> Result<String, String> {
     set_install(true, "下载完成，正在解压…");
     let ext = if cfg!(windows) { "zip" } else { "tar.xz" };
     let _ = ext;
+    // Windows：先用内置纯 Rust 解包（Windows PE / 精简系统没有 tar 也能装），失败再退回系统 tar
+    if cfg!(windows) {
+        if crate::appupdate::unzip_all(&dl, dir).is_ok() {
+            let _ = std::fs::remove_file(&dl);
+            return finish_ffmpeg_install(dir);
+        }
+    }
     let st2 = if cfg!(windows) {
         Command::new("tar").args(["-xf", &dl.to_string_lossy(), "-C", &dir.to_string_lossy()]).status()
     } else {
@@ -227,7 +235,11 @@ fn install_ffmpeg_blocking(dir: &std::path::Path) -> Result<String, String> {
     }.map_err(|e| format!("无法运行 tar：{e}"))?;
     if !st2.success() { return Err("解压失败".into()); }
     let _ = std::fs::remove_file(&dl);
-    // 在解压目录里找 ffmpeg/ffplay，复制到 <dir> 根下
+    finish_ffmpeg_install(dir)
+}
+
+/// 解压完成后：在目录里找 ffmpeg/ffplay，复制到根下，返回给用户看的结果
+fn finish_ffmpeg_install(dir: &std::path::Path) -> Result<String, String> {
     let want = ["ffmpeg", "ffplay"];
     let mut found = 0;
     fn walk(dir: &std::path::Path, depth: usize, want: &[&str], out: &mut Vec<(String, std::path::PathBuf)>) {

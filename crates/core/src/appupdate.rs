@@ -26,7 +26,7 @@ pub const VERSION_URL: &str = "https://mtp939.github.io/FXQE/version.json";
 pub const API_URL: &str = "https://api.github.com/repos/MTP939/FXQE/releases/latest";
 
 /// 下载加速镜像前缀：把 `https://github.com/...` 原样拼在后面即可（国内可用性比直连高）
-pub const GH_MIRRORS: [&str; 3] = [
+pub(crate) const GH_MIRRORS: [&str; 3] = [
     "https://gh-proxy.com/",
     "https://ghproxy.net/",
     "https://ghfast.top/",
@@ -96,7 +96,7 @@ fn curl_available() -> bool {
 
 /// 没有 curl 时（老 Win10、精简系统、Wine）的兜底下载：wget → PowerShell → certutil
 /// 只依赖系统自带工具，不引入新依赖；失败时返回写明原因的错误
-fn alt_download(url: &str, dest: &Path) -> Result<(), String> {
+pub(crate) fn alt_download(url: &str, dest: &Path) -> Result<(), String> {
     let d = dest.to_string_lossy().to_string();
     let mut errs: Vec<String> = Vec::new();
     // 1) wget（Linux/macOS 常见；Git for Windows 也带）
@@ -456,6 +456,9 @@ fn sha_from_sums(text: &str, name: &str) -> Option<String> {
 
 fn unzip_one(zip: &Path, want: &str, dest_dir: &Path) -> Result<PathBuf, String> {
     // 1) 纯 Rust 解压（首选）：任何 Windows（含老版本/Wine/精简系统）都能用
+    if let Err(e) = zip_entry_bytes(zip, Some(want)) {
+        eprintln!("[解包] 包里没有 {want}（{e}），改找包内任意可执行文件");
+    }
     if let Ok((_name, bytes)) = zip_entry_bytes(zip, Some(want)) {
         let _ = std::fs::create_dir_all(dest_dir);
         let dst = dest_dir.join(want);
@@ -464,6 +467,9 @@ fn unzip_one(zip: &Path, want: &str, dest_dir: &Path) -> Result<PathBuf, String>
         }
     }
     // 精确名没命中时，退回「包里任意可执行文件」
+    if let Err(e) = zip_entry_bytes(zip, None) {
+        eprintln!("[解包] 包内没有可用条目（{e}），改用系统工具");
+    }
     if let Ok((name, bytes)) = zip_entry_bytes(zip, None) {
         if name.to_lowercase().ends_with(".exe") || !cfg!(windows) {
             let _ = std::fs::create_dir_all(dest_dir);
@@ -512,7 +518,7 @@ fn unzip_one(zip: &Path, want: &str, dest_dir: &Path) -> Result<PathBuf, String>
 
 /// 纯 Rust 读 ZIP：从包里取出第一个符合条件的文件内容（支持 store / deflate），
 /// 不依赖系统 tar / unzip / powershell —— 老 Win10、精简系统、Wine 都能装更新
-fn zip_entry_bytes(zip: &Path, want: Option<&str>) -> Result<(String, Vec<u8>), String> {
+pub(crate) fn zip_entry_bytes(zip: &Path, want: Option<&str>) -> Result<(String, Vec<u8>), String> {
     let data = std::fs::read(zip).map_err(|e| format!("读取安装包失败：{e}"))?;
     let mut i = 0usize;
     let mut best: Option<(String, Vec<u8>)> = None;
@@ -1116,5 +1122,162 @@ mod tests {
         assert_eq!(sha_from_sums(t, "FXQE-b3.7.1-pc.zip").as_deref(), Some("aaa111"));
         assert_eq!(sha_from_sums(t, "FXQE-b3.7.1-arm64.apk").as_deref(), Some("bbb222"));
         assert!(sha_from_sums(t, "nope.zip").is_none());
+    }
+}
+
+/// 进程内把 ZIP 全部条目解到 dest（只保留文件名，不还原目录层级），返回解出的文件数。
+/// 给 FFmpeg / EasyTier 的安装用：Windows PE、精简系统、Wine 里没有 tar/unzip 也能装。
+pub(crate) fn unzip_all(zip: &Path, dest: &Path) -> Result<usize, String> {
+    let data = std::fs::read(zip).map_err(|e| format!("读取压缩包失败：{e}"))?;
+    let _ = std::fs::create_dir_all(dest);
+    let mut i = 0usize;
+    let mut n = 0usize;
+    while i + 30 <= data.len() {
+        if &data[i..i + 4] != b"PK\x03\x04" { i += 1; continue; }
+        let flags = u16::from_le_bytes([data[i + 6], data[i + 7]]);
+        let method = u16::from_le_bytes([data[i + 8], data[i + 9]]);
+        let mut csize = u32::from_le_bytes([data[i + 18], data[i + 19], data[i + 20], data[i + 21]]) as usize;
+        let nlen = u16::from_le_bytes([data[i + 26], data[i + 27]]) as usize;
+        let elen = u16::from_le_bytes([data[i + 28], data[i + 29]]) as usize;
+        let name_start = i + 30;
+        if name_start + nlen > data.len() { break; }
+        let name = String::from_utf8_lossy(&data[name_start..name_start + nlen]).to_string();
+        let body_start = name_start + nlen + elen;
+        if body_start > data.len() { break; }
+        if flags & 0x08 != 0 {
+            let mut j = body_start;
+            while j + 4 <= data.len() {
+                if &data[j..j + 4] == b"PK\x03\x04" || &data[j..j + 4] == b"PK\x01\x02" { break; }
+                j += 1;
+            }
+            csize = j.saturating_sub(body_start);
+        }
+        let body_end = (body_start + csize).min(data.len());
+        let raw = &data[body_start..body_end];
+        let base = name.rsplit('/').next().unwrap_or("");
+        if !name.ends_with('/') && !base.is_empty() {
+            let content = match method {
+                0 => Some(raw.to_vec()),
+                8 => miniz_oxide::inflate::decompress_to_vec(raw)
+                    .or_else(|_| miniz_oxide::inflate::decompress_to_vec_with_limit(raw, 256 << 20))
+                    .ok(),
+                _ => None,
+            };
+            if let Some(c) = content {
+                if std::fs::write(dest.join(base), &c).is_ok() { n += 1; }
+            }
+        }
+        i = if csize == 0 { i + 30 } else { body_end };
+    }
+    if n == 0 { return Err("压缩包里没有可用文件".into()); }
+    Ok(n)
+}
+
+/// 统一「联网下载」入口：直连 → GitHub 镜像逐个回退；每种源再到「无 curl 兜底」。
+/// 内置资源（EasyTier / FFmpeg）与自动更新共用这一条路，保证国内网络与精简系统都能下。
+/// 返回实际成功的源描述（给用户看"走的是哪个源"）。
+pub(crate) fn download_any(url: &str, dest: &Path) -> Result<String, String> {
+    let mut cands: Vec<(String, String)> = vec![(url.to_string(), "直连".to_string())];
+    if url.starts_with("https://github.com/") {
+        for m in GH_MIRRORS {
+            cands.push((format!("{m}{url}"), format!("镜像 {m}")));
+        }
+    }
+    let mut errs: Vec<String> = Vec::new();
+    for (u, label) in cands {
+        if curl_available() {
+            let _ = run_curl(&["-fL", "--retry", "1", "--connect-timeout", "15", "-m", "1800", "-sS", "-o", &dest.to_string_lossy(), &u]);
+            if std::fs::metadata(dest).map(|m| m.len() > 0).unwrap_or(false) {
+                return Ok(label);
+            }
+            let _ = std::fs::remove_file(dest);
+        }
+        if alt_download(&u, dest).is_ok() {
+            return Ok(format!("{label}（无 curl 兜底）"));
+        }
+        errs.push(label);
+    }
+    Err(format!("下载失败，已尝试：{}", errs.join("、")))
+}
+
+#[cfg(test)]
+mod zipread {
+    use super::*;
+
+    /// 构造一个最小 ZIP（method 0，无描述符），用于验证进程内解包
+    fn make_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut out: Vec<u8> = Vec::new();
+        let mut central: Vec<u8> = Vec::new();
+        for (name, body) in entries {
+            let off = out.len() as u32;
+            out.extend_from_slice(b"PK\x03\x04");
+            out.extend_from_slice(&[20, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // ver/flags/method/time/date
+            out.extend_from_slice(&crc32(body).to_le_bytes());
+            out.extend_from_slice(&(body.len() as u32).to_le_bytes());
+            out.extend_from_slice(&(body.len() as u32).to_le_bytes());
+            out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(name.as_bytes());
+            out.extend_from_slice(body);
+            central.extend_from_slice(b"PK\x01\x02");
+            central.extend_from_slice(&[20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+            central.extend_from_slice(&crc32(body).to_le_bytes());
+            central.extend_from_slice(&(body.len() as u32).to_le_bytes());
+            central.extend_from_slice(&(body.len() as u32).to_le_bytes());
+            central.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            central.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+            central.extend_from_slice(&off.to_le_bytes());
+            central.extend_from_slice(name.as_bytes());
+        }
+        let cstart = out.len() as u32;
+        out.extend_from_slice(&central);
+        out.extend_from_slice(b"PK\x05\x06");
+        out.extend_from_slice(&[0, 0, 0, 0]);
+        out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        out.extend_from_slice(&(central.len() as u32).to_le_bytes());
+        out.extend_from_slice(&cstart.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out
+    }
+
+    fn crc32(b: &[u8]) -> u32 {
+        let mut c: u32 = 0xffff_ffff;
+        for &x in b {
+            c ^= x as u32;
+            for _ in 0..8 {
+                let m = (c & 1) != 0;
+                c >>= 1;
+                if m { c ^= 0xEDB8_8320; }
+            }
+        }
+        !c
+    }
+
+    #[test]
+    fn zip_entry_by_exact_name_and_subdir() {
+        let dir = std::env::temp_dir().join(format!("fxqe-zipread-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let z = dir.join("a.zip");
+        std::fs::write(&z, make_zip(&[("pc/FXQE.exe", b"BINARY-PAYLOAD")])).unwrap();
+        // 顶层名精确命中
+        let (n, b) = zip_entry_bytes(&z, Some("FXQE.exe")).unwrap();
+        assert_eq!(n, "pc/FXQE.exe");
+        assert_eq!(b, b"BINARY-PAYLOAD");
+        // 全部解开（只保留文件名）
+        let out = dir.join("x");
+        assert_eq!(unzip_all(&z, &out).unwrap(), 1);
+        assert_eq!(std::fs::read(out.join("FXQE.exe")).unwrap(), b"BINARY-PAYLOAD");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn zip_entry_missing_returns_error() {
+        let dir = std::env::temp_dir().join(format!("fxqe-zipread2-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let z = dir.join("b.zip");
+        std::fs::write(&z, make_zip(&[("qt/ffmpeg", b"X")])).unwrap();
+        assert!(zip_entry_bytes(&z, Some("nope.exe")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

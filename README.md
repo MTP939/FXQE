@@ -14,6 +14,8 @@
 >
 > 版本 **b3.7.1（Beta 测试版）** · 许可证 **AGPL-3.0**（见 `LICENSE`）· 第三方组件见 `NOTICE.md`
 
+> **b3.7.1（Beta）依赖全内置（2026-01-02）**：Windows 便携包不再需要联网装任何组件——`ffmpeg\ffmpeg.exe` + `ffmpeg\ffplay.exe`（语音/视频/摄像头通话）、`easytier\`（easytier-core.exe + wintun.dll + Packet.dll + WinDivert64.sys）、`rustdesk\rustdesk.exe`（内置 RustDesk 远控）全部随包，程序优先使用同目录组件；EasyTier 与 FFmpeg 的一键安装/更新改为「直连 + 国内镜像自动回退 + 无 curl 时 wget/PowerShell/certutil 兜底」，解包全部走内置纯 Rust 实现（不依赖 tar/unzip/powershell），因此在 Windows PE、精简系统、Wine 里也能装。`PE兼容\bcryptprimitives.dll` 仅供极老 Win7/精简 PE 手动启用。
+
 > **b3.7.1（Beta）Wine 实测与更新兜底（2026-01-02）**：① 在 Wine 6 + 中文字体下实际跑通了 Windows 端首次启动、口令/组网向导、主界面、`autostart on|off|status`（写 `HKCU\...\Run`）、`update --check` 与 `update --force`（下 2.6 MB 精简包 → 校验 → 替换 `fxqe.exe` → 旧版留 `fxqe.exe.old-<时间>`）；② 由此修掉两个真实缺陷：**没有 `curl` 时更新直接失败**（老 Win10 / Wine 会遇到）→ 现在自动回退 `wget` / `PowerShell Invoke-WebRequest` / `certutil`；**解包依赖系统 `tar`/`powershell`** → 现在改用**内置纯 Rust ZIP 解包**（支持 store/deflate，不调用任何外部工具）；③ 顺手修 `fxqe autostart status` 打印状态后又输出「用法」的问题；④ Wine 6 缺 `bcryptprimitives.dll`（Wine 8 起才有），在 Wine 里测试需自备兼容层，真实 Windows 11 无此问题。
 
 > **b3.7.1（Beta）更新摘要（本轮补齐）**：① **国内可用的自动更新**：启动时后台检查版本（清单依次尝试 **jsDelivr → gh-proxy → ghproxy → raw.githubusercontent → Pages → Releases API**，安装包再去「直连 + 3 个镜像」里**测速选最快**，单源探测 8 秒、低速 60 秒自动换源）；② **只下精简更新包**：`FXQE-<版本>-win-x64.zip` / `-linux-x64.zip` 约 **2.6 MB**（不再是 49 MB 整包），按 `SHA256SUMS.txt` 校验后**直接替换旧的可执行文件**（旧版改名 `*.old-<时间>` 留备份）；③ **本地包兜底**：设置里「用本地安装包更新」或 `fxqe update --file 包.zip`，离线也能装；④ **开机自启**：设置里勾选或 `fxqe autostart on|off|status`（Windows `HKCU\...\Run` / Linux `~/.config/autostart` / macOS LaunchAgents）；⑤ 清单与校验和**按多源交叉回退**（某个 CDN 缓存了旧清单导致哈希对不上，会自动换下一个源再试，不会把旧包擦到新包上）；⑥ 核心测试 **130 项通过**，`FXQE_UPDATE_FEED` 可自定义更新源。
