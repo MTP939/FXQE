@@ -1510,9 +1510,17 @@ fn cmd_autostart(args: &[String]) {
             Ok(m) => println!("{m}"),
             Err(e) => { eprintln!("设置失败：{e}"); std::process::exit(1); }
         },
-        _ => {
-            println!("开机自启：{}", if fxqe_core::appupdate::autostart_enabled() { "已开启" } else { "未开启" });
+        "status" | "" => {
+            println!(
+                "开机自启：{}（{}）",
+                if fxqe_core::appupdate::autostart_enabled() { "已开启" } else { "未开启" },
+                fxqe_core::appupdate::autostart_where()
+            );
+        }
+        other => {
+            eprintln!("未知参数：{other}");
             println!("用法：fxqe autostart on|off|status");
+            std::process::exit(2);
         }
     }
 }

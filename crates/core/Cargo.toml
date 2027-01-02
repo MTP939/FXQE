@@ -17,3 +17,5 @@ argon2 = "0.5"
 rusqlite = { version = "0.32", features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "1"
+# 纯 Rust 解压（自动更新解包用，不依赖系统 tar/unzip/powershell）
+miniz_oxide = "0.8"

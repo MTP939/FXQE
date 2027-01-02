@@ -71,6 +71,77 @@ pub fn download_candidates(url: &str) -> Vec<String> {
     out
 }
 
+/// curl 是否可用（缓存在进程内，避免每次都试）
+fn curl_available() -> bool {
+    static OK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OK.get_or_init(|| {
+        Command::new("curl")
+            .arg("--version")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+            || Command::new("curl.exe")
+                .arg("--version")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+    })
+}
+
+/// 没有 curl 时（老 Win10、精简系统、Wine）的兜底下载：wget → PowerShell → certutil
+/// 只依赖系统自带工具，不引入新依赖；失败时返回写明原因的错误
+fn alt_download(url: &str, dest: &Path) -> Result<(), String> {
+    let d = dest.to_string_lossy().to_string();
+    let mut errs: Vec<String> = Vec::new();
+    // 1) wget（Linux/macOS 常见；Git for Windows 也带）
+    let st = Command::new("wget")
+        .args(["-q", "-O", &d, "--timeout=30", "--tries=2", url])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    if st.map(|s| s.success()).unwrap_or(false) && std::fs::metadata(dest).map(|m| m.len() > 0).unwrap_or(false) {
+        return Ok(());
+    }
+    errs.push("wget 不可用".into());
+    // 2) PowerShell（Windows 自带）
+    if cfg!(windows) {
+        let script = format!(
+            "$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -TimeoutSec 1800 -Uri '{}' -OutFile '{}'",
+            url.replace('\'', "''"),
+            d.replace('\'', "''")
+        );
+        let st = Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        if st.map(|s| s.success()).unwrap_or(false) && std::fs::metadata(dest).map(|m| m.len() > 0).unwrap_or(false) {
+            return Ok(());
+        }
+        errs.push("PowerShell Invoke-WebRequest 不可用".into());
+        // 3) certutil（Windows 自带，最老的兜底）
+        let st = Command::new("certutil")
+            .args(["-urlcache", "-split", "-f", url, &d])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        if st.map(|s| s.success()).unwrap_or(false) && std::fs::metadata(dest).map(|m| m.len() > 0).unwrap_or(false) {
+            return Ok(());
+        }
+        errs.push("certutil 不可用".into());
+    }
+    Err(errs.join("；"))
+}
+
 fn run_curl(args: &[&str]) -> Result<String, String> {
     let out = Command::new("curl")
         .args(args)
@@ -97,6 +168,9 @@ fn run_curl_owned(args: &[String]) -> Result<(), String> {
 
 /// 探测单个源：拉 64KB 看看能不能连上、大概多快（失败返回 None）
 fn probe_source(url: &str) -> Option<f64> {
+    if !curl_available() {
+        return Some(0.0); // 没有 curl 就不测速，保持声明顺序，交给下载阶段回退
+    }
     let out = Command::new("curl")
         .args([
             "-sL", "-o", if cfg!(windows) { "NUL" } else { "/dev/null" }, "-r", "0-65535", "--max-time", "8",
@@ -150,7 +224,15 @@ fn download_verified(urls: &[String], dest: &Path, expect: Option<&str>) -> Resu
             "-o".into(), dest_s.clone(),
             u.clone(),
         ];
-        if let Err(e) = run_curl_owned(&args) {
+        let got_it = if curl_available() {
+            match run_curl_owned(&args) {
+                Ok(()) => Ok(()),
+                Err(e) => Err(e),
+            }
+        } else {
+            alt_download(u, dest)
+        };
+        if let Err(e) = got_it {
             last = format!("{u} → {e}");
             continue;
         }
@@ -203,12 +285,25 @@ fn read_feed(feed: &str) -> Result<String, String> {
         let p = feed.trim_start_matches("file://");
         return std::fs::read_to_string(p).map_err(|e| format!("读取更新源失败：{e}"));
     }
-    run_curl(&[
-        "-sL", "--max-time", "20",
-        "-H", "User-Agent: FXQE-Updater",
-        "-H", "Accept: application/vnd.github+json",
-        feed,
-    ])
+    if curl_available() {
+        if let Ok(t) = run_curl(&[
+            "-sL", "--max-time", "20",
+            "-H", "User-Agent: FXQE-Updater",
+            "-H", "Accept: application/vnd.github+json",
+            feed,
+        ]) {
+            if !t.trim().is_empty() {
+                return Ok(t);
+            }
+        }
+    }
+    // 没有 curl：用系统自带工具下到临时文件再读
+    let tmp = crate::default_home().join("update").join("feed.json");
+    if let Some(dir) = tmp.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    alt_download(feed, &tmp).map_err(|e| format!("下载更新源失败（{e}）"))?;
+    std::fs::read_to_string(&tmp).map_err(|e| format!("读取更新源失败：{e}"))
 }
 
 fn parse_release(body: &str) -> Result<Release, String> {
@@ -360,6 +455,24 @@ fn sha_from_sums(text: &str, name: &str) -> Option<String> {
 }
 
 fn unzip_one(zip: &Path, want: &str, dest_dir: &Path) -> Result<PathBuf, String> {
+    // 1) 纯 Rust 解压（首选）：任何 Windows（含老版本/Wine/精简系统）都能用
+    if let Ok((_name, bytes)) = zip_entry_bytes(zip, Some(want)) {
+        let _ = std::fs::create_dir_all(dest_dir);
+        let dst = dest_dir.join(want);
+        if std::fs::write(&dst, &bytes).is_ok() && std::fs::metadata(&dst).map(|m| m.len() > 1_000_000).unwrap_or(false) {
+            return Ok(dst);
+        }
+    }
+    // 精确名没命中时，退回「包里任意可执行文件」
+    if let Ok((name, bytes)) = zip_entry_bytes(zip, None) {
+        if name.to_lowercase().ends_with(".exe") || !cfg!(windows) {
+            let _ = std::fs::create_dir_all(dest_dir);
+            let dst = dest_dir.join(want);
+            if std::fs::write(&dst, &bytes).is_ok() && std::fs::metadata(&dst).map(|m| m.len() > 1_000_000).unwrap_or(false) {
+                return Ok(dst);
+            }
+        }
+    }
     let z = zip.to_string_lossy().to_string();
     let d = dest_dir.to_string_lossy().to_string();
     let _ = std::fs::create_dir_all(dest_dir);
@@ -394,6 +507,79 @@ fn unzip_one(zip: &Path, want: &str, dest_dir: &Path) -> Result<PathBuf, String>
         return Ok(f);
     }
     Err(format!("安装包里没找到 {want}"))
+}
+
+
+/// 纯 Rust 读 ZIP：从包里取出第一个符合条件的文件内容（支持 store / deflate），
+/// 不依赖系统 tar / unzip / powershell —— 老 Win10、精简系统、Wine 都能装更新
+fn zip_entry_bytes(zip: &Path, want: Option<&str>) -> Result<(String, Vec<u8>), String> {
+    let data = std::fs::read(zip).map_err(|e| format!("读取安装包失败：{e}"))?;
+    let mut i = 0usize;
+    let mut best: Option<(String, Vec<u8>)> = None;
+    while i + 30 <= data.len() {
+        // 找本地文件头 PK\x03\x04
+        if &data[i..i + 4] != b"PK\x03\x04" {
+            i += 1;
+            continue;
+        }
+        let method = u16::from_le_bytes([data[i + 8], data[i + 9]]);
+        let mut csize = u32::from_le_bytes([data[i + 18], data[i + 19], data[i + 20], data[i + 21]]) as usize;
+        let mut usize_ = u32::from_le_bytes([data[i + 22], data[i + 23], data[i + 24], data[i + 25]]) as usize;
+        let nlen = u16::from_le_bytes([data[i + 26], data[i + 27]]) as usize;
+        let elen = u16::from_le_bytes([data[i + 28], data[i + 29]]) as usize;
+        let name_start = i + 30;
+        if name_start + nlen > data.len() {
+            break;
+        }
+        let name = String::from_utf8_lossy(&data[name_start..name_start + nlen]).to_string();
+        let body_start = name_start + nlen + elen;
+        // 数据描述符（flag bit3）时，压缩长度写在头之后，这里按中央目录不方便，直接跳到下一个头
+        let flags = u16::from_le_bytes([data[i + 6], data[i + 7]]);
+        if flags & 0x08 != 0 {
+            // 有描述符：扫描下一个 PK\x03\x04 或 PK\x01\x02 作为边界
+            let mut j = body_start;
+            while j + 4 <= data.len() {
+                if (&data[j..j + 4] == b"PK\x03\x04") || (&data[j..j + 4] == b"PK\x01\x02") {
+                    break;
+                }
+                j += 1;
+            }
+            csize = j.saturating_sub(body_start);
+        }
+        let body_end = (body_start + csize).min(data.len());
+        let raw = &data[body_start..body_end];
+        let matched = match want {
+            Some(w) => name.eq_ignore_ascii_case(w) || name.ends_with(&format!("/{w}")),
+            None => true,
+        };
+        if matched && !name.ends_with('/') {
+            let content = match method {
+                0 => raw.to_vec(),
+                8 => {
+                    match miniz_oxide::inflate::decompress_to_vec(raw) {
+                        Ok(v) => v,
+                        Err(_) => miniz_oxide::inflate::decompress_to_vec_with_limit(raw, 64 << 20).unwrap_or_default(),
+                    }
+                }
+                m => return Err(format!("不支持的压缩方式 {m}")),
+            };
+            if usize_ == 0 || content.len() >= usize_.saturating_sub(1) {
+                // 长度合理（allow 描述符情况下的差一）
+            }
+            let better = match &best {
+                Some((_, b)) => content.len() > b.len(),
+                None => true,
+            };
+            if better {
+                best = Some((name.clone(), content));
+                if want.is_some() {
+                    break; // 精确命中，直接返回
+                }
+            }
+        }
+        i = if csize == 0 { body_start } else { body_end };
+    }
+    best.ok_or_else(|| "解包没找到可执行文件".to_string())
 }
 
 /// 在解包目录里找任意一个像可执行文件的产物（fxqe / FXQE / fxqe.exe / FXQE.exe，或唯一的大文件）
@@ -791,6 +977,20 @@ pub fn autostart_enabled() -> bool {
     }
     #[allow(unreachable_code)]
     false
+}
+
+/// 开机自启「落在哪里」，供状态输出显示
+pub fn autostart_where() -> String {
+    if cfg!(windows) {
+        return r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run → FXQE".to_string();
+    }
+    match autostart_dir() {
+        Some(d) => {
+            let f = if cfg!(target_os = "linux") { "fxqe.desktop" } else { "top.fxqe.app.plist" };
+            d.join(f).to_string_lossy().to_string()
+        }
+        None => "（无权限目录）".to_string(),
+    }
 }
 
 /// 开启/关闭开机自启；返回给人看的说明
