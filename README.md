@@ -3,7 +3,7 @@
 > [!TIP]
 > **在线下载 / 安装 / 帮助**
 > 🌐 下载安装页：**<https://mtp939.github.io/FXQE/>** ｜ 📥 已构建版本：**<https://github.com/MTP939/FXQE/releases/latest>** ｜ 📖 在线帮助：**<https://mtp939.github.io/FXQE/help.html>**
-> 想直接下： [Windows/Linux 便携包](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-pc.zip) · [Android APK](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-arm64.apk) · [仅 Windows 精简包 2.6 MB](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-win-x64.zip) · [仅 Linux 精简包 2.6 MB](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-linux-x64.zip) · [全套包](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-all.zip) · [源码包](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-src.zip)
+> 想直接下： [Windows/Linux 便携包](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-pc.zip) · [Android APK](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-arm64.apk) · [仅 Windows 精简包 2.7 MB](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-win-x64.zip) · [仅 Linux 精简包 2.7 MB](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-linux-x64.zip) · [全套包](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-all.zip) · [源码包](https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-src.zip)
 
 [![Release](https://img.shields.io/badge/release-b3.7.1%20Beta-4ea1ff)](https://github.com/MTP939/FXQE/releases/tag/b3.7.1)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-33d69f)](LICENSE)
@@ -96,7 +96,7 @@ FXQE 是一个去中心化的点对点聊天软件：不依赖中心账号服务
 5. 虚拟网/联机：左侧「虚拟网」→「一起玩游戏」/「扫描开服」/「虚拟网参数」。
 6. 首次开启虚拟网/好友组网需**管理员权限创建虚拟网卡**，保存后重启 FXQE 生效。
 
-> 便携包内不包含 FFmpeg；语音/视频/看屏/摄像头需要自行安装 FFmpeg（含 `ffmpeg.exe`、`ffplay.exe`）并加入 PATH，或在设置里填写自定义命令。
+> 便携包**已内置 FFmpeg**（7.1 essentials 静态构建，含 `ffmpeg.exe`、`ffplay.exe`，GPL 授权），语音/视频/摄像头无需另装；程序优先用同目录 `ffmpeg\`，也可在设置里填自定义命令覆盖。Linux 包不含（依赖发行版库），`sudo apt install ffmpeg` 即可。
 
 ### Linux（网页版 + CLI）
 ```bash
@@ -206,7 +206,7 @@ p2p-im/
   - Android 原生界面：「更多」新增「🔍 全局搜索聊天记录」「📅 日历日程」「🧩 小程序（WASM 沙箱）」「🌐 Matrix 联邦互通」「🧵 话题线程（查看/回复话题）」「⬇ 通话工具：检查/一键安装 FFmpeg」。
   - 网页版：对应面板保持完整可视化操作（搜索结果点击跳转、日历月历、话题视图、小程序运行、Matrix 历史等）。
 - **内置 RustDesk（FXQE 自己的 GUI，默认）**：应用内 6 位码联机，纯 Rust 抓屏 + 32×32 块 RGB565 增量帧，鼠标/键盘/文字/剪贴板注入，联机后整屏观看，右上角「× 关闭 (Esc)」或 Esc 一次即退出并结束会话；不启动外部窗口。
-- **通话工具无需手动装 FFmpeg**：优先复用系统 FFmpeg，其次自动查找程序同目录 `ffmpeg\`、数据目录 `ffmpeg\`；都没有时在「设置 → 一键安装 FFmpeg」或安卓「更多 → 通话工具」一键下载安装（BtbN 官方构建，Windows/Linux，自动解压到数据目录并优先使用）。摄像头/麦克风自动探测，可用 `FXQE_CAMERA` 或设置里的 `camera_capture` 指定。
+- **通话工具无需手动装 FFmpeg**：优先复用系统 FFmpeg，其次自动查找程序同目录 `ffmpeg\`、数据目录 `ffmpeg\`；都没有时在「设置 → 一键安装 FFmpeg」或安卓「更多 → 通话工具」一键下载安装（Windows/Linux 自动选对应构建，走**直连 + 国内镜像回退**，无 curl 时用 wget/PowerShell/certutil 兜底，解压在进程内完成；解到数据目录后优先使用）。摄像头/麦克风自动探测，可用 `FXQE_CAMERA` 或设置里的 `camera_capture` 指定。
 - **虚拟局域网（启动默认开启）**：EasyTier 配置按 v2.6 schema（`[network_identity]` / `[[peer]]` / `[flags]`），核心单测与 Linux 本机实例验证通过；好友网络配置用本机私钥加密保存，默认关闭 UPnP、不转发公网端口。
 - **安全设计**：X448 + ML-DSA-87 身份签名、单聊自研棘轮会话（FXQE DR v1）、群聊按名册包裹群密钥、Argon2id 口令保护私钥；本机界面只监听 `127.0.0.1`。详见 `SECURITY.md`。
 - **平台与构建**：Windows 11/10 x64 便携版（`FXQE.exe`）、Linux x64（网页版 + 全套 CLI）、Android 8+ arm64 原生应用；`.github/workflows/build-all.yml` 会在 Windows / Linux / macOS 三个平台自动构建桌面端产物。
