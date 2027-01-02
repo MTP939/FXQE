@@ -461,6 +461,11 @@ fn extract_zip(zip: &Path, dest: &Path) -> Result<(), String> {
     let z = zip.to_string_lossy().to_string();
     let d = dest.to_string_lossy().to_string();
     let mut errs = Vec::new();
+    // 优先进程内解包：Windows PE / 精简系统 / Wine 没有 unzip、tar、powershell 也能装
+    if crate::appupdate::unzip_all(zip, dest).is_ok() {
+        return Ok(());
+    }
+    errs.push("内置解包未命中");
     if let Ok(_) = run_cmd("unzip", &["-o", "-q", &z, "-d", &d]) {
         return Ok(());
     } else {
