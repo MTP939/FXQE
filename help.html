@@ -104,10 +104,10 @@ footer{color:var(--dim);font-size:12px;border-top:1px solid var(--line);margin-t
 </div>
 
 <h2 id="selfupdate">更新：开机自启 + 启动时自动更新（国内镜像加速）</h2>
-<div class="box ok"><b>b3.7.1 本轮补齐：</b>启动时自动检查更新并<b>直接替换旧版文件</b>（默认开启，可关）；更新走<b>国内可用镜像并自动测速选源</b>；新增<b>按平台精简更新包</b>（约 2.6 MB）与<b>本地安装包导入</b>；新增<b>开机自启</b>（默认关闭，需你显式开启）；镜像若返回的清单是旧缓存（哈希对不上新包），会自动换下一个源重试，绝不拿旧包覆盖；版本号仍为 b3.7.1，核心测试 130 项通过。</div>
+<div class="box ok"><b>b3.7.1 本轮补齐：</b>启动时自动检查更新并<b>直接替换旧版文件</b>（默认开启，可关）；更新走<b>国内可用镜像并自动测速选源</b>；新增<b>按平台精简更新包</b>（约 2.7 MB）与<b>本地安装包导入</b>；新增<b>开机自启</b>（默认关闭，需你显式开启）；镜像若返回的清单是旧缓存（哈希对不上新包），会自动换下一个源重试，绝不拿旧包覆盖；版本号仍为 b3.7.1，核心测试 130 项通过。</div>
 <div class="box ok"><b>b3.7.1 Wine 实测补充（2026-01-02）：</b>在 Wine 下实跑通过首次启动、口令与组网向导、主界面、开机自启开关（写 <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>）与 <code>update --check</code>/<code>--force</code>。据此修掉两处真实缺陷：① 系统没有 <code>curl</code> 时更新会直接失败，现改为自动回退 <code>wget</code> / PowerShell <code>Invoke-WebRequest</code> / <code>certutil</code>；② 解包原先依赖系统 <code>tar</code>/<code>powershell</code>，现改为<b>内置纯 Rust ZIP 解包</b>（支持 store/deflate），不调用任何外部解压工具。另修 <code>fxqe autostart status</code> 输出多余「用法」的问题。Wine 6 缺 <code>bcryptprimitives.dll</code>（Wine 8 起自带），在 Wine 里跑需自备兼容层；真实 Windows 11 不受影响。</div>
 <ul>
-<li><b>启动时自动检查更新</b>：每次启动在后台查版本，发现更高版本自动下载 <code>FXQE-&lt;版本&gt;-&lt;平台&gt;.zip</code>（只含一个可执行文件，约 2.6 MB；没有精简包时退回 <code>pc.zip</code>），用同 release 的 <code>SHA256SUMS.txt</code> 校验通过后直接替换旧文件；旧版改名 <code>*.old-&lt;时间&gt;</code> 留作备份。下次打开就是新版。</li>
+<li><b>启动时自动检查更新</b>：每次启动在后台查版本，发现更高版本自动下载 <code>FXQE-&lt;版本&gt;-&lt;平台&gt;.zip</code>（只含一个可执行文件，约 2.7 MB；没有精简包时退回 <code>pc.zip</code>），用同 release 的 <code>SHA256SUMS.txt</code> 校验通过后直接替换旧文件；旧版改名 <code>*.old-&lt;时间&gt;</code> 留作备份。下次打开就是新版。</li>
 <li><b>国内网络友好</b>：版本清单依次尝试 <b>jsDelivr CDN → gh-proxy → ghproxy → raw.githubusercontent → GitHub Pages → Releases API</b>；安装包把「直连 GitHub + 3 个镜像」逐个测速，最快的先用，连不上的跳过（单源探测 8 秒、下载低于 4 KB/s 持续 60 秒自动换源）。<code>FXQE_UPDATE_FEED</code> 可换更新源。</li>
 <li><b>本地安装包导入</b>：Release 里下载 <code>FXQE-&lt;版本&gt;-linux-x64.zip</code> / <code>-win-x64.zip</code>（或 <code>pc.zip</code>）后，设置里点「用本地安装包更新」，或命令行 <code>fxqe update --file 包.zip</code>；会按远程清单校验 SHA-256，不通过拒绝安装。</li>
 <li><b>开关与手动入口</b>：设置 →「关于 FXQE」里的「启动时自动检查更新」「立即检查更新」「重新下载当前版本」「立即重启生效」；启动参数 <code>--no-update</code> 可临时跳过；命令行 <code>fxqe update [--check] [--force] [--file 包.zip]</code>。</li>
@@ -162,10 +162,11 @@ footer{color:var(--dim);font-size:12px;border-top:1px solid var(--line);margin-t
 <tr><td>语音 / 视频 / 摄像头通话</td><td>FFmpeg + ffplay</td><td><code>ffmpeg\ffmpeg.exe</code>、<code>ffmpeg\ffplay.exe</code></td><td>✅</td></tr>
 <tr><td>看屏（不依赖 FFmpeg 的备用方案）</td><td>无</td><td>程序自带</td><td>✅</td></tr>
 <tr><td>组网（公网加好友）</td><td>EasyTier 2.6.4</td><td><code>easytier\</code>（含 wintun / WinDivert / Packet）</td><td>✅</td></tr>
-<tr><td>远控（内置 RustDesk）</td><td>RustDesk</td><td><code>rustdesk\rustdesk.exe</code></td><td>✅</td></tr>
+<tr><td>远控（内置 RustDesk）</td><td>RustDesk</td><td><code>rustdesk\rustdesk.exe</code>（Windows）</td><td>✅ Windows；Linux 需系统安装</td></tr>
 <tr><td>自动更新 / 下载</td><td>无（内置纯 Rust 解包，无 curl 时用 wget/PowerShell/certutil 兜底）</td><td>程序自带</td><td>✅</td></tr>
 <tr><td>证书校验</td><td>内置根证书</td><td>程序自带</td><td>✅</td></tr>
 </tbody></table>
+<p><b>如实说明</b>：Linux 包内没有内置 <code>ffmpeg</code> 与 <code>rustdesk</code> 二进制（Linux 版依赖发行版 glibc/X11/GTK，塞静态二进制反而在别的发行版跑不起来）；Linux 上装 <code>ffmpeg</code> 或 RustDesk 各是一条 apt/dnf 命令，离线可用本地软件源。</p>
 <p>程序<b>先找同目录组件</b>（<code>ffmpeg\</code>、<code>easytier\</code>、<code>rustdesk\</code>），找到就直接用、不会联网下载；「设置 → 一键安装 FFmpeg」只在你想要更新版时才需要网络，且已改为直连 + 国内镜像自动回退。Linux/macOS 同样先找同目录 <code>ffmpeg/</code>，Linux 没有时可 <code>sudo apt install ffmpeg</code>，或把官方静态 ffmpeg 放进同目录。</p>
 <div class="box ok"><b>在 Windows PE 里用：</b>PE 没有资源管理器、<code>curl</code>、<code>tar</code>、PowerShell 也能跑，更新与 FFmpeg 解包都在进程内用 Rust 完成。命令提示符里执行 <code>FXQE.exe run</code>（想纯后台用 <code>--no-open</code>，再用浏览器开 <code>127.0.0.1:8737</code>）。</div>
 <div class="box warn"><b>PE 下受系统/硬件限制、软件补不了的三点（如实预期）：</b><br>1. <b>没有声音</b>：WinPE 默认不加载音频驱动，麦克风/扬声器不可用，通话能连上但听不到声音；装了驱动才行。<br>2. <b>组网需要驱动权限</b>：EasyTier 需加载 <code>wintun.dll</code> 虚拟网卡，PE 里先 <code>wpeinit</code> 并确保管理员权限。<br>3. <b>没中文字体会显示方框</b>：把 <code>msyh.ttc</code> 放回 <code>X:\Windows\Fonts</code>。<br>另：极老 Win7/精简 PE 提示缺 <code>bcryptprimitives.dll</code> 时，把 <code>PE兼容\bcryptprimitives.dll</code> 复制到 <code>FXQE.exe</code> 同目录；Windows 8 及以上自带，<b>不要复制</b>。</div>

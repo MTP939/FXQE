@@ -18,7 +18,7 @@
     {
       "name": "FXQE-b3.7.1-pc.zip",
       "url": "https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-pc.zip",
-      "sha256": "8dde378948c8bcee79e788f0178ba54dc33d2c9a501a4d72c8ede0a9a1748010"
+      "sha256": "eb2f0aeed21dbfe5e616bc467312534235c46fcf95c818f36d761542445d40e4"
     },
     {
       "name": "FXQE-b3.7.1-arm64.apk",
@@ -28,7 +28,7 @@
     {
       "name": "FXQE-b3.7.1-all.zip",
       "url": "https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-all.zip",
-      "sha256": "28148c94f101db23e34b03f67ebff4e89be807e7bf1b0384fc9996b2802653ed"
+      "sha256": "2f2ccf603989167ef119630e554831869bda47fa36d3bc286d9247066b4db39e"
     },
     {
       "name": "FXQE-b3.7.1-src.zip",
@@ -38,17 +38,17 @@
     {
       "name": "FXQE-b3.7.1-manual.html",
       "url": "https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-manual.html",
-      "sha256": "d348be179e952009cc0813c75d0656cfda13e6c2307e7afac82e1def3da56e8b"
+      "sha256": "cf972ed48f6b188749703cfccff655f8c06dc2883531dc5c0e80680ebe1f40f2"
     },
     {
       "name": "FXQE-b3.7.1-manual.md",
       "url": "https://github.com/MTP939/FXQE/releases/download/b3.7.1/FXQE-b3.7.1-manual.md",
-      "sha256": "478706073bac924f1ccf051d25e89055bb8e2cd6664cc0622d542b5991a08f2e"
+      "sha256": "aaaa9c9a85ebd31713b01d32956a446a2993be6a9fe0563985fd99b38817b31d"
     },
     {
       "name": "SHA256SUMS.txt",
       "url": "https://github.com/MTP939/FXQE/releases/download/b3.7.1/SHA256SUMS.txt",
-      "sha256": "baaae1ca43f23328a066e5b6c7e11e2bffd99b5c82457ae6b54495fc1a66543b"
+      "sha256": "82a205a7299413f6b8fe9d20c9b5a9989efea999bfdb70b1b34ac96a3b75c5d4"
     }
   ]
 }
